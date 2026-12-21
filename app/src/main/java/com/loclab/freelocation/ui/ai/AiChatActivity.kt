@@ -239,7 +239,8 @@ class AiChatActivity : AppCompatActivity(), AiToolHost {
         super.onDestroy()
     }
 
-    private fun render(items: List<ChatItem>, isBusy: Boolean) {
+    private fun render(raw: List<ChatItem>, isBusy: Boolean) {
+        val items = ChatItem.routeCardsLast(raw)
         busy = isBusy
         binding.emptyState.isVisible = items.isEmpty()
         binding.progress.visibility = if (isBusy) View.VISIBLE else View.INVISIBLE

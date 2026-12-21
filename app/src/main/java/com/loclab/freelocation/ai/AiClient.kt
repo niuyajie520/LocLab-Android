@@ -1,6 +1,8 @@
 package com.loclab.freelocation.ai
 
+import com.loclab.freelocation.BuildConfig
 import com.loclab.freelocation.util.TileHttp
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -35,6 +37,11 @@ class AiClient(
     private val model: String,
     /** reasoning_effort；null 表示不发。服务商不认这个参数时自动去掉重试，之后本实例都不再发。 */
     private var reasoningEffort: String? = null,
+    /**
+     * 同一段对话固定不变的会话 ID。OpenCode Go 要求每个 chat 请求带 `x-opencode-session`，
+     * 缺了直接 400 MissingSessionID；只发给 opencode.ai，别家不需要。
+     */
+    private val sessionId: String? = null,
 ) {
 
     private val http: OkHttpClient = TileHttp.client.newBuilder()
@@ -71,6 +78,8 @@ class AiClient(
             .url(chatEndpoint(baseUrl))
             .header("Authorization", "Bearer $apiKey")
             .header("Content-Type", "application/json")
+            .header("User-Agent", USER_AGENT)
+            .apply { sessionHeader(baseUrl, sessionId)?.let { header(SESSION_HEADER, it) } }
             .post(body.toString().toRequestBody(JSON))
             .build()
 
@@ -120,6 +129,7 @@ class AiClient(
         val req = Request.Builder()
             .url(modelsEndpoint(baseUrl))
             .apply { if (apiKey.isNotBlank()) header("Authorization", "Bearer $apiKey") }
+            .header("User-Agent", USER_AGENT)
             .get()
             .build()
         http.newCall(req).execute().use { resp ->
@@ -141,6 +151,9 @@ class AiClient(
                 val tools = caps?.optJSONObject("tools")
                 if (tools != null && tools.has("supported") && !tools.optBoolean("supported")) continue
                 if (id.contains("embedding", ignoreCase = true)) continue
+                // OpenCode Go 等会标出每个模型走哪种接口；只走 Responses / Anthropic Messages /
+                // Gemini 的模型用 chat/completions 调不通，不列出来
+                if (!supportsChatCompletions(m)) continue
                 val effortArr = caps?.optJSONObject("reasoning")?.optJSONArray("effort")
                 val efforts = if (effortArr == null) emptyList()
                 else (0 until effortArr.length()).mapNotNull { effortArr.optString(it).takeIf { s -> s.isNotBlank() } }
@@ -157,6 +170,25 @@ class AiClient(
 
     companion object {
         private val JSON = "application/json; charset=utf-8".toMediaType()
+
+        const val SESSION_HEADER = "x-opencode-session"
+        val USER_AGENT = "LocLab/${BuildConfig.VERSION_NAME} (Android)"
+
+        /** 要不要带 OpenCode 会话头：只对 opencode.ai 及其子域名，且有会话 ID 时。 */
+        fun sessionHeader(baseUrl: String, sessionId: String?): String? {
+            if (sessionId.isNullOrBlank()) return null
+            val host = baseUrl.trim().toHttpUrlOrNull()?.host ?: return null
+            return if (host == "opencode.ai" || host.endsWith(".opencode.ai")) sessionId else null
+        }
+
+        /**
+         * 模型条目里有 `api`（OpenCode 的格式：键是 chat-completions / responses / messages …）时，
+         * 必须含 chat-completions；没有这个字段的服务商一律当作支持。
+         */
+        fun supportsChatCompletions(model: JSONObject): Boolean {
+            val api = model.optJSONObject("api") ?: return true
+            return api.has("chat-completions")
+        }
 
         /**
          * 把用户填的 Base URL 补成 chat/completions 地址：

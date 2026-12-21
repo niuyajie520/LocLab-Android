@@ -51,4 +51,14 @@ class AiClientEndpointTest {
         assertTrue(AiConfig.PROVIDERS.any { it.id == AiConfig.CUSTOM_ID && it.baseUrl.isEmpty() })
         assertEquals(AiConfig.PROVIDERS.size, AiConfig.PROVIDERS.map { it.id }.toSet().size)
     }
+
+    @Test
+    fun openCodeSessionHeaderOnlyForOpenCodeHosts() {
+        assertEquals("loclab-abc", AiClient.sessionHeader("https://opencode.ai/inference/go/openai/v1", "loclab-abc"))
+        assertEquals("s1", AiClient.sessionHeader("https://api.opencode.ai/v1", "s1"))
+        assertNull(AiClient.sessionHeader("https://api.deepseek.com", "s1"))
+        assertNull(AiClient.sessionHeader("https://notopencode.ai/v1", "s1"))
+        assertNull(AiClient.sessionHeader("https://opencode.ai/inference/go/openai/v1", null))
+        assertNull(AiClient.sessionHeader("not a url", "s1"))
+    }
 }

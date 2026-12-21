@@ -32,6 +32,26 @@ data class ChatItem(
         const val PENDING = 0
         const val STARTED = 1
         const val REJECTED = 2
+
+        /**
+         * 显示顺序：每一轮（两条用户消息之间）里的路线卡挪到这一轮最后，
+         * 让「确认启动 / 不满意」落在 AI 的文字说明下面，而不是夹在中间。
+         * 只改显示，不改存储顺序。
+         */
+        fun routeCardsLast(items: List<ChatItem>): List<ChatItem> {
+            if (items.none { it.kind == Kind.ROUTE }) return items
+            val out = ArrayList<ChatItem>(items.size)
+            val cards = ArrayList<ChatItem>()
+            for (it in items) {
+                when (it.kind) {
+                    Kind.USER -> { out.addAll(cards); cards.clear(); out.add(it) }
+                    Kind.ROUTE -> cards.add(it)
+                    else -> out.add(it)
+                }
+            }
+            out.addAll(cards)
+            return out
+        }
     }
 }
 
@@ -287,6 +307,7 @@ object AiChatSession {
         val client = AiClient(
             cfg.baseUrl, cfg.apiKey, cfg.model,
             ThinkingLevel.resolveEffort(cfg.thinking.effort, cfg.effortsOfCurrentModel()),
+            sessionId = "loclab-${conv.id}",
         )
         val tools = newTools(ctx)
         val schemas = tools.schemas()
