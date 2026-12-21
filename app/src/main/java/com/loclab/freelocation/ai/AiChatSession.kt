@@ -203,13 +203,26 @@ object AiChatSession {
         val appCtx = context.applicationContext
         val cfg = AiConfig(appCtx)
         val conv = current() ?: return
+        if (ChatCommands.isHelp(msg)) {
+            // 指令清单在本地显示，不发给模型，也不进历史。
+            add(conv, ChatItem.Kind.USER, msg)
+            add(conv, ChatItem.Kind.ASSISTANT, ChatCommands.helpText())
+            touch(conv)
+            return
+        }
         if (!cfg.isConfigured) {
             add(conv, ChatItem.Kind.ERROR, "还没有设置 API Key。点右上角齿轮填写。")
             return
         }
+        val command = ChatCommands.parse(msg)
+        if (command != null && command.command.needsWeb && !cfg.webSearchEnabled) {
+            add(conv, ChatItem.Kind.ERROR, "联网搜索已关闭。点右上角齿轮打开「允许 AI 联网搜索」后再用 /${command.command.key}。")
+            return
+        }
         add(conv, ChatItem.Kind.USER, msg)
-        if (conv.title.isBlank()) conv.title = titleOf(msg)
-        synchronized(conv.history) { conv.history.put(JSONObject().put("role", "user").put("content", msg)) }
+        if (conv.title.isBlank()) conv.title = titleOf(command?.let { "${it.command.key} ${it.arg}" } ?: msg)
+        val content = command?.let { ChatCommands.expand(it) } ?: msg
+        synchronized(conv.history) { conv.history.put(JSONObject().put("role", "user").put("content", content)) }
         touch(conv)
         launchRun(conv) { runLoop(appCtx, cfg, conv) }
     }
@@ -318,11 +331,24 @@ object AiChatSession {
         )
         val tools = newTools(ctx)
         val schemas = tools.schemas()
+        try {
+            runRounds(client, tools, schemas, conv)
+        } finally {
+            dropServerToolCalls(conv)
+        }
+    }
 
+    private suspend fun runRounds(client: AiClient, tools: AiTools, schemas: JSONArray, conv: Conversation) {
         repeat(MAX_TOOL_ROUNDS) {
             val reply = runInterruptible(AppDispatchers.io) { client.chat(buildMessages(conv), schemas) }
             synchronized(conv.history) { conv.history.put(reply.raw) }
+            if (reply.usedNativeSearch) add(conv, ChatItem.Kind.TOOL, nativeSearchLabel(reply))
             if (reply.content.isNotBlank()) add(conv, ChatItem.Kind.ASSISTANT, reply.content.trim())
+            if (reply.webSources.isNotEmpty() && reply.content.isNotBlank()) {
+                add(conv, ChatItem.Kind.TOOL, "  参考：" + reply.webSources.take(4).joinToString(" · ") { src ->
+                    src.title.take(24)
+                })
+            }
             if (reply.toolCalls.isEmpty()) return
 
             for (call in reply.toolCalls) {
@@ -357,6 +383,24 @@ object AiChatSession {
             }
         }
         add(conv, ChatItem.Kind.ERROR, "工具调用轮数过多，已停止。")
+    }
+
+    private fun nativeSearchLabel(reply: AiReply): String {
+        val qs = reply.nativeSearchQueries.take(3)
+        val head = if (qs.isEmpty()) "🌐 模型联网搜索" else "🌐 模型联网搜索 " + qs.joinToString(" ") { "「$it」" }
+        return if (reply.webSources.isEmpty()) head else "$head（${reply.webSources.size} 个网页）"
+    }
+
+    /**
+     * DeepSeek 原生搜索的 server_tool_calls 只在同一轮工具调用里需要带回；这一轮结束后去掉，
+     * 免得历史里堆着整页的搜索结果，每条新消息都重复计费。
+     */
+    private fun dropServerToolCalls(conv: Conversation) {
+        synchronized(conv.history) {
+            for (i in 0 until conv.history.length()) {
+                conv.history.optJSONObject(i)?.remove("server_tool_calls")
+            }
+        }
     }
 
     /** 工具成功后同步界面：路线出卡片、地图跟着动。 */
@@ -558,6 +602,8 @@ object AiChatSession {
         return when (name) {
             "get_status" -> "📡 查看当前状态"
             "web_search" -> "🌐 联网搜索「${args.optString("query")}」"
+            "fetch_page" -> "📄 读取网页 " + pageHost(args.optString("url")) +
+                args.optString("find").takeIf { it.isNotBlank() }?.let { "，找「$it」" }.orEmpty()
             "geocode" -> "🔍 查找「${args.optString("query")}」"
             "reverse_geocode" -> "🔍 识别坐标所在地点"
             "set_location" -> "📍 设置位置" + (named?.let { "：$it" } ?: "")
@@ -579,6 +625,10 @@ object AiChatSession {
         }
     }
 
+    private fun pageHost(url: String): String =
+        runCatching { java.net.URI(url.trim()).host?.removePrefix("www.") }.getOrNull()?.takeIf { it.isNotBlank() }
+            ?: url.take(40)
+
     private fun systemPrompt(): String {
         val now = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(Date())
         return """
@@ -588,7 +638,12 @@ object AiChatSession {
 
 规则：
 - 用户说地名时，先调用 geocode 得到坐标，再调用 set_location 或 plan_route。路线的每个地点都要先 geocode。
-- 精准查地址流程：用户说具体小区/店铺/冷门地名（尤其是国内小区），若 geocode 找不到、返回 precise=false、或结果疑似不准，并且有 web_search 工具，立刻调用 web_search("<地名> 具体地址 街道 门牌") 查出真实区/街道/交叉口，再用精确街道地址重新 geocode！
+- 精准查地址流程：用户说具体小区/店铺/冷门地名（尤其是国内小区），若 geocode 找不到、返回 precise=false、或结果疑似不准，并且有 web_search 工具，立刻调用 web_search("<城市> <区> <地名> 地址") 查出真实区/街道/门牌，再用精确街道地址重新 geocode！
+- 联网搜索策略（有 web_search 时）：搜索只为把位置定准，不是做旅游攻略。
+  - 什么时候搜：geocode 找不到或不精确的地点（冷门、新开、小区、具体门牌、景区入口/游客中心），以及规划路线需要的真实途经点、封路施工。常识和 App 操作不用搜。
+  - 怎么搜：关键词式中文查询，带城市和区县（“上海 徐汇区 XX小区 地址”）；结果不对就换别名或加“地址/入口”重搜，最多 3 次。摘要里没有地址时才用 fetch_page(url, find="地址")，最多读 1–2 个网页。
+  - 结果里的 addresses / addresses_found 是网页抽出的门牌地址，直接拿去 geocode；**坐标只能来自 geocode**，不要用网页里的经纬度或自己估算。
+  - 回复控制在 2–4 行，只讲定位：匹配到的名称和地址、坐标、来源站点。电话、门票、开放时间、子景区等附带信息不要列，确有必要最多一句话带过，用户追问再展开；查不到就直说，不要编。
 - 杜绝直线与“机器人路线”：
   - 规划路线务必传明确的 mode（walk/bike/drive）。
   - 用户要求“散步/溜达/逛一圈/像真人一样走”时，先构思（或用 web_search 查）周边 3–5 个真实街道/路口/公园/商圈途经点，逐个 geocode 后传给 plan_route，生成贴合真实路网的自然环线或曲折动线（而不是两头直线）。
@@ -608,6 +663,7 @@ object AiChatSession {
 - 用户问现在在哪、在不在模拟，调用 get_status。
 - 工具返回 ok=false 时，用一句话把原因和用户要做的事告诉用户，不要反复重试同一个调用。
 - 回答简短，用用户的语言，可以用 **粗体** 和 - 列表，不要用表格和标题。完成操作后说清楚做了什么。
+- 用户消息以「【/xx 指令】」开头时，那是用户在输入框选的常用指令：只做指令里说的这件事，回复格式和长度以指令为准，优先于上面的通用规则。
 - 当前时间 $now。
 """.trimIndent()
     }

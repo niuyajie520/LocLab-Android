@@ -52,10 +52,21 @@ class AiTools(
     fun schemas(): JSONArray = JSONArray().apply {
         put(fn("get_status", "读取当前模拟状态：是否在模拟定位/路线/WiFi、当前坐标、路线进度、运行模式、摇杆和基站开关。", obj()))
         if (webSearchEnabled) {
-            put(fn("web_search", "联网搜索公开网页，用于查小区/店铺的真实所在区和街道门牌号、周边公交站/道路、或真实步行/自驾/游览路线攻略。",
+            put(fn("web_search",
+                "联网搜索公开网页（结果已按相关度去重重排）。用于在 geocode 不准时查小区/店铺/景点（含入口、游客中心）的真实所在区和街道门牌，" +
+                    "或规划路线时查真实途经道路、封路施工。返回标题、摘要、站点、日期，" +
+                    "以及从结果里抽出的中文门牌地址 addresses。摘要不够时再用 fetch_page 读原网页。" +
+                    "注意：网页上的经纬度不可靠，坐标一律用 geocode 得到。",
                 obj(req("query"),
-                    "query" to str("搜索关键词，例如 \"杭州市示例花园小区 地址 街道\""),
-                    "limit" to int("返回条数，默认 5，最多 8"))))
+                    "query" to str("搜索词。中文地点要带城市和区县，写成搜索引擎习惯的关键词而不是整句问题，例如 \"杭州市西湖区 示例花园小区 地址\"、\"西湖 游客中心 地址\"。没搜到就换说法（加/减区县、换别名、去掉修饰词）再搜，最多 3 次"),
+                    "limit" to int("返回条数，默认 6，最多 8"),
+                    "with_content" to bool("是否附带网页正文片段（更长，更耗 token），默认 false。摘要里没有门牌地址时设 true"))))
+            put(fn("fetch_page",
+                "读取一个网页的正文（通常是 web_search 结果里的 url）。给 find 时只返回含这些关键词的前后片段，省 token。" +
+                    "用于搜索摘要里没有门牌地址时核实具体地址。只能读公网 http/https 网页。",
+                obj(req("url"),
+                    "url" to str("网页地址，http 或 https"),
+                    "find" to str("可选，要找的关键词，空格分隔，例如 \"地址 路 号\""))))
         }
         put(fn("geocode", "把地名或地址解析成 WGS-84 坐标。用户说地名时先调用它。",
             obj(req("query"), "query" to str("地名或地址，例如 \"上海外滩\"、\"Eiffel Tower\""))))
@@ -138,6 +149,7 @@ class AiTools(
             when (name) {
                 "get_status" -> getStatus()
                 "web_search" -> webSearch(args)
+                "fetch_page" -> fetchPage(args)
                 "geocode" -> geocode(args)
                 "reverse_geocode" -> reverseGeocode(args)
                 "set_location" -> setLocation(args)
@@ -200,22 +212,66 @@ class AiTools(
     private suspend fun webSearch(args: JSONObject): String {
         if (!webSearchEnabled) return err("用户未开启 AI 联网搜索")
         val q = args.getString("query").trim()
-        val limit = args.optInt("limit", 5).coerceIn(1, 8)
-        val dsKey = deepSeekSearchKey()
-        val results = withContext(AppDispatchers.io) { WebSearchHelper.search(q, limit, dsKey) }
-        if (results.isEmpty()) return err("未搜到相关网页结果: $q")
+        if (q.isEmpty()) return err("query 不能为空")
+        val limit = args.optInt("limit", 6).coerceIn(1, 8)
+        val withContent = args.optBoolean("with_content", false)
+        val resp = WebSearchHelper.search(q, limit, deepSeekSearchKey(), withContent)
+        if (resp.results.isEmpty()) {
+            return JSONObject().apply {
+                put("ok", false)
+                put("error", "未搜到相关网页结果: $q")
+                resp.notice?.let { put("notice", it) }
+                put("hint", "换个说法再搜：补充或去掉城市/区县、换常用别名、拆成更短的关键词；仍然没有就如实告诉用户")
+            }.toString()
+        }
+        val allAddresses = LinkedHashSet<String>()
         return JSONObject().apply {
             put("ok", true)
-            put("engine", results.first().engine)
+            put("query", q)
+            put("engines", JSONArray(resp.engines))
+            if (resp.cached) put("cached", true)
+            resp.notice?.let { put("notice", it) }
             put("results", JSONArray().apply {
-                results.forEach { r ->
+                resp.results.forEachIndexed { i, r ->
+                    val addrs = WebSearchHelper.extractAddresses("${r.title} ${r.snippet} ${r.content}", max = 3)
+                    allAddresses += addrs
                     put(JSONObject().apply {
+                        put("n", i + 1)
                         put("title", r.title)
+                        put("site", r.site)
+                        if (r.date.isNotBlank()) put("date", r.date)
                         put("snippet", r.snippet)
+                        if (r.content.isNotBlank()) put("content", r.content)
+                        if (addrs.isNotEmpty()) put("addresses", JSONArray(addrs))
                         put("url", r.url)
                     })
                 }
             })
+            if (allAddresses.isNotEmpty()) put("addresses_found", JSONArray(allAddresses.take(6)))
+            put("hint", "多条结果相互印证再下结论；摘要信息不全时用 fetch_page(url, find) 读原文；回答时注明来源站点；坐标必须用 geocode 取得")
+        }.toString()
+    }
+
+    private suspend fun fetchPage(args: JSONObject): String {
+        if (!webSearchEnabled) return err("用户未开启 AI 联网搜索")
+        val url = args.getString("url").trim()
+        val find = args.optString("find").trim().ifBlank { null }
+        val dsKey = deepSeekSearchKey()
+        val page = withContext(AppDispatchers.io) { WebSearchHelper.fetchPage(url, find, dsKey) }
+        val addrs = WebSearchHelper.extractAddresses(page.text, max = 5)
+        return JSONObject().apply {
+            put("ok", true)
+            put("url", page.url)
+            put("title", page.title)
+            put("source", page.source)
+            if (find != null) {
+                put("find", find)
+                put("matched", page.matched)
+                if (!page.matched) put("note", "页面里没找到这些关键词，下面是页面开头部分")
+            }
+            put("text", page.text)
+            put("truncated", page.truncated)
+            if (addrs.isNotEmpty()) put("addresses", JSONArray(addrs))
         }.toString()
     }
 
@@ -227,12 +283,9 @@ class AiTools(
         var refinedViaWeb: String? = null
         if (webSearchEnabled && hasCjk(q) && (candidates.isEmpty() || !candidates.first().precise)) {
             val dsKey = deepSeekSearchKey()
-            val webHits = withContext(AppDispatchers.io) {
-                WebSearchHelper.search("$q 具体地址 街道 门牌", 4, dsKey)
-            }
-            val streetAddr = extractStreetAddress(webHits)
-            if (streetAddr != null) {
-                val regionPrefix = OsmHelper.extractChineseRegionPrefix(q)
+            val webHits = WebSearchHelper.search("$q 地址", 6, dsKey, withContent = true).results
+            val regionPrefix = OsmHelper.extractChineseRegionPrefix(q)
+            for (streetAddr in extractStreetAddresses(webHits).take(3)) {
                 val refinedQuery = if (regionPrefix != null && !streetAddr.contains(regionPrefix.take(2))) {
                     "$regionPrefix$streetAddr"
                 } else {
@@ -245,6 +298,7 @@ class AiTools(
                     candidates = (listOf(preciseHit) + refined.filter { it !== preciseHit } + candidates)
                         .distinctBy { "${round6(it.lat)},${round6(it.lng)}" }
                         .take(5)
+                    break
                 } else if (candidates.isEmpty() && refined.isNotEmpty()) {
                     refinedViaWeb = refinedQuery
                     candidates = refined
@@ -290,13 +344,21 @@ class AiTools(
         }.toString()
     }
 
-    private fun extractStreetAddress(results: List<WebSearchHelper.SearchResult>): String? {
+    /**
+     * 从搜索结果里抽门牌地址：标题/摘要/正文里出现次数多的排前面（多个网站一致更可信）。
+     */
+    private fun extractStreetAddresses(results: List<WebSearchHelper.SearchResult>): List<String> {
+        val votes = LinkedHashMap<String, Int>()
         for (r in results) {
-            val text = "${r.title} ${r.snippet}"
-            val m = STREET_ADDR_RE.find(text)
-            if (m != null) return m.value
+            val text = "${r.title} ${r.snippet} ${r.content}"
+            val full = WebSearchHelper.extractAddresses(text, max = 4)
+            // 带门牌号的地址权重高；只有“某区某路”的作为兜底
+            full.forEach { votes[it] = (votes[it] ?: 0) + 2 }
+            if (full.isEmpty()) {
+                STREET_ADDR_RE.find(text)?.value?.let { votes[it] = (votes[it] ?: 0) + 1 }
+            }
         }
-        return null
+        return votes.entries.sortedByDescending { it.value }.map { it.key }
     }
 
     private suspend fun reverseGeocode(args: JSONObject): String {

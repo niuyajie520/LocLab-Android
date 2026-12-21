@@ -278,7 +278,7 @@
     <string name="menu_section_ai">AI</string>
     <string name="title_ai_assistant">AI Assistant</string>
     <string name="ai_empty_hint">Tell the assistant what to do, e.g.\n“Mock my location at Shanghai Bund”\n“Walk a route from Tiananmen to Wangfujing at 5 km/h”\n“Stop mocking”</string>
-    <string name="ai_input_hint">Type a command…</string>
+    <string name="ai_input_hint">Type a message, or / for commands</string>
     <string name="ai_send">Send</string>
     <string name="ai_stop">Stop</string>
     <string name="ai_clear">Clear chat</string>
@@ -329,6 +329,8 @@
     <string name="ai_suggest_route">Cycle from West Lake to Qiandao Lake, arrive in 19 h</string>
     <string name="ai_suggest_set">Set my location to Tiananmen, Beijing</string>
     <string name="ai_suggest_diag">Why isn\'t mocking working?</string>
+    <string name="ai_cmd_need_arg">Add what you want after /%1$s, e.g. /%1$s %2$s</string>
+    <string name="ai_cmd_chip">/ Commands</string>
     <string name="ai_map_toggle">Map</string>
     <string name="ai_map_hide">Hide map</string>
     <string name="ai_map_fit">Fit to view</string>

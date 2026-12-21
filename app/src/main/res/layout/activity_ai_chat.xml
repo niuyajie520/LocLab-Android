@@ -170,6 +170,22 @@
             android:indeterminate="true"
             android:visibility="invisible" />
 
+        <!-- 输入「/」时弹出的常用指令列表 -->
+        <ScrollView
+            android:id="@+id/cmdScroll"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="?attr/loclabCardBg"
+            android:visibility="gone">
+
+            <LinearLayout
+                android:id="@+id/cmdList"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:paddingTop="4dp" />
+        </ScrollView>
+
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"

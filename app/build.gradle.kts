@@ -94,4 +94,6 @@ dependencies {
     compileOnly(project(":xposed-stub"))
 
     testImplementation("junit:junit:4.13.2")
+    // Android 的 org.json 在本地 JVM 单测里是空桩，测 JSON 解析需要真实实现
+    testImplementation("org.json:json:20240303")
 }

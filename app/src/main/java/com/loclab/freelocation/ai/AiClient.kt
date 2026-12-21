@@ -21,7 +21,15 @@ data class AiReply(
     val toolCalls: List<AiToolCall>,
     val raw: JSONObject,
     val reasoning: String = "",
-)
+    /** 服务商原生联网搜索引用的网页（DeepSeek / OpenRouter 的 url_citation 等）。 */
+    val webSources: List<AiWebSource> = emptyList(),
+    /** 服务商原生联网搜索实际搜了什么（能解析出来时）。 */
+    val nativeSearchQueries: List<String> = emptyList(),
+) {
+    val usedNativeSearch: Boolean get() = webSources.isNotEmpty() || nativeSearchQueries.isNotEmpty()
+}
+
+data class AiWebSource(val title: String, val url: String)
 
 open class AiApiException(message: String) : IOException(message)
 
@@ -56,16 +64,24 @@ class AiClient(
 
     fun chat(messages: JSONArray, tools: JSONArray): AiReply {
         var tryEffort = reasoningEffort
-        var tryNative = nativeWebSearch && nativeSearchKind != NativeSearchKind.NONE
+        val nativeKey = nativeCacheKey()
+        var tryNative = nativeWebSearch && nativeSearchKind != NativeSearchKind.NONE &&
+            nativeKey !in nativeUnsupported
+        var droppedNative = false
         while (true) {
             try {
-                return chatOnce(messages, tools, tryEffort, tryNative)
+                val reply = chatOnce(messages, tools, tryEffort, tryNative)
+                // 关掉原生搜索后就成功了，说明这个服务商/模型不认原生搜索：记下来，
+                // 之后新开的对话也不再每条消息白白浪费一次 400
+                if (droppedNative) nativeUnsupported += nativeKey
+                return reply
             } catch (e: HttpStatusException) {
                 if (e.code != 400) throw e
                 when {
                     tryNative -> {
                         nativeWebSearch = false
                         tryNative = false
+                        droppedNative = true
                     }
                     tryEffort != null -> {
                         reasoningEffort = null
@@ -174,14 +190,24 @@ class AiClient(
         // 带回历史：role/content/tool_calls；思考模式下 DeepSeek、Kimi 等要求工具调用轮次把
         // reasoning_content 原样回传，否则 400。没有思考内容的服务商不会出现这个字段。
         val reasoning = if (msg.isNull("reasoning_content")) "" else msg.optString("reasoning_content")
+        // DeepSeek 原生搜索：同一轮里继续调用时要把 server_tool_calls 原样带回，模型才看得到搜到的网页
+        val serverCalls = msg.optJSONArray("server_tool_calls")
         val raw = JSONObject().apply {
             put("role", "assistant")
             put("content", content)
             if (reasoning.isNotEmpty()) put("reasoning_content", reasoning)
             if (arr != null && arr.length() > 0) put("tool_calls", arr)
+            if (serverCalls != null && serverCalls.length() > 0) put("server_tool_calls", serverCalls)
         }
-        return AiReply(content, calls, raw, reasoning)
+        return AiReply(
+            content, calls, raw, reasoning,
+            webSources = parseWebSources(msg),
+            nativeSearchQueries = parseNativeQueries(serverCalls),
+        )
     }
+
+    private fun nativeCacheKey(): String =
+        "${baseUrl.toHttpUrlOrNull()?.host ?: baseUrl}|$model|$nativeSearchKind"
 
     /** GET {base}/models，只留能聊天、能调工具的模型（服务商没标注的都留下）。 */
     fun listModels(): List<AiModelInfo> {
@@ -231,6 +257,70 @@ class AiClient(
 
     companion object {
         private val JSON = "application/json; charset=utf-8".toMediaType()
+
+        /** 已确认不支持原生联网搜索的 “host|model|kind”，进程内共享。 */
+        private val nativeUnsupported: MutableSet<String> =
+            java.util.Collections.synchronizedSet(HashSet())
+
+        /**
+         * 从 message.annotations（url_citation）和 DeepSeek server_tool_calls 的 sources 里
+         * 取引用网页。各家字段不完全一样，全部按可选字段解析，解析不了就跳过。
+         */
+        internal fun parseWebSources(msg: JSONObject): List<AiWebSource> {
+            val out = LinkedHashMap<String, AiWebSource>()
+            fun add(title: String?, url: String?) {
+                val u = url?.trim().orEmpty()
+                if (!u.startsWith("http")) return
+                if (u !in out) out[u] = AiWebSource(title?.trim().orEmpty().ifBlank { u }, u)
+            }
+            msg.optJSONArray("annotations")?.let { ann ->
+                for (i in 0 until ann.length()) {
+                    val a = ann.optJSONObject(i) ?: continue
+                    val c = a.optJSONObject("url_citation") ?: a
+                    add(c.optString("title"), c.optString("url"))
+                }
+            }
+            msg.optJSONArray("server_tool_calls")?.let { steps ->
+                forEachServerCall(steps) { call ->
+                    val sources = call.optJSONArray("sources")
+                        ?: call.optJSONObject("result")?.optJSONArray("sources")
+                    if (sources != null) for (j in 0 until sources.length()) {
+                        val src = sources.optJSONObject(j) ?: continue
+                        add(src.optString("title"), src.optString("url"))
+                    }
+                    call.optJSONObject("page")?.let { add(it.optString("title"), it.optString("url")) }
+                }
+            }
+            return out.values.toList()
+        }
+
+        internal fun parseNativeQueries(steps: JSONArray?): List<String> {
+            if (steps == null) return emptyList()
+            val out = LinkedHashSet<String>()
+            forEachServerCall(steps) { call ->
+                val action = call.opt("action")
+                val q = when (action) {
+                    is JSONObject -> action.optString("query").ifBlank { action.optString("url") }
+                    is String -> action
+                    else -> ""
+                }.ifBlank { call.optString("query") }
+                if (q.isNotBlank()) out += q.trim().take(80)
+            }
+            return out.toList()
+        }
+
+        /** server_tool_calls 可能是 [{calls:[...]}] 的步骤数组，也可能直接是调用数组。 */
+        private fun forEachServerCall(steps: JSONArray, block: (JSONObject) -> Unit) {
+            for (i in 0 until steps.length()) {
+                val step = steps.optJSONObject(i) ?: continue
+                val calls = step.optJSONArray("calls")
+                if (calls == null) {
+                    block(step)
+                } else {
+                    for (j in 0 until calls.length()) calls.optJSONObject(j)?.let(block)
+                }
+            }
+        }
 
         const val SESSION_HEADER = "x-opencode-session"
         val USER_AGENT = "LocLab/${BuildConfig.VERSION_NAME} (Android)"

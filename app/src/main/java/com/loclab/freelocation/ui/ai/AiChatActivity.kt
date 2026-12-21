@@ -18,6 +18,7 @@ import android.view.ViewGroup
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
 import android.widget.FrameLayout
+import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AlertDialog
@@ -28,6 +29,7 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.isVisible
 import androidx.core.view.updatePadding
+import androidx.core.widget.doAfterTextChanged
 import androidx.drawerlayout.widget.DrawerLayout
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
@@ -42,6 +44,8 @@ import com.loclab.freelocation.R
 import com.loclab.freelocation.ai.AiChatSession
 import com.loclab.freelocation.ai.AiConfig
 import com.loclab.freelocation.ai.AiToolHost
+import com.loclab.freelocation.ai.ChatCommand
+import com.loclab.freelocation.ai.ChatCommands
 import com.loclab.freelocation.ai.ChatItem
 import com.loclab.freelocation.ai.ConversationMeta
 import com.loclab.freelocation.ai.MapFocus
@@ -125,6 +129,7 @@ class AiChatActivity : AppCompatActivity(), AiToolHost {
             binding.etInput.requestFocus()
         }
         binding.btnSend.setOnClickListener { send() }
+        binding.etInput.doAfterTextChanged { showCommandSuggestions(it?.toString().orEmpty()) }
         binding.tvEmpty.setOnClickListener { if (!AiConfig(this).isConfigured) showSettingsDialog() }
         buildChips()
         setupMap()
@@ -218,6 +223,14 @@ class AiChatActivity : AppCompatActivity(), AiToolHost {
             }
             binding.chips.addView(chip)
         }
+        binding.chips.addView(Chip(this).apply {
+            text = getString(R.string.ai_cmd_chip)
+            isCheckable = false
+            setOnClickListener {
+                binding.etInput.setText("/")
+                showKeyboard()
+            }
+        })
     }
 
     override fun onStart() {
@@ -265,7 +278,69 @@ class AiChatActivity : AppCompatActivity(), AiToolHost {
     private fun send() {
         val text = binding.etInput.text?.toString().orEmpty().trim()
         if (text.isEmpty() || busy) return
+        // 「/定位」后面没写内容：留在输入框里提示补上，不白跑一轮模型
+        val cmd = ChatCommands.parse(text)
+        if (cmd != null && cmd.command.needsArg && cmd.arg.isBlank()) {
+            fillCommand(cmd.command)
+            Toast.makeText(this, getString(R.string.ai_cmd_need_arg, cmd.command.key, cmd.command.example), Toast.LENGTH_SHORT).show()
+            return
+        }
         if (sendText(text)) binding.etInput.setText("")
+    }
+
+    /** 输入框以「/」开头、还没打空格时，在输入框上方列出匹配的指令。 */
+    private fun showCommandSuggestions(text: String) {
+        val matches = ChatCommands.suggest(text)
+        binding.cmdList.removeAllViews()
+        binding.cmdScroll.isVisible = matches.isNotEmpty()
+        if (matches.isEmpty()) return
+        for (c in matches) binding.cmdList.addView(commandRow(c))
+        val rowH = dp(this, 48)
+        binding.cmdScroll.layoutParams = binding.cmdScroll.layoutParams.apply {
+            height = if (matches.size > 4) rowH * 9 / 2 else ViewGroup.LayoutParams.WRAP_CONTENT
+        }
+        binding.cmdScroll.scrollTo(0, 0)
+    }
+
+    private fun commandRow(c: ChatCommand): View {
+        val strong = SkinManager.resolveColor(this, R.attr.loclabTextStrong, R.color.textStrong)
+        val muted = ContextCompat.getColor(this, R.color.textMuted)
+        val label = SpannableStringBuilder().apply {
+            append(c.icon).append("  ")
+            val start = length
+            append("/").append(c.key)
+            setSpan(StyleSpan(Typeface.BOLD), start, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            append("   ")
+            val s2 = length
+            append(c.title)
+            if (c.example.isNotEmpty()) append("  · ").append(c.example)
+            setSpan(android.text.style.ForegroundColorSpan(muted), s2, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            setSpan(RelativeSizeSpan(0.88f), s2, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        }
+        return TextView(this).apply {
+            text = label
+            setTextColor(strong)
+            textSize = 15f
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            gravity = Gravity.CENTER_VERTICAL
+            minHeight = dp(this@AiChatActivity, 48)
+            setPadding(dp(this@AiChatActivity, 16), 0, dp(this@AiChatActivity, 16), 0)
+            val tv = android.util.TypedValue()
+            theme.resolveAttribute(android.R.attr.selectableItemBackground, tv, true)
+            setBackgroundResource(tv.resourceId)
+            contentDescription = "/${c.key} ${c.title}"
+            setOnClickListener {
+                if (c.needsArg) fillCommand(c)
+                else if (sendText("/${c.key}")) binding.etInput.setText("")
+            }
+        }
+    }
+
+    /** 把「/定位 」填进输入框，光标放到最后，等用户写内容。 */
+    private fun fillCommand(c: ChatCommand) {
+        binding.etInput.setText("/${c.key} ")
+        showKeyboard()
     }
 
     /** 发出去了返回 true。 */
@@ -274,7 +349,7 @@ class AiChatActivity : AppCompatActivity(), AiToolHost {
             Toast.makeText(this, R.string.ai_route_busy, Toast.LENGTH_SHORT).show()
             return false
         }
-        if (!AiConfig(this).isConfigured) {
+        if (!AiConfig(this).isConfigured && !ChatCommands.isHelp(text)) {
             showSettingsDialog()
             return false
         }
