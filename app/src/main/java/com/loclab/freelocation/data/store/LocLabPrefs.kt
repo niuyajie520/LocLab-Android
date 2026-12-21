@@ -211,6 +211,33 @@ class LocLabPrefs(context: Context) {
         return next
     }
 
+    fun clearSelectionIds() {
+        raw.edit()
+            .remove(KEY_SELECTED_LOCATION_ID)
+            .remove(KEY_SELECTED_ROUTE_ID)
+            .remove(KEY_SELECTED_WIFI_ID)
+            .apply()
+    }
+
+    fun clearUsageTraces() {
+        raw.edit()
+            .remove(KEY_LAST_ACTIVE_KIND)
+            .remove(KEY_LAST_ACTIVE_LAT)
+            .remove(KEY_LAST_ACTIVE_LNG)
+            .remove(KEY_LAST_ACTIVE_ALT)
+            .remove(KEY_LAST_ACTIVE_NAME)
+            .remove(KEY_LAST_ACTIVE_ROUTE_ID)
+            .remove(KEY_SELECTED_LOCATION_ID)
+            .remove(KEY_SELECTED_ROUTE_ID)
+            .remove(KEY_SELECTED_WIFI_ID)
+            .remove(KEY_DAILY_STEPS_COUNT)
+            .remove(KEY_DAILY_STEPS_DAY)
+            .remove(KEY_JOYSTICK_ENABLED)
+            .remove(KEY_USAGE_ACCESS_ASKED)
+            .remove(KEY_BATTERY_TIP_SHOWN)
+            .commit()
+    }
+
     private fun resetStepsIfNewDay() {
         if (!stepsDailyReset) return
         val today = todayKey()

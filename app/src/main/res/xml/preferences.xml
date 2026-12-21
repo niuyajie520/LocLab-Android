@@ -166,6 +166,10 @@
             android:title="@string/pref_history_size"
             app:useSimpleSummaryProvider="true" />
         <Preference
+            android:key="clear_cache"
+            android:summary="@string/pref_clear_cache_summary"
+            android:title="@string/pref_clear_cache" />
+        <Preference
             android:key="data_export"
             android:summary="@string/pref_data_export_summary"
             android:title="@string/pref_data_export" />

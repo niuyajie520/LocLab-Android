@@ -4,6 +4,7 @@ import android.content.Intent
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
 import androidx.preference.EditTextPreference
@@ -18,6 +19,8 @@ import com.loclab.freelocation.data.store.LocLabPrefs
 import com.loclab.freelocation.databinding.ActivitySettingsBinding
 import com.loclab.freelocation.engine.RootShell
 import com.loclab.freelocation.util.AppDispatchers
+import com.loclab.freelocation.util.CacheCategory
+import com.loclab.freelocation.util.CacheManager
 import com.loclab.freelocation.util.DiagnosticLogger
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -143,6 +146,63 @@ class SettingsFragment : PreferenceFragmentCompat() {
         findPreference<Preference>("clearEnv")?.setOnPreferenceClickListener {
             app.controller.cleanupEnvironment()
             Toast.makeText(requireContext(), R.string.msg_env_cleaned, Toast.LENGTH_SHORT).show()
+            true
+        }
+
+        val clearCachePref = findPreference<Preference>("clear_cache")
+        fun refreshCacheSummary() {
+            val ctx = context ?: return
+            lifecycleScope.launch {
+                val stats = withContext(AppDispatchers.io) { CacheManager.measure(ctx) }
+                if (!isAdded) return@launch
+                clearCachePref?.summary = getString(
+                    R.string.pref_clear_cache_summary_fmt,
+                    CacheManager.formatBytes(stats.mapTilesBytes),
+                    CacheManager.formatBytes(stats.logsAndTempBytes),
+                    stats.historyCount
+                )
+            }
+        }
+        refreshCacheSummary()
+        clearCachePref?.setOnPreferenceClickListener {
+            val ctx = requireContext()
+            lifecycleScope.launch {
+                val stats = withContext(AppDispatchers.io) { CacheManager.measure(ctx) }
+                if (!isAdded) return@launch
+                val categories = arrayOf(
+                    CacheCategory.MAP_TILES,
+                    CacheCategory.LOGS_AND_TEMP,
+                    CacheCategory.SAVED_HISTORY,
+                    CacheCategory.USAGE_TRACES
+                )
+                val labels = arrayOf<CharSequence>(
+                    getString(R.string.cache_cat_map_tiles, CacheManager.formatBytes(stats.mapTilesBytes)),
+                    getString(R.string.cache_cat_logs_temp, CacheManager.formatBytes(stats.logsAndTempBytes)),
+                    getString(R.string.cache_cat_history, stats.historyCount),
+                    getString(R.string.cache_cat_traces)
+                )
+                val checked = booleanArrayOf(true, true, false, false)
+                AlertDialog.Builder(ctx)
+                    .setTitle(R.string.pref_clear_cache)
+                    .setMultiChoiceItems(labels, checked) { _, which, isChecked ->
+                        checked[which] = isChecked
+                    }
+                    .setNegativeButton(R.string.action_cancel, null)
+                    .setPositiveButton(R.string.action_clear_selected) { _, _ ->
+                        val selected = categories.filterIndexed { i, _ -> checked[i] }.toSet()
+                        if (selected.isEmpty()) {
+                            Toast.makeText(ctx, R.string.msg_select_at_least_one, Toast.LENGTH_SHORT).show()
+                            return@setPositiveButton
+                        }
+                        lifecycleScope.launch {
+                            val count = withContext(AppDispatchers.io) { CacheManager.clear(ctx, selected) }
+                            if (!isAdded) return@launch
+                            Toast.makeText(ctx, getString(R.string.msg_cache_cleared, count), Toast.LENGTH_SHORT).show()
+                            refreshCacheSummary()
+                        }
+                    }
+                    .show()
+            }
             true
         }
 

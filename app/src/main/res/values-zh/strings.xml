@@ -242,6 +242,16 @@
 
     <string name="cat_other">数据</string>
     <string name="pref_history_size">历史上限</string>
+    <string name="pref_clear_cache">清除缓存与痕迹</string>
+    <string name="pref_clear_cache_summary">分别清除地图缓存、日志、历史记录与使用痕迹</string>
+    <string name="pref_clear_cache_summary_fmt">地图 %1$s · 日志 %2$s · 历史 %3$d 项</string>
+    <string name="cache_cat_map_tiles">地图瓦片缓存（%1$s）</string>
+    <string name="cache_cat_logs_temp">诊断日志与临时缓存（%1$s）</string>
+    <string name="cache_cat_history">位置 / 路线 / WiFi 历史记录（%1$d 项）</string>
+    <string name="cache_cat_traces">App 使用痕迹（上次位置 / 步数 / 生效应用 / 桥接状态）</string>
+    <string name="action_clear_selected">清除所选</string>
+    <string name="msg_cache_cleared">已清除 %1$d 项缓存</string>
+    <string name="msg_select_at_least_one">请至少选择一项</string>
     <string name="pref_data_export">导出备份</string>
     <string name="pref_data_export_summary">保存为 JSON 文件</string>
     <string name="pref_data_import">导入备份</string>

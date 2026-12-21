@@ -412,6 +412,31 @@ class LocLabDatabase(context: Context) :
         return out
     }
 
+    // ---- Counts & Cleanup ----
+
+    fun countHistoryItems(): Int =
+        countTable(TBL_LOCATIONS) + countTable(TBL_ROUTES) + countTable(TBL_WIFIS)
+
+    fun countTargetApps(): Int = countTable(TBL_TARGET_APPS)
+
+    fun clearHistoryAll() {
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            db.delete(TBL_LOCATIONS, null, null)
+            db.delete(TBL_ROUTES, null, null)
+            db.delete(TBL_WIFIS, null, null)
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+    }
+
+    private fun countTable(table: String): Int =
+        readableDatabase.rawQuery("SELECT COUNT(*) FROM $table", null).use { c ->
+            if (c.moveToFirst()) c.getInt(0) else 0
+        }
+
     // ---- Backup Export / Import ----
 
     fun exportAllToJson(): String {

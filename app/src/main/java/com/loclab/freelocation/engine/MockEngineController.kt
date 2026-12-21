@@ -189,6 +189,44 @@ class MockEngineController(
         _snapshot.update { it.copy(rootStatusSummary = summary) }
     }
 
+    @Suppress("DEPRECATION")
+    fun clearUsageTraces(context: Context) {
+        stopMock()
+        liveLocation = null
+        liveRoute = null
+        db.clearTargetApps()
+        prefs.clearUsageTraces()
+        RootHookBridge.resetHash()
+        runCatching {
+            val sp = try {
+                context.applicationContext.getSharedPreferences(
+                    com.loclab.freelocation.xposed.LocLabXposedStatus.BRIDGE_PREFS_NAME,
+                    Context.MODE_WORLD_READABLE
+                )
+            } catch (_: SecurityException) {
+                context.applicationContext.getSharedPreferences(
+                    com.loclab.freelocation.xposed.LocLabXposedStatus.BRIDGE_PREFS_NAME,
+                    Context.MODE_PRIVATE
+                )
+            }
+            sp.edit().clear().commit()
+        }
+        AppDispatchers.appScope.launch {
+            if (RootShell.detectEnvironment().hasRootAccess) {
+                RootShell.clearRootConfig()
+            }
+        }
+        _snapshot.update {
+            it.copy(
+                currentLocation = null,
+                activeRouteName = null,
+                simulatedSteps = 0L,
+                targetedPackagesCount = 0,
+                lastError = null
+            )
+        }
+    }
+
     fun cleanupEnvironment() {
         stopMock()
         noRootEngine.stopLocationMock()
