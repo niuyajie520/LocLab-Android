@@ -11,6 +11,7 @@ import com.loclab.freelocation.engine.MockEngineController
 import com.loclab.freelocation.util.AppIconCache
 import com.loclab.freelocation.util.DiagnosticLogger
 import com.loclab.freelocation.util.OsmHelper
+import com.loclab.freelocation.util.TileHttp
 
 class LocLabApp : Application() {
 
@@ -33,6 +34,10 @@ class LocLabApp : Application() {
         if (prefs.logcatEnabled) {
             DiagnosticLogger.start(this)
         }
+        // Open TLS/HTTP2 connections to the AMap tile hosts while the UI is still inflating,
+        // so the first map screen does not pay DNS + handshake for every tile.
+        OsmHelper.ensureInitialized(this)
+        TileHttp.prewarm(prefs.defaultMap)
     }
 
     override fun onTrimMemory(level: Int) {

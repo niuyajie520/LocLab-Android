@@ -26,16 +26,29 @@ import org.osmdroid.util.MapTileIndex
 import org.osmdroid.views.MapView
 import org.osmdroid.views.overlay.TilesOverlay
 import java.io.File
-import java.net.HttpURLConnection
-import java.net.URL
 import java.net.URLEncoder
 import java.util.Locale
+import java.util.concurrent.TimeUnit
+import android.util.LruCache
+import okhttp3.Request
 import kotlin.coroutines.resume
 
 object OsmHelper {
 
     @Volatile
     private var initialized = false
+
+    private const val GEOCODE_HTTP_TIMEOUT_MS = 6000L
+    private const val SYSTEM_GEOCODER_TIMEOUT_MS = 3000L
+
+    // ~11 m grid: dragging back and forth over the same spot should not re-query the network.
+    private val reverseCache = LruCache<String, Triple<String, String, String>>(128)
+    private val forwardCache = LruCache<String, Pair<Double, Double>>(64)
+
+    private fun reverseKey(lat: Double, lng: Double): String =
+        String.format(Locale.US, "%.4f,%.4f,%s", lat, lng, Locale.getDefault().toLanguageTag())
+
+    private fun systemGeocoderAvailable(): Boolean = runCatching { Geocoder.isPresent() }.getOrDefault(false)
 
     private class AMapLabelsOverlay(
         private val labelProvider: MapTileProviderBasic,
@@ -214,8 +227,8 @@ object OsmHelper {
                 userAgentValue = "Mozilla/5.0 (Linux; Android ${Build.VERSION.RELEASE}) LocLab/${BuildConfig.VERSION_NAME}"
                 osmdroidBasePath = File(appCtx.cacheDir, "osmdroid")
                 osmdroidTileCache = File(appCtx.cacheDir, "osmdroid/tiles")
-                tileFileSystemCacheMaxBytes = 64L * 1024L * 1024L
-                tileFileSystemCacheTrimBytes = 48L * 1024L * 1024L
+                tileFileSystemCacheMaxBytes = 128L * 1024L * 1024L
+                tileFileSystemCacheTrimBytes = 96L * 1024L * 1024L
                 cacheMapTileCount = 128
                 tileDownloadThreads = 12
                 tileDownloadMaxQueueSize = 128
@@ -248,6 +261,11 @@ object OsmHelper {
         val needsDefaultZoom = mapView.zoomLevelDouble < 2.0
         val sourceChanged = mapView.tileProvider.tileSource?.name() != source.name()
         val isHiDpi512 = mapKey == "google_vec" || mapKey == "google_sat"
+        if (mapView.tileProvider !is TileHttp.FastTileProvider) {
+            // HTTP/2 + shared connection pool instead of osmdroid's HttpURLConnection downloader.
+            mapView.setTileProvider(TileHttp.FastTileProvider(context.applicationContext, source))
+        }
+        TileHttp.prewarm(mapKey)
         mapView.setUseDataConnection(true)
         mapView.setTilesScaledToDpi(!isHiDpi512)
         mapView.minZoomLevel = 3.0
@@ -261,7 +279,7 @@ object OsmHelper {
             mapView.controller.setZoom(15.0)
         }
         if (mapKey == "amap_sat") {
-            val labelProvider = MapTileProviderBasic(context.applicationContext, AMAP_LABELS).apply {
+            val labelProvider = TileHttp.FastTileProvider(context.applicationContext, AMAP_LABELS).apply {
                 tileRequestCompleteHandlers.add(mapView.tileRequestCompleteHandler)
                 setUseDataConnection(true)
             }
@@ -309,41 +327,63 @@ object OsmHelper {
 
     suspend fun reverseGeocode(context: Context, lat: Double, lng: Double): Triple<String, String, String>? =
         withContext(AppDispatchers.io) {
+            val cacheKey = reverseKey(lat, lng)
+            reverseCache.get(cacheKey)?.let { return@withContext it }
             val appCtx = context.applicationContext
-            val key = LocLabApp.from(appCtx).prefs.amapWebKey
-            if (key.isNotBlank()) {
-                val amapRes = reverseGeocodeAmap(appCtx, lat, lng, key)
-                if (amapRes != null) return@withContext amapRes
-            }
-            val androidRes = withTimeoutOrNull(4000L) {
+            val result = reverseGeocodeUncached(appCtx, lat, lng)
+            if (result != null) reverseCache.put(cacheKey, result)
+            result
+        }
+
+    private suspend fun reverseGeocodeUncached(appCtx: Context, lat: Double, lng: Double): Triple<String, String, String>? {
+        val key = LocLabApp.from(appCtx).prefs.amapWebKey
+        if (key.isNotBlank()) {
+            val amapRes = reverseGeocodeAmap(appCtx, lat, lng, key)
+            if (amapRes != null) return amapRes
+        }
+        // Most phones sold in China have no geocoder backend; skip straight to the network instead
+        // of waiting for a guaranteed failure.
+        if (systemGeocoderAvailable()) {
+            val androidRes = withTimeoutOrNull(SYSTEM_GEOCODER_TIMEOUT_MS) {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                     reverseGeocodeApi33(appCtx, lat, lng)
                 } else {
                     reverseGeocodeLegacy(appCtx, lat, lng)
                 }
             }
-            if (androidRes != null) return@withContext androidRes
-            reverseGeocodeNominatim(appCtx, lat, lng)
+            if (androidRes != null) return androidRes
         }
+        return reverseGeocodeNominatim(appCtx, lat, lng)
+    }
 
     suspend fun forwardGeocode(context: Context, query: String): Pair<Double, Double>? =
         withContext(AppDispatchers.io) {
+            val cacheKey = query.trim().lowercase(Locale.ROOT)
+            forwardCache.get(cacheKey)?.let { return@withContext it }
             val appCtx = context.applicationContext
-            val key = LocLabApp.from(appCtx).prefs.amapWebKey
-            if (key.isNotBlank()) {
-                val amapRes = forwardGeocodeAmap(appCtx, query, key)
-                if (amapRes != null) return@withContext amapRes
-            }
-            val androidRes = withTimeoutOrNull(4000L) {
+            val result = forwardGeocodeUncached(appCtx, query)
+            if (result != null) forwardCache.put(cacheKey, result)
+            result
+        }
+
+    private suspend fun forwardGeocodeUncached(appCtx: Context, query: String): Pair<Double, Double>? {
+        val key = LocLabApp.from(appCtx).prefs.amapWebKey
+        if (key.isNotBlank()) {
+            val amapRes = forwardGeocodeAmap(appCtx, query, key)
+            if (amapRes != null) return amapRes
+        }
+        if (systemGeocoderAvailable()) {
+            val androidRes = withTimeoutOrNull(SYSTEM_GEOCODER_TIMEOUT_MS) {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                     forwardGeocodeApi33(appCtx, query)
                 } else {
                     forwardGeocodeLegacy(appCtx, query)
                 }
             }
-            if (androidRes != null) return@withContext androidRes
-            forwardGeocodeNominatim(appCtx, query)
+            if (androidRes != null) return androidRes
         }
+        return forwardGeocodeNominatim(appCtx, query)
+    }
 
     private fun reverseGeocodeAmap(ctx: Context, lat: Double, lng: Double, key: String): Triple<String, String, String>? =
         runCatching {
@@ -489,21 +529,17 @@ object OsmHelper {
             lat to lon
         }.getOrNull()
 
-    private fun httpGet(ctx: Context, urlString: String): String? {
-        var conn: HttpURLConnection? = null
-        return try {
-            conn = (URL(urlString).openConnection() as HttpURLConnection).apply {
-                requestMethod = "GET"
-                connectTimeout = 5000
-                readTimeout = 5000
-                setRequestProperty("User-Agent", "${ctx.packageName}/${BuildConfig.VERSION_NAME} (Android)")
-            }
-            if (conn.responseCode != HttpURLConnection.HTTP_OK) return null
-            conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
-        } catch (_: Throwable) {
-            null
-        } finally {
-            conn?.disconnect()
-        }
-    }
+    private fun httpGet(ctx: Context, urlString: String): String? =
+        runCatching {
+            val req = Request.Builder()
+                .url(urlString)
+                .header("User-Agent", "${ctx.packageName}/${BuildConfig.VERSION_NAME} (Android)")
+                .build()
+            TileHttp.client.newBuilder()
+                .callTimeout(GEOCODE_HTTP_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+                .build()
+                .newCall(req)
+                .execute()
+                .use { resp -> if (resp.isSuccessful) resp.body?.string() else null }
+        }.getOrNull()
 }
