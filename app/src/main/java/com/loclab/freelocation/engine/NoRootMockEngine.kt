@@ -101,6 +101,11 @@ class NoRootMockEngine(
         }
     }
 
+    override fun updateLocationImmediate(item: MockLocationItem, speedMps: Float, bearingDeg: Float): EngineResult {
+        drift.reset()
+        return updateLocation(item, speedMps, bearingDeg)
+    }
+
     override fun updateLocation(item: MockLocationItem, speedMps: Float, bearingDeg: Float): EngineResult {
         val lm = locationManager ?: return EngineResult.Error("NOT_STARTED", "Engine not started")
         if (activeProviders.isEmpty()) return EngineResult.Error("NO_PROVIDERS", "No active providers")

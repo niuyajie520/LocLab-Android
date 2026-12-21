@@ -1,7 +1,7 @@
-# LocLab (位置工坊) 1.5.6 — Clean Native Kotlin Rewrite
+# LocLab (位置工坊) 1.5.7 — Clean Native Kotlin Rewrite
 
 ## 下载 / Download
-到 [Releases](https://github.com/niuyajie520/LocLab-Android/releases/latest) 下载最新 `LocLab-1.5.6.apk`。
+到 [Releases](https://github.com/niuyajie520/LocLab-Android/releases/latest) 下载最新 `LocLab-1.5.7.apk`。
 
 > 从 1.5.5 起换了新的签名证书。手机上装过旧版（1.5.4 及以前）的，需要先卸载旧版再安装。
 
@@ -9,10 +9,15 @@ Clean, maintainable Android (Kotlin + Gradle) rewrite of **LocLab (`com.loclab.f
 
 ## Key Metrics
 - **Package**: `com.loclab.freelocation`
-- **Version**: `1.5.6` (`versionCode 1706`)
+- **Version**: `1.5.7` (`versionCode 1707`)
 - **SDK**: `minSdk 24` / `compileSdk 35` / `targetSdk 35`
 - **APK Size**: ~3 MB (R8 shrunk)
 - **Signing**: release key is kept outside the repo (see *Build*)
+
+## 1.5.7 更新亮点
+- **AI 定位/路线实时热切换**：服务运行中由 AI 或界面更新坐标/路线时不再需要手动「停止模拟 → 开始模拟」，立即热更新并同步桥接配置，杜绝重复循环。
+- **全局系统框架 (`android`) 作用域支持**：LSPosed / Vector 勾选「系统框架 (`android`)」即可安全作用于所有定位 App（钉钉、企业微信、微信、飞书、美团、各类地图等）；推荐作用域同步扩充。
+- **高德地图 / 钉钉反检测增强**：屏蔽真实周边 Wi-Fi 扫描与 BSSID 泄露、屏蔽硬件 NMEA 交叉校验、补全 Android 12+ `android.location.LocationResult` 与 `isProviderEnabled` Hook。
 
 ## 1.5.6 更新亮点
 - **Pixel 风格皮肤（Material 3 / Material You）**：设置内支持切换「经典青绿 / Pixel 蓝 / Pixel 动态取色」，完整适配浅色与深色模式；修复浅色模式顶栏菜单图标着色与设置页左侧空白对齐。

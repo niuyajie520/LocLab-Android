@@ -15,6 +15,8 @@ interface MockEngine {
     fun isMockLocationAvailable(context: Context): Boolean
     fun startLocationMock(context: Context, initial: MockLocationItem): EngineResult
     fun updateLocation(item: MockLocationItem, speedMps: Float = 0f, bearingDeg: Float = 0f): EngineResult
+    fun updateLocationImmediate(item: MockLocationItem, speedMps: Float = 0f, bearingDeg: Float = 0f): EngineResult =
+        updateLocation(item, speedMps, bearingDeg)
     fun stopLocationMock(): EngineResult
     fun startWifiMock(context: Context, wifi: MockWifiItem): EngineResult
     fun stopWifiMock(context: Context): EngineResult

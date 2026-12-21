@@ -190,7 +190,7 @@
     <PreferenceCategory android:title="@string/cat_about">
         <Preference
             android:key="version_info"
-            android:summary="1.5.6 (1706)"
+            android:summary="1.5.7 (1707)"
             android:title="@string/pref_version" />
     </PreferenceCategory>
 

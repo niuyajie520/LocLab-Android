@@ -298,8 +298,39 @@ class MockLocationService : Service() {
         acquireWakeLock()
 
         handler.post {
-            activeEngine?.stopLocationMock()
+            handler.removeCallbacks(tickRunnable)
             val engine = app.controller.activeEngine()
+            if (isRunning && activeEngine === engine) {
+                isRouteMode = false
+                isPaused = false
+                motionModel.reset()
+                currentTarget = item
+                lastTickMs = System.currentTimeMillis()
+                val hotRes = engine.updateLocationImmediate(item, speedMps = 0f, bearingDeg = 0f)
+                if (hotRes is EngineResult.Ok) {
+                    DiagnosticLogger.log("MockService", "Single mock hot-swapped (${app.controller.deliveryModeSummary()})")
+                    updateNotification(
+                        String.format(Locale.US, getString(R.string.notif_location_fmt), item.latitude, item.longitude),
+                        showPause = false
+                    )
+                    app.controller.onServiceStateChanged(
+                        isMockingLocation = true,
+                        isMockingRoute = false,
+                        isRoutePaused = false,
+                        currentLocation = item,
+                        activeRouteName = null,
+                        routeDist = 0.0,
+                        routeTotal = 0.0,
+                        routeSpeed = 0f,
+                        error = null
+                    )
+                    app.controller.completePendingStart(EngineResult.Ok)
+                    LocLabTileService.requestSync(this)
+                    handler.postDelayed(tickRunnable, app.prefs.mockIntervalMs)
+                    return@post
+                }
+            }
+            activeEngine?.stopLocationMock()
             activeEngine = engine
             isRouteMode = false
             isPaused = false
@@ -363,7 +394,7 @@ class MockLocationService : Service() {
         acquireWakeLock()
 
         handler.post {
-            activeEngine?.stopLocationMock()
+            handler.removeCallbacks(tickRunnable)
             val first = MockLocationItem(
                 name = route.name,
                 latitude = pts.first().latitude,
@@ -376,6 +407,43 @@ class MockLocationService : Service() {
             )
 
             val engine = app.controller.activeEngine()
+            if (isRunning && activeEngine === engine) {
+                isRouteMode = true
+                isPaused = false
+                motionModel.reset(initBearing)
+                routePoints = pts
+                routeTotalMeters = total
+                routeDistanceMeters = 0.0
+                routeSpeedMps = route.speedMps.coerceAtLeast(0.3f)
+                routeRepeat = app.prefs.routeRepeat || route.repeat
+                routeName = route.name
+                currentTarget = first
+                lastTickMs = System.currentTimeMillis()
+                val hotRes = engine.updateLocationImmediate(first, speedMps = 0f, bearingDeg = initBearing)
+                if (hotRes is EngineResult.Ok) {
+                    DiagnosticLogger.log(
+                        "MockService",
+                        "Route mock hot-swapped (${app.controller.deliveryModeSummary()}): pts=${pts.size}, total=${total.toInt()}m, speed=${routeSpeedMps}m/s"
+                    )
+                    updateNotification(getString(R.string.notif_route_fmt, 0.0, total / 1000.0), showPause = true)
+                    app.controller.onServiceStateChanged(
+                        isMockingLocation = false,
+                        isMockingRoute = true,
+                        isRoutePaused = false,
+                        currentLocation = first,
+                        activeRouteName = route.name,
+                        routeDist = 0.0,
+                        routeTotal = total,
+                        routeSpeed = routeSpeedMps,
+                        error = null
+                    )
+                    app.controller.completePendingStart(EngineResult.Ok)
+                    LocLabTileService.requestSync(this)
+                    handler.postDelayed(tickRunnable, app.prefs.mockIntervalMs)
+                    return@post
+                }
+            }
+            activeEngine?.stopLocationMock()
             activeEngine = engine
             isRouteMode = true
             isPaused = false

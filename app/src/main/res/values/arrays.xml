@@ -72,12 +72,18 @@
         <item>cucc</item>
         <item>ctcc</item>
     </string-array>
-    <!-- Recommended LSPosed scope: apps that read location (offered by LSPosed when enabling the module). -->
+    <!-- Recommended LSPosed scope: System Framework (android) enables global spoofing for all apps; add specific apps for extra Wi-Fi/NMEA/GNSS stealth. -->
     <string-array name="xposed_scope" translatable="false">
+        <item>android</item>
         <item>com.google.android.apps.maps</item>
         <item>com.google.android.gms</item>
         <item>com.autonavi.minimap</item>
         <item>com.baidu.BaiduMap</item>
         <item>com.tencent.map</item>
+        <item>com.alibaba.android.rimet</item>
+        <item>com.tencent.wework</item>
+        <item>com.tencent.mm</item>
+        <item>com.ss.android.lark</item>
+        <item>com.sankuai.meituan</item>
     </string-array>
 </resources>

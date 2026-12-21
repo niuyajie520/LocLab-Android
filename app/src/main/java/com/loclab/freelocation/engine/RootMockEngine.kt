@@ -231,6 +231,7 @@ class RootMockEngine(
     private val drift = GeoMath.CorrelatedDrift()
     private var switchedSelinuxToPermissive = false
     private var activePureLspMode = false
+    private var hasSystemFrameworkScope = false
     @Volatile private var isLocationActive = false
     private var lastLocation: MockLocationItem? = null
     private var wifiActive = false
@@ -273,6 +274,7 @@ class RootMockEngine(
         }
 
         activePureLspMode = pureLsp
+        hasSystemFrameworkScope = pureLsp && ("android" in hookedApps.orEmpty())
         lastDeliveryMode = if (pureLsp) "pure_lsp" else "root_provider"
         lastHookedApps = if (pureLsp) hookedApps.orEmpty() else emptySet()
         isLocationActive = true
@@ -286,7 +288,7 @@ class RootMockEngine(
             wifiMocking = wifiActive,
             mockWifi = activeWifi,
             forceWrite = true,
-            writeRootJson = !pureLsp
+            writeRootJson = !pureLsp || hasSystemFrameworkScope
         )
         lastConfigSyncMs = System.currentTimeMillis()
         if (pureLsp && !syncRes.isSuccess) {
@@ -294,6 +296,7 @@ class RootMockEngine(
             DiagnosticLogger.log("RootEngine", "Pure LSPosed bridge sync failed: $msg")
             isLocationActive = false
             activePureLspMode = false
+            hasSystemFrameworkScope = false
             return EngineResult.Error("BRIDGE_WRITE_FAILED", msg)
         }
 
@@ -330,6 +333,31 @@ class RootMockEngine(
         }
     }
 
+    override fun updateLocationImmediate(item: MockLocationItem, speedMps: Float, bearingDeg: Float): EngineResult {
+        drift.reset()
+        lastLocation = item
+        RootHookBridge.syncStateToRootConfig(
+            context = appContext,
+            prefs = prefs,
+            db = db,
+            locationMocking = true,
+            currentLocation = item,
+            speedMps = speedMps,
+            bearingDeg = bearingDeg,
+            wifiMocking = wifiActive,
+            mockWifi = activeWifi,
+            stepsActive = speedMps > 0.1f,
+            forceWrite = true,
+            writeRootJson = !activePureLspMode || hasSystemFrameworkScope
+        )
+        lastConfigSyncMs = System.currentTimeMillis()
+        return if (!activePureLspMode) {
+            providerFallback.updateLocationImmediate(item, speedMps, bearingDeg)
+        } else {
+            EngineResult.Ok
+        }
+    }
+
     override fun updateLocation(item: MockLocationItem, speedMps: Float, bearingDeg: Float): EngineResult {
         lastLocation = item
         val now = System.currentTimeMillis()
@@ -355,7 +383,7 @@ class RootMockEngine(
                 wifiMocking = wifiActive,
                 mockWifi = activeWifi,
                 stepsActive = speedMps > 0.1f,
-                writeRootJson = !activePureLspMode
+                writeRootJson = !activePureLspMode || hasSystemFrameworkScope
             )
             lastConfigSyncMs = now
         }
@@ -372,8 +400,9 @@ class RootMockEngine(
     override fun stopLocationMock(): EngineResult {
         drift.reset()
         providerFallback.stopLocationMock()
-        val writeJson = !activePureLspMode
+        val writeJson = !activePureLspMode || hasSystemFrameworkScope
         activePureLspMode = false
+        hasSystemFrameworkScope = false
         isLocationActive = false
         RootHookBridge.syncStateToRootConfig(
             context = appContext,

@@ -95,7 +95,11 @@ class LocLabXposedModule : IXposedHookLoadPackage {
             return
         }
 
-        if (pkg == "android") return
+        if (pkg == "android") {
+            runCatching { installSystemServerHooks(lpparam.classLoader) }
+                .onFailure { runCatching { XposedBridge.log("LocLab sys: ${it.message}") } }
+            return
+        }
 
         runCatching { installLocationHooks(pkg, lpparam.classLoader) }
             .onFailure { runCatching { XposedBridge.log("LocLab loc: ${it.message}") } }
@@ -109,7 +113,7 @@ class LocLabXposedModule : IXposedHookLoadPackage {
             .onFailure { runCatching { XposedBridge.log("LocLab step: ${it.message}") } }
     }
 
-    private fun readConfig(pkg: String): BridgeConfig? {
+    private fun readRawConfig(): BridgeConfig {
         val now = System.currentTimeMillis()
         if (now - lastReloadMs >= 250L) {
             lastReloadMs = now
@@ -117,11 +121,124 @@ class LocLabXposedModule : IXposedHookLoadPackage {
                 ?: runCatching { readFromJsonFile() }.getOrNull()
             if (loaded != null) cachedCfg = loaded
         }
-        val cfg = cachedCfg
+        return cachedCfg
+    }
+
+    private fun readConfig(pkg: String): BridgeConfig? {
+        val cfg = readRawConfig()
         if (cfg.targetedPackages.isNotEmpty() && pkg !in cfg.targetedPackages) {
             return null
         }
         return cfg
+    }
+
+    private fun sanitizeAndApplySystemLocation(loc: Location, cfg: BridgeConfig) {
+        applyToLocation(loc, cfg)
+        runCatching { XposedHelpers.callMethod(loc, "setIsFromMockProvider", false) }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            runCatching { XposedHelpers.callMethod(loc, "setMock", false) }
+        }
+        runCatching {
+            val extras = loc.extras
+            if (extras != null && (extras.containsKey("mockLocation") || extras.containsKey("noGPSLocation"))) {
+                val copy = Bundle(extras)
+                copy.remove("mockLocation")
+                copy.remove("noGPSLocation")
+                loc.extras = copy
+            }
+        }
+    }
+
+    private fun extractCallingPkg(args: Array<Any?>?): String? {
+        args ?: return null
+        for (arg in args) {
+            val s = arg as? String ?: continue
+            if (s.contains('.') &&
+                !s.startsWith("android.location.") &&
+                s != "gps" && s != "network" && s != "fused" && s != "passive"
+            ) {
+                return s
+            }
+        }
+        return null
+    }
+
+    /**
+     * Safe system_server hooks (Android 13–15 compatible):
+     * Never hooks Location.getLatitude/getLongitude inside system_server to avoid LocationEventLog
+     * assertion crashes; instead rewrites Location objects delivered by LMS / LocationProviderManager.
+     */
+    private fun installSystemServerHooks(cl: ClassLoader) {
+        val lmsCls = XposedHelpers.findClassIfExists("com.android.server.location.LocationManagerService", cl)
+        if (lmsCls != null) {
+            val lastLocHook = object : XC_MethodHook() {
+                override fun afterHookedMethod(param: MethodHookParam) {
+                    val cfg = readRawConfig()
+                    if (!cfg.locActive) return
+                    val callingPkg = extractCallingPkg(param.args)
+                    if (callingPkg == SELF_PACKAGE) return
+                    if (cfg.targetedPackages.isNotEmpty() && callingPkg != null && callingPkg !in cfg.targetedPackages) {
+                        return
+                    }
+                    val existing = param.getResult() as? Location
+                    if (existing != null) {
+                        sanitizeAndApplySystemLocation(existing, cfg)
+                    } else {
+                        val fresh = buildLocation("gps", cfg)
+                        sanitizeAndApplySystemLocation(fresh, cfg)
+                        param.setResult(fresh)
+                    }
+                }
+            }
+            runCatching { XposedBridge.hookAllMethods(lmsCls, "getLastLocation", lastLocHook) }
+            runCatching { XposedBridge.hookAllMethods(lmsCls, "getLastKnownLocation", lastLocHook) }
+
+            runCatching {
+                XposedBridge.hookAllMethods(lmsCls, "reportLocation", object : XC_MethodHook() {
+                    override fun beforeHookedMethod(param: MethodHookParam) {
+                        val cfg = readRawConfig()
+                        if (!cfg.locActive || cfg.targetedPackages.isNotEmpty()) return
+                        val args = param.args ?: return
+                        for (arg in args) {
+                            when (arg) {
+                                is Location -> sanitizeAndApplySystemLocation(arg, cfg)
+                                null -> Unit
+                                else -> if (arg.javaClass.name == "android.location.LocationResult") {
+                                    val list = runCatching { XposedHelpers.callMethod(arg, "asList") as? List<*> }.getOrNull()
+                                    list?.filterIsInstance<Location>()?.forEach { sanitizeAndApplySystemLocation(it, cfg) }
+                                }
+                            }
+                        }
+                    }
+                })
+            }
+        }
+
+        val lpmCls = XposedHelpers.findClassIfExists(
+            "com.android.server.location.provider.LocationProviderManager",
+            cl
+        )
+        if (lpmCls != null) {
+            runCatching {
+                XposedBridge.hookAllMethods(lpmCls, "onReportLocation", object : XC_MethodHook() {
+                    override fun beforeHookedMethod(param: MethodHookParam) {
+                        val cfg = readRawConfig()
+                        if (!cfg.locActive || cfg.targetedPackages.isNotEmpty()) return
+                        val args = param.args ?: return
+                        for (arg in args) {
+                            when (arg) {
+                                is Location -> sanitizeAndApplySystemLocation(arg, cfg)
+                                null -> Unit
+                                else -> if (arg.javaClass.name == "android.location.LocationResult") {
+                                    val list = runCatching { XposedHelpers.callMethod(arg, "asList") as? List<*> }.getOrNull()
+                                    list?.filterIsInstance<Location>()?.forEach { sanitizeAndApplySystemLocation(it, cfg) }
+                                }
+                            }
+                        }
+                    }
+                })
+            }
+        }
     }
 
     private fun readFromXSharedPrefs(): BridgeConfig? {
@@ -410,6 +527,65 @@ class LocLabXposedModule : IXposedHookLoadPackage {
                     })
                 }
             }
+            runCatching {
+                XposedHelpers.findAndHookMethod(
+                    lmCls,
+                    "isProviderEnabled",
+                    String::class.java,
+                    object : XC_MethodHook() {
+                        override fun afterHookedMethod(param: MethodHookParam) {
+                            val cfg = readConfig(pkg) ?: return
+                            if (!cfg.locActive) return
+                            val provider = param.args.getOrNull(0) as? String ?: return
+                            if (provider == "gps" || provider == "network" || provider == "fused") {
+                                param.setResult(true)
+                            }
+                        }
+                    }
+                )
+            }
+            runCatching {
+                // Suppress real hardware NMEA sentences so AMap/navigation apps don't cross-check against real GPS.
+                XposedBridge.hookAllMethods(lmCls, "addNmeaListener", object : XC_MethodHook() {
+                    override fun beforeHookedMethod(param: MethodHookParam) {
+                        val cfg = readConfig(pkg) ?: return
+                        if (cfg.locActive) param.setResult(true)
+                    }
+                })
+            }
+        }
+
+        // Android 12+ framework android.location.LocationResult
+        runCatching {
+            XposedHelpers.findAndHookMethod(
+                "android.location.LocationResult",
+                cl,
+                "getLastLocation",
+                object : XC_MethodHook() {
+                    override fun afterHookedMethod(param: MethodHookParam) {
+                        val cfg = readConfig(pkg) ?: return
+                        if (!cfg.locActive) return
+                        val existing = param.getResult() as? Location ?: return
+                        applyToLocation(existing, cfg)
+                    }
+                }
+            )
+        }
+        runCatching {
+            XposedHelpers.findAndHookMethod(
+                "android.location.LocationResult",
+                cl,
+                "asList",
+                object : XC_MethodHook() {
+                    override fun afterHookedMethod(param: MethodHookParam) {
+                        val cfg = readConfig(pkg) ?: return
+                        if (!cfg.locActive) return
+                        @Suppress("UNCHECKED_CAST")
+                        val list = param.getResult() as? List<Location> ?: return
+                        list.forEach { applyToLocation(it, cfg) }
+                    }
+                }
+            )
         }
 
         runCatching {
@@ -488,7 +664,11 @@ class LocLabXposedModule : IXposedHookLoadPackage {
         XposedHelpers.findAndHookMethod(wifiCls, cl, "getBSSID", object : XC_MethodHook() {
             override fun afterHookedMethod(param: MethodHookParam) {
                 val cfg = readConfig(pkg) ?: return
-                if (cfg.wifiActive && cfg.wifiBssid.isNotBlank()) param.setResult(cfg.wifiBssid)
+                if (cfg.wifiActive && cfg.wifiBssid.isNotBlank()) {
+                    param.setResult(cfg.wifiBssid)
+                } else if (cfg.locActive) {
+                    param.setResult("02:00:00:00:00:00")
+                }
             }
         })
         XposedHelpers.findAndHookMethod(wifiCls, cl, "getFrequency", object : XC_MethodHook() {
@@ -511,7 +691,12 @@ class LocLabXposedModule : IXposedHookLoadPackage {
                 object : XC_MethodHook() {
                     override fun afterHookedMethod(param: MethodHookParam) {
                         val cfg = readConfig(pkg) ?: return
-                        if (!cfg.wifiActive || cfg.wifiSsid.isBlank()) return
+                        if (!cfg.locActive && !cfg.wifiActive) return
+                        if (!cfg.wifiActive || cfg.wifiSsid.isBlank()) {
+                            // Prevent AMap / DingTalk / Baidu from geolocating via real nearby Wi-Fi APs.
+                            param.setResult(emptyList<ScanResult>())
+                            return
+                        }
                         @Suppress("UNCHECKED_CAST")
                         val results = (param.getResult() as? List<ScanResult>)?.toMutableList() ?: return
                         if (results.isNotEmpty()) {

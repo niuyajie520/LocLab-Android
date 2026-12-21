@@ -16,7 +16,7 @@ object LsposedScope {
     private const val CONFIG_DB = "/data/adb/lspd/config/modules_config.db"
 
     /** Scope entries that never receive location hooks. */
-    private val IGNORED = setOf("android", "system")
+    private val IGNORED = setOf("system")
 
     /**
      * Returns the hooked app packages for [context]'s module, or null when the scope cannot be
