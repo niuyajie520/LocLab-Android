@@ -1,0 +1,238 @@
+package com.loclab.freelocation.data.store
+
+import android.content.Context
+import android.content.SharedPreferences
+import com.loclab.freelocation.data.model.RunMode
+
+class LocLabPrefs(context: Context) {
+
+    val raw: SharedPreferences =
+        context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+
+    var runMode: RunMode?
+        get() = RunMode.fromPref(raw.getString(KEY_RUN_MODE, null))
+        set(value) {
+            raw.edit().putString(KEY_RUN_MODE, value?.prefValue).apply()
+        }
+
+    var authRememberedNoRoot: Boolean
+        get() = raw.getBoolean(KEY_AUTH_REMEMBERED_NOROOT, false)
+        set(value) = raw.edit().putBoolean(KEY_AUTH_REMEMBERED_NOROOT, value).apply()
+
+    var defaultLanguage: String
+        get() = raw.getString(KEY_LANGUAGE, "auto") ?: "auto"
+        set(value) = raw.edit().putString(KEY_LANGUAGE, value).apply()
+
+    var defaultMap: String
+        get() = raw.getString(KEY_DEFAULT_MAP, "osm") ?: "osm"
+        set(value) = raw.edit().putString(KEY_DEFAULT_MAP, value).apply()
+
+    var mockIntervalMs: Long
+        get() {
+            val v = raw.getString(KEY_MOCK_INTERVAL, "500")?.toLongOrNull() ?: 500L
+            return v.coerceIn(100L, 5000L)
+        }
+        set(value) = raw.edit().putString(KEY_MOCK_INTERVAL, value.coerceIn(100L, 5000L).toString()).apply()
+
+    var mockGpsAccuracy: Float
+        get() {
+            val v = raw.getString(KEY_MOCK_ACCURACY, "1.2")?.toFloatOrNull() ?: 1.2f
+            return v.coerceIn(0.5f, 100f)
+        }
+        set(value) = raw.edit().putString(KEY_MOCK_ACCURACY, value.toString()).apply()
+
+    var mockGpsDrift: Boolean
+        get() = raw.getBoolean(KEY_MOCK_DRIFT, true)
+        set(value) = raw.edit().putBoolean(KEY_MOCK_DRIFT, value).apply()
+
+    var mockGpsSignalRoot: Boolean
+        get() = raw.getBoolean(KEY_MOCK_GPS_SIGNAL_ROOT, true)
+        set(value) = raw.edit().putBoolean(KEY_MOCK_GPS_SIGNAL_ROOT, value).apply()
+
+    var allowGpsSearchNoRoot: Boolean
+        get() = raw.getBoolean(KEY_ALLOW_GPS_SEARCH_NOROOT, false)
+        set(value) = raw.edit().putBoolean(KEY_ALLOW_GPS_SEARCH_NOROOT, value).apply()
+
+    var externalApiEnabled: Boolean
+        get() = raw.getBoolean(KEY_EXTERNAL_API, false)
+        set(value) = raw.edit().putBoolean(KEY_EXTERNAL_API, value).apply()
+
+    var mockSimRoot: Boolean
+        get() = raw.getBoolean(KEY_MOCK_SIM_ROOT, false)
+        set(value) = raw.edit().putBoolean(KEY_MOCK_SIM_ROOT, value).apply()
+
+    var stepsDailyReset: Boolean
+        get() = raw.getBoolean(KEY_STEPS_DAILY_RESET, false)
+        set(value) = raw.edit().putBoolean(KEY_STEPS_DAILY_RESET, value).apply()
+
+    var x86AbiRoot: Boolean
+        get() = raw.getBoolean(KEY_X86_ABI_ROOT, false)
+        set(value) = raw.edit().putBoolean(KEY_X86_ABI_ROOT, value).apply()
+
+    var sysReadyTimeMs: Long
+        get() = raw.getString(KEY_SYS_READY_TIME, "180000")?.toLongOrNull() ?: 180000L
+        set(value) = raw.edit().putString(KEY_SYS_READY_TIME, value.toString()).apply()
+
+    var selinuxAutoEnforcing: Boolean
+        get() = raw.getBoolean(KEY_SELINUX_AUTO_ENFORCING, true)
+        set(value) = raw.edit().putBoolean(KEY_SELINUX_AUTO_ENFORCING, value).apply()
+
+    var xposedCompat: Boolean
+        get() = raw.getBoolean(KEY_XPOSED_COMPAT, false)
+        set(value) = raw.edit().putBoolean(KEY_XPOSED_COMPAT, value).apply()
+
+    var logcatEnabled: Boolean
+        get() = raw.getBoolean(KEY_LOGCAT_ENABLED, false)
+        set(value) = raw.edit().putBoolean(KEY_LOGCAT_ENABLED, value).apply()
+
+    var historySize: Int
+        get() {
+            val v = raw.getString(KEY_HISTORY_SIZE, "100")?.toIntOrNull() ?: 100
+            return v.coerceIn(1, 300)
+        }
+        set(value) = raw.edit().putString(KEY_HISTORY_SIZE, value.coerceIn(1, 300).toString()).apply()
+
+    var cellsEnabled: Boolean
+        get() = raw.getBoolean(KEY_CELLS_ENABLED, false)
+        set(value) = raw.edit().putBoolean(KEY_CELLS_ENABLED, value).apply()
+
+    var joystickEnabled: Boolean
+        get() = raw.getBoolean(KEY_JOYSTICK_ENABLED, false)
+        set(value) = raw.edit().putBoolean(KEY_JOYSTICK_ENABLED, value).apply()
+
+    var selectedLocationId: Long
+        get() = raw.getLong(KEY_SELECTED_LOCATION_ID, -1L)
+        set(value) = raw.edit().putLong(KEY_SELECTED_LOCATION_ID, value).apply()
+
+    var selectedRouteId: Long
+        get() = raw.getLong(KEY_SELECTED_ROUTE_ID, -1L)
+        set(value) = raw.edit().putLong(KEY_SELECTED_ROUTE_ID, value).apply()
+
+    var selectedWifiId: Long
+        get() = raw.getLong(KEY_SELECTED_WIFI_ID, -1L)
+        set(value) = raw.edit().putLong(KEY_SELECTED_WIFI_ID, value).apply()
+
+    var routeSpeedMps: Float
+        get() = raw.getFloat(KEY_ROUTE_SPEED_MPS, 5.0f).coerceIn(0.5f, 100f)
+        set(value) = raw.edit().putFloat(KEY_ROUTE_SPEED_MPS, value.coerceIn(0.5f, 100f)).apply()
+
+    var routeRepeat: Boolean
+        get() = raw.getBoolean(KEY_ROUTE_REPEAT, false)
+        set(value) = raw.edit().putBoolean(KEY_ROUTE_REPEAT, value).apply()
+
+    var joystickSpeedMps: Float
+        get() = raw.getFloat(KEY_JOYSTICK_SPEED_MPS, 5.0f).coerceIn(0.5f, 50f)
+        set(value) = raw.edit().putFloat(KEY_JOYSTICK_SPEED_MPS, value.coerceIn(0.5f, 50f)).apply()
+
+    var usageAccessAsked: Boolean
+        get() = raw.getBoolean(KEY_USAGE_ACCESS_ASKED, false)
+        set(value) = raw.edit().putBoolean(KEY_USAGE_ACCESS_ASKED, value).apply()
+
+    var batteryTipShown: Boolean
+        get() = raw.getBoolean(KEY_BATTERY_TIP_SHOWN, false)
+        set(value) = raw.edit().putBoolean(KEY_BATTERY_TIP_SHOWN, value).apply()
+
+    var bootAutoRestore: Boolean
+        get() = raw.getBoolean(KEY_BOOT_AUTO_RESTORE, false)
+        set(value) = raw.edit().putBoolean(KEY_BOOT_AUTO_RESTORE, value).apply()
+
+    var lastActiveKind: String?
+        get() = raw.getString(KEY_LAST_ACTIVE_KIND, null)
+        set(value) = raw.edit().putString(KEY_LAST_ACTIVE_KIND, value).apply()
+
+    var lastActiveLat: String?
+        get() = raw.getString(KEY_LAST_ACTIVE_LAT, null)
+        set(value) = raw.edit().putString(KEY_LAST_ACTIVE_LAT, value).apply()
+
+    var lastActiveLng: String?
+        get() = raw.getString(KEY_LAST_ACTIVE_LNG, null)
+        set(value) = raw.edit().putString(KEY_LAST_ACTIVE_LNG, value).apply()
+
+    var lastActiveAlt: String?
+        get() = raw.getString(KEY_LAST_ACTIVE_ALT, "0.0")
+        set(value) = raw.edit().putString(KEY_LAST_ACTIVE_ALT, value).apply()
+
+    var lastActiveName: String?
+        get() = raw.getString(KEY_LAST_ACTIVE_NAME, "")
+        set(value) = raw.edit().putString(KEY_LAST_ACTIVE_NAME, value).apply()
+
+    var lastActiveRouteId: Long
+        get() = raw.getLong(KEY_LAST_ACTIVE_ROUTE_ID, -1L)
+        set(value) = raw.edit().putLong(KEY_LAST_ACTIVE_ROUTE_ID, value).apply()
+
+    var dailyStepsCount: Long
+        get() {
+            resetStepsIfNewDay()
+            return raw.getLong(KEY_DAILY_STEPS_COUNT, 0L)
+        }
+        set(value) {
+            raw.edit()
+                .putLong(KEY_DAILY_STEPS_COUNT, value.coerceAtLeast(0L))
+                .putString(KEY_DAILY_STEPS_DAY, todayKey())
+                .apply()
+        }
+
+    fun addSimulatedSteps(delta: Long): Long {
+        if (delta <= 0L) return dailyStepsCount
+        val next = dailyStepsCount + delta
+        dailyStepsCount = next
+        return next
+    }
+
+    private fun resetStepsIfNewDay() {
+        if (!stepsDailyReset) return
+        val today = todayKey()
+        if (raw.getString(KEY_DAILY_STEPS_DAY, null) != today) {
+            raw.edit()
+                .putLong(KEY_DAILY_STEPS_COUNT, 0L)
+                .putString(KEY_DAILY_STEPS_DAY, today)
+                .apply()
+        }
+    }
+
+    private fun todayKey(): String {
+        val cal = java.util.Calendar.getInstance()
+        return "${cal.get(java.util.Calendar.YEAR)}-${cal.get(java.util.Calendar.DAY_OF_YEAR)}"
+    }
+
+    companion object {
+        const val PREFS_NAME = "loclab_prefs"
+        const val KEY_RUN_MODE = "run_mode"
+        const val KEY_AUTH_REMEMBERED_NOROOT = "is_remember_auth_mock_loc_noroot"
+        const val KEY_LANGUAGE = "default_language"
+        const val KEY_DEFAULT_MAP = "default_map"
+        const val KEY_MOCK_INTERVAL = "mock_interval_timeout"
+        const val KEY_MOCK_ACCURACY = "mock_gps_accuracy"
+        const val KEY_MOCK_DRIFT = "mock_gps_float_enable"
+        const val KEY_MOCK_GPS_SIGNAL_ROOT = "mock_gps_status_enable"
+        const val KEY_ALLOW_GPS_SEARCH_NOROOT = "mock_allow_search_gps_enable"
+        const val KEY_EXTERNAL_API = "is_mock_api_enabled"
+        const val KEY_MOCK_SIM_ROOT = "mock_siminfo_enable"
+        const val KEY_STEPS_DAILY_RESET = "mock_steps_day_reset_enable"
+        const val KEY_X86_ABI_ROOT = "abi_x86_enable"
+        const val KEY_SYS_READY_TIME = "sysready_time"
+        const val KEY_SELINUX_AUTO_ENFORCING = "selinux_auto_enforcing"
+        const val KEY_XPOSED_COMPAT = "xposed_mode"
+        const val KEY_LOGCAT_ENABLED = "is_logcat_enabled"
+        const val KEY_HISTORY_SIZE = "history_size"
+        const val KEY_CELLS_ENABLED = "cells_enabled"
+        const val KEY_JOYSTICK_ENABLED = "joystick_enabled"
+        const val KEY_SELECTED_LOCATION_ID = "selected_location_id"
+        const val KEY_SELECTED_ROUTE_ID = "selected_route_id"
+        const val KEY_SELECTED_WIFI_ID = "selected_wifi_id"
+        const val KEY_ROUTE_SPEED_MPS = "route_speed_mps"
+        const val KEY_ROUTE_REPEAT = "route_repeat"
+        const val KEY_JOYSTICK_SPEED_MPS = "joystick_speed_mps"
+        const val KEY_USAGE_ACCESS_ASKED = "usage_access_asked"
+        const val KEY_BATTERY_TIP_SHOWN = "battery_tip_shown"
+        const val KEY_BOOT_AUTO_RESTORE = "boot_auto_restore"
+        const val KEY_LAST_ACTIVE_KIND = "last_active_kind"
+        const val KEY_LAST_ACTIVE_LAT = "last_active_lat"
+        const val KEY_LAST_ACTIVE_LNG = "last_active_lng"
+        const val KEY_LAST_ACTIVE_ALT = "last_active_alt"
+        const val KEY_LAST_ACTIVE_NAME = "last_active_name"
+        const val KEY_LAST_ACTIVE_ROUTE_ID = "last_active_route_id"
+        const val KEY_DAILY_STEPS_COUNT = "daily_steps_count"
+        const val KEY_DAILY_STEPS_DAY = "daily_steps_day"
+    }
+}

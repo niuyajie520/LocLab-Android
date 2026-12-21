@@ -1,0 +1,249 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">LocLab</string>
+    <string name="app_subtitle">LocLab</string>
+
+    <!-- Drawer & Titles -->
+    <string name="menu_mock_location">Mock Location</string>
+    <string name="menu_mock_route">Mock Route</string>
+    <string name="menu_mock_wifi">Mock WIFI</string>
+    <string name="menu_mock_targeted">Mock Targeted</string>
+    <string name="menu_section_view">View</string>
+    <string name="menu_gps_location">GPS Location</string>
+    <string name="menu_nearby_cell">Nearby Cell</string>
+    <string name="menu_nearby_wifi">Nearby WIFI</string>
+    <string name="menu_section_settings">Settings</string>
+    <string name="menu_settings">Settings</string>
+    <string name="menu_section_more">More</string>
+    <string name="menu_root_diagnostics">Environment Status</string>
+    <string name="menu_data_backup">Data Backup</string>
+    <string name="menu_share_app">Share App</string>
+    <string name="menu_run_mode">Run Mode</string>
+
+    <string name="title_select_location">Select Location</string>
+    <string name="title_select_start">Select Start Point</string>
+    <string name="title_select_end">Select End Point</string>
+    <string name="title_edit_location">Edit Location</string>
+    <string name="title_edit_route">Edit Route</string>
+    <string name="title_select_apps">Select Apps</string>
+    <string name="title_root_diagnostics">Environment Status</string>
+
+    <!-- Common Actions -->
+    <string name="action_start_mock">START MOCK</string>
+    <string name="action_stop_mock">STOP MOCK</string>
+    <string name="action_pause">PAUSE</string>
+    <string name="action_resume">RESUME</string>
+    <string name="action_cancel">CANCEL</string>
+    <string name="action_confirm">CONFIRM</string>
+    <string name="action_save">SAVE</string>
+    <string name="action_parse">PARSE</string>
+    <string name="action_import_from_file">IMPORT FILE</string>
+    <string name="action_pin_to_top">Pin To Top</string>
+    <string name="action_unpin">Unpin</string>
+    <string name="action_edit">Edit</string>
+    <string name="action_delete">Delete</string>
+    <string name="action_share">Share</string>
+    <string name="action_clear_all">CLEAR ALL</string>
+    <string name="action_manual_input">Manual Input</string>
+    <string name="action_go_to_settings">SETTINGS</string>
+    <string name="action_skip">SKIP</string>
+    <string name="action_confirm_allowed">ALLOW</string>
+    <string name="action_switch_noroot">USE NOROOT</string>
+    <string name="action_open_diagnostics">STATUS</string>
+    <string name="action_copy_report">COPY</string>
+    <string name="action_test_su_grant">AUTHORIZE</string>
+    <string name="action_show_system_apps">Show System Apps</string>
+    <string name="action_add_waypoint">Add Waypoint</string>
+    <string name="action_clear_waypoints">Clear Waypoints</string>
+
+    <!-- Home / Mock Location -->
+    <string name="label_target_location">TARGET LOCATION</string>
+    <string name="label_lat_lng">Lat/Lng:</string>
+    <string name="label_cells">Cells</string>
+    <string name="label_joystick">Joystick</string>
+    <string name="label_history_locations">History Locations</string>
+    <string name="hint_no_target_selected">No location selected</string>
+    <string name="hint_search_history">Search...</string>
+    <string name="hint_empty_locations">Tap + to add a location</string>
+
+    <!-- FAB Chooser -->
+    <string name="fab_select_location">Select on Map</string>
+    <string name="fab_select_location_desc">Pick coordinates on map</string>
+    <string name="fab_capture_location">Capture Location</string>
+    <string name="fab_capture_location_desc">Use current device position</string>
+    <string name="fab_import_location">Import Location</string>
+    <string name="fab_import_location_desc">Coordinates, S-Code, link or file</string>
+
+    <!-- Import Dialog -->
+    <string name="dialog_import_title">Import Location</string>
+    <string name="dialog_import_hint">lat,lng / S-Code / map link</string>
+    <string name="dialog_import_bullet_1">• Coordinates: 30.123,104.456</string>
+    <string name="dialog_import_bullet_2">• S-Code: LocLab share code</string>
+    <string name="dialog_import_bullet_3">• Place link: geo: or map URL</string>
+    <string name="dialog_import_confirm_title">Confirm Location</string>
+    <string name="msg_import_parse_failed">Invalid coordinates</string>
+    <string name="msg_import_success">Location saved</string>
+
+    <!-- Capture Dialog -->
+    <string name="dialog_capture_title">Capture Location</string>
+    <string name="dialog_capture_desc">Acquire current device location.</string>
+    <string name="dialog_capture_start">CAPTURE</string>
+    <string name="dialog_capture_reading">Locating...</string>
+    <string name="dialog_capture_failed">Location unavailable</string>
+    <string name="capture_source_auto">Auto</string>
+    <string name="capture_source_gps">GPS</string>
+    <string name="capture_source_network">Network</string>
+
+    <!-- Edit Location / Route -->
+    <string name="field_name">Name</string>
+    <string name="field_address">Address</string>
+    <string name="field_latitude">Latitude</string>
+    <string name="field_longitude">Longitude</string>
+    <string name="field_altitude">Altitude</string>
+    <string name="field_speed">Speed (m/s)</string>
+    <string name="msg_invalid_coords">Invalid latitude or longitude</string>
+    <string name="msg_saved">Saved</string>
+    <string name="hint_search_map">Search place or lat,lng</string>
+
+    <!-- Mock Route -->
+    <string name="label_target_route">TARGET ROUTE</string>
+    <string name="label_start_point">START POINT</string>
+    <string name="label_end_point">END POINT</string>
+    <string name="label_sf">Speed</string>
+    <string name="label_repeat">REPEAT</string>
+    <string name="label_history_routes">History Routes</string>
+    <string name="hint_empty_routes">Tap + to add a route</string>
+    <string name="dialog_add_route_title">Add Route</string>
+    <string name="dialog_route_speed_title">Route Speed</string>
+    <string name="speed_walk">Walk (1.5 m/s)</string>
+    <string name="speed_bike">Bike (5.0 m/s)</string>
+    <string name="speed_drive">Drive (15.0 m/s)</string>
+    <string name="speed_custom">Custom (m/s)</string>
+    <string name="route_progress_fmt">%.2f / %.2f km (%.1f m/s)</string>
+    <string name="route_progress_paused_fmt">%.2f / %.2f km (Paused)</string>
+    <string name="route_waypoints_fmt">%1$d waypoints</string>
+    <string name="msg_route_pick_both">Set start and end points first</string>
+    <string name="action_pick_map">Pick on Map</string>
+    <string name="action_enter_coords">Enter Coordinates</string>
+
+    <!-- Mock WIFI -->
+    <string name="label_target_wifi">TARGET WIFI</string>
+    <string name="label_history_wifi">History WIFI</string>
+    <string name="msg_wifi_root_notice">Requires ROOT mode</string>
+    <string name="dialog_add_wifi_title">Add WIFI</string>
+    <string name="wifi_scan_nearby">Scan Nearby WIFI</string>
+    <string name="wifi_manual_entry">Manual Entry</string>
+    <string name="hint_ssid">SSID</string>
+    <string name="hint_bssid">BSSID (AA:BB:CC:DD:EE:FF)</string>
+    <string name="hint_frequency">Frequency (MHz)</string>
+    <string name="hint_level">RSSI (dBm)</string>
+
+    <!-- Mock Targeted -->
+    <string name="label_targeted_apps_count">Targeted Apps: %1$d</string>
+    <string name="msg_targeted_root_notice">Requires ROOT mode</string>
+    <string name="hint_empty_targeted">Tap + to select apps</string>
+    <string name="hint_search_apps">Search apps...</string>
+
+    <!-- View Screens -->
+    <string name="label_current_gps">Current GPS Location</string>
+    <string name="label_accuracy">Accuracy</string>
+    <string name="label_speed">Speed</string>
+    <string name="label_bearing">Bearing</string>
+    <string name="msg_no_cells">No cell info</string>
+    <string name="msg_no_wifi">No WiFi results</string>
+    <string name="msg_permission_required">Location permission required</string>
+
+    <!-- Run Mode & Permissions Flow -->
+    <string name="dialog_run_mode_title">Run Mode</string>
+    <string name="mode_noroot_title">NOROOT</string>
+    <string name="mode_noroot_desc">No root required. Uses system mock location.</string>
+    <string name="mode_root_title">ROOT</string>
+    <string name="mode_root_desc">Requires root. Supports location, WiFi, cells and per-app mocking.</string>
+    <string name="dialog_mock_perm_title">Mock Location Permission</string>
+    <string name="dialog_mock_perm_msg">Select LocLab in Developer Options.</string>
+    <string name="dialog_usage_access_title">Usage Access</string>
+    <string name="dialog_usage_access_msg">Improves stability when switching apps.</string>
+    <string name="dialog_auth_title">Authorization</string>
+    <string name="dialog_auth_msg">Allow LocLab to start mock location?</string>
+    <string name="dialog_auth_remember">Remember choice</string>
+    <string name="dialog_battery_title">Battery Optimization</string>
+    <string name="dialog_battery_msg">Set battery usage to Unrestricted for background stability.</string>
+    <string name="dialog_overlay_title">Overlay Permission</string>
+    <string name="dialog_overlay_msg">Allow Display over other apps for Joystick.</string>
+    <string name="dialog_root_unavailable_title">Root Unavailable</string>
+    <string name="dialog_root_unavailable_msg">No su access detected.</string>
+
+    <!-- Notifications -->
+    <string name="notif_channel_name">Mock Location</string>
+    <string name="notif_title">LocLab Active</string>
+    <string name="notif_location_fmt">%.5f, %.5f</string>
+    <string name="notif_route_fmt">%.2f / %.2f km</string>
+    <string name="notif_route_paused_fmt">Paused • %.2f / %.2f km</string>
+
+    <!-- Joystick -->
+    <string name="joystick_walk">Walk</string>
+    <string name="joystick_bike">Bike</string>
+    <string name="joystick_drive">Drive</string>
+
+    <!-- Settings -->
+    <string name="pref_language">Language</string>
+    <string name="cat_mock_location">LOCATION</string>
+    <string name="pref_default_map">Map Style</string>
+    <string name="pref_interval">Update Interval (ms)</string>
+    <string name="pref_accuracy">GPS Accuracy (m)</string>
+    <string name="pref_drift">GPS Drift</string>
+    <string name="pref_drift_summary">Random drift within accuracy range</string>
+    <string name="pref_gps_signal_root">GPS Signal (ROOT)</string>
+    <string name="pref_gps_signal_root_summary">Simulate satellite count</string>
+    <string name="pref_allow_gps_search">Allow GPS Search (NOROOT)</string>
+    <string name="pref_allow_gps_search_summary">Keep real GPS provider enabled</string>
+    <string name="pref_boot_restore">Restore on Boot</string>
+    <string name="pref_boot_restore_summary">Resume last mock after reboot</string>
+    <string name="pref_external_api">External API</string>
+    <string name="pref_external_api_summary">Control via ADB broadcast</string>
+
+    <string name="cat_mock_cells">CELLS</string>
+    <string name="pref_mock_sim_root">Mock SIM (ROOT)</string>
+    <string name="pref_mock_sim_root_summary">Report SIM ready state</string>
+
+    <string name="cat_mock_steps">STEPS</string>
+    <string name="pref_steps_reset">Daily Step Reset</string>
+    <string name="pref_steps_reset_summary">Reset simulated steps at midnight</string>
+
+    <string name="cat_multi_platform">PLATFORM</string>
+    <string name="pref_x86_abi">x86 Compatibility</string>
+    <string name="pref_x86_abi_summary">Emulator ROOT compatibility</string>
+
+    <string name="cat_debug">SYSTEM / ROOT</string>
+    <string name="pref_sys_ready_time">Boot Delay (ms)</string>
+    <string name="pref_selinux_status">SELinux</string>
+    <string name="pref_selinux_auto">Auto-restore SELinux</string>
+    <string name="pref_selinux_auto_summary">Restore Enforcing on stop</string>
+    <string name="pref_xposed_compat">Xposed Compatibility</string>
+    <string name="pref_xposed_compat_summary">Kernel 6.1+ / LSPosed flag</string>
+    <string name="pref_logcat">Diagnostic Log</string>
+    <string name="pref_logcat_summary">Rolling 1 MB app log</string>
+    <string name="pref_cleanup_env">Reset Environment</string>
+    <string name="pref_cleanup_env_summary">Clear providers, config and logs</string>
+    <string name="pref_open_root_diag">Environment Status</string>
+    <string name="pref_open_root_diag_summary">Root, SELinux, Xposed &amp; permissions</string>
+
+    <string name="cat_other">DATA</string>
+    <string name="pref_history_size">History Limit</string>
+    <string name="pref_data_export">Export Backup</string>
+    <string name="pref_data_export_summary">Save data to JSON</string>
+    <string name="pref_data_import">Import Backup</string>
+    <string name="pref_data_import_summary">Restore data from JSON</string>
+
+    <string name="cat_about">ABOUT</string>
+    <string name="pref_version">Version</string>
+
+    <!-- Misc -->
+    <string name="msg_copied">Copied</string>
+    <string name="msg_env_cleaned">Environment reset</string>
+    <string name="msg_export_ok">Exported</string>
+    <string name="msg_import_backup_ok">Restored %1$d items</string>
+    <string name="msg_deleted">Deleted</string>
+    <string name="msg_select_target_first">Select a location first</string>
+    <string name="msg_mode_switched">Mode: %1$s</string>
+</resources>

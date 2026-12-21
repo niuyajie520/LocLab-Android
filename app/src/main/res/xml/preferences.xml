@@ -1,0 +1,148 @@
+<?xml version="1.0" encoding="utf-8"?>
+<PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+
+    <ListPreference
+        android:defaultValue="auto"
+        android:entries="@array/language_entries"
+        android:entryValues="@array/language_values"
+        android:key="default_language"
+        android:title="@string/pref_language"
+        app:useSimpleSummaryProvider="true" />
+
+    <PreferenceCategory android:title="@string/cat_mock_location">
+        <ListPreference
+            android:defaultValue="osm"
+            android:entries="@array/map_entries"
+            android:entryValues="@array/map_values"
+            android:key="default_map"
+            android:title="@string/pref_default_map"
+            app:useSimpleSummaryProvider="true" />
+        <EditTextPreference
+            android:defaultValue="500"
+            android:digits="0123456789"
+            android:inputType="number"
+            android:key="mock_interval_timeout"
+            android:title="@string/pref_interval"
+            app:useSimpleSummaryProvider="true" />
+        <EditTextPreference
+            android:defaultValue="1.2"
+            android:digits="0123456789."
+            android:inputType="numberDecimal"
+            android:key="mock_gps_accuracy"
+            android:title="@string/pref_accuracy"
+            app:useSimpleSummaryProvider="true" />
+        <SwitchPreferenceCompat
+            android:defaultValue="true"
+            android:key="mock_gps_float_enable"
+            android:summary="@string/pref_drift_summary"
+            android:title="@string/pref_drift" />
+        <SwitchPreferenceCompat
+            android:defaultValue="true"
+            android:key="mock_gps_status_enable"
+            android:summary="@string/pref_gps_signal_root_summary"
+            android:title="@string/pref_gps_signal_root" />
+        <SwitchPreferenceCompat
+            android:defaultValue="false"
+            android:key="mock_allow_search_gps_enable"
+            android:summary="@string/pref_allow_gps_search_summary"
+            android:title="@string/pref_allow_gps_search" />
+        <SwitchPreferenceCompat
+            android:defaultValue="false"
+            android:key="boot_auto_restore"
+            android:summary="@string/pref_boot_restore_summary"
+            android:title="@string/pref_boot_restore" />
+        <SwitchPreferenceCompat
+            android:defaultValue="false"
+            android:key="is_mock_api_enabled"
+            android:summary="@string/pref_external_api_summary"
+            android:title="@string/pref_external_api" />
+    </PreferenceCategory>
+
+    <PreferenceCategory android:title="@string/cat_mock_cells">
+        <SwitchPreferenceCompat
+            android:defaultValue="false"
+            android:key="mock_siminfo_enable"
+            android:summary="@string/pref_mock_sim_root_summary"
+            android:title="@string/pref_mock_sim_root" />
+    </PreferenceCategory>
+
+    <PreferenceCategory android:title="@string/cat_mock_steps">
+        <SwitchPreferenceCompat
+            android:defaultValue="false"
+            android:key="mock_steps_day_reset_enable"
+            android:summary="@string/pref_steps_reset_summary"
+            android:title="@string/pref_steps_reset" />
+    </PreferenceCategory>
+
+    <PreferenceCategory android:title="@string/cat_multi_platform">
+        <SwitchPreferenceCompat
+            android:defaultValue="false"
+            android:key="abi_x86_enable"
+            android:summary="@string/pref_x86_abi_summary"
+            android:title="@string/pref_x86_abi" />
+    </PreferenceCategory>
+
+    <PreferenceCategory android:title="@string/cat_debug">
+        <EditTextPreference
+            android:defaultValue="180000"
+            android:digits="0123456789"
+            android:inputType="number"
+            android:key="sysready_time"
+            android:title="@string/pref_sys_ready_time"
+            app:useSimpleSummaryProvider="true" />
+        <Preference
+            android:key="selinux_status"
+            android:summary="-"
+            android:title="@string/pref_selinux_status" />
+        <SwitchPreferenceCompat
+            android:defaultValue="true"
+            android:key="selinux_auto_enforcing"
+            android:summary="@string/pref_selinux_auto_summary"
+            android:title="@string/pref_selinux_auto" />
+        <SwitchPreferenceCompat
+            android:defaultValue="false"
+            android:key="xposed_mode"
+            android:summary="@string/pref_xposed_compat_summary"
+            android:title="@string/pref_xposed_compat" />
+        <SwitchPreferenceCompat
+            android:defaultValue="false"
+            android:key="is_logcat_enabled"
+            android:summary="@string/pref_logcat_summary"
+            android:title="@string/pref_logcat" />
+        <Preference
+            android:key="open_root_diag"
+            android:summary="@string/pref_open_root_diag_summary"
+            android:title="@string/pref_open_root_diag" />
+        <Preference
+            android:key="clearEnv"
+            android:summary="@string/pref_cleanup_env_summary"
+            android:title="@string/pref_cleanup_env" />
+    </PreferenceCategory>
+
+    <PreferenceCategory android:title="@string/cat_other">
+        <EditTextPreference
+            android:defaultValue="100"
+            android:digits="0123456789"
+            android:inputType="number"
+            android:key="history_size"
+            android:title="@string/pref_history_size"
+            app:useSimpleSummaryProvider="true" />
+        <Preference
+            android:key="data_export"
+            android:summary="@string/pref_data_export_summary"
+            android:title="@string/pref_data_export" />
+        <Preference
+            android:key="data_import"
+            android:summary="@string/pref_data_import_summary"
+            android:title="@string/pref_data_import" />
+    </PreferenceCategory>
+
+    <PreferenceCategory android:title="@string/cat_about">
+        <Preference
+            android:key="version_info"
+            android:summary="1.5.4 (1704)"
+            android:title="@string/pref_version" />
+    </PreferenceCategory>
+
+</PreferenceScreen>

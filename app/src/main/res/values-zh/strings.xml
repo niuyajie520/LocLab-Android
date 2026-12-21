@@ -1,0 +1,249 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">位置工坊</string>
+    <string name="app_subtitle">LocLab</string>
+
+    <!-- Drawer & Titles -->
+    <string name="menu_mock_location">位置模拟</string>
+    <string name="menu_mock_route">路线模拟</string>
+    <string name="menu_mock_wifi">WIFI模拟</string>
+    <string name="menu_mock_targeted">独立模拟</string>
+    <string name="menu_section_view">查看</string>
+    <string name="menu_gps_location">GPS位置</string>
+    <string name="menu_nearby_cell">附近基站</string>
+    <string name="menu_nearby_wifi">附近WIFI</string>
+    <string name="menu_section_settings">设置</string>
+    <string name="menu_settings">设置</string>
+    <string name="menu_section_more">更多</string>
+    <string name="menu_root_diagnostics">环境状态</string>
+    <string name="menu_data_backup">数据备份</string>
+    <string name="menu_share_app">分享应用</string>
+    <string name="menu_run_mode">运行模式</string>
+
+    <string name="title_select_location">选择位置</string>
+    <string name="title_select_start">选择起点</string>
+    <string name="title_select_end">选择终点</string>
+    <string name="title_edit_location">编辑位置</string>
+    <string name="title_edit_route">编辑路线</string>
+    <string name="title_select_apps">选择应用</string>
+    <string name="title_root_diagnostics">环境状态</string>
+
+    <!-- Common Actions -->
+    <string name="action_start_mock">开始模拟</string>
+    <string name="action_stop_mock">停止模拟</string>
+    <string name="action_pause">暂停</string>
+    <string name="action_resume">继续</string>
+    <string name="action_cancel">取消</string>
+    <string name="action_confirm">确定</string>
+    <string name="action_save">保存</string>
+    <string name="action_parse">解析</string>
+    <string name="action_import_from_file">导入文件</string>
+    <string name="action_pin_to_top">置顶</string>
+    <string name="action_unpin">取消置顶</string>
+    <string name="action_edit">编辑</string>
+    <string name="action_delete">删除</string>
+    <string name="action_share">分享</string>
+    <string name="action_clear_all">清空</string>
+    <string name="action_manual_input">手动输入</string>
+    <string name="action_go_to_settings">设置</string>
+    <string name="action_skip">跳过</string>
+    <string name="action_confirm_allowed">允许</string>
+    <string name="action_switch_noroot">切换 NOROOT</string>
+    <string name="action_open_diagnostics">状态</string>
+    <string name="action_copy_report">复制</string>
+    <string name="action_test_su_grant">授权</string>
+    <string name="action_show_system_apps">显示系统应用</string>
+    <string name="action_add_waypoint">添加途经点</string>
+    <string name="action_clear_waypoints">清空途经点</string>
+
+    <!-- Home / Mock Location -->
+    <string name="label_target_location">目标位置</string>
+    <string name="label_lat_lng">经纬度:</string>
+    <string name="label_cells">基站</string>
+    <string name="label_joystick">摇杆</string>
+    <string name="label_history_locations">历史位置</string>
+    <string name="hint_no_target_selected">未选择目标位置</string>
+    <string name="hint_search_history">搜索...</string>
+    <string name="hint_empty_locations">点击 + 添加位置</string>
+
+    <!-- FAB Chooser -->
+    <string name="fab_select_location">地图选点</string>
+    <string name="fab_select_location_desc">在地图上选择坐标</string>
+    <string name="fab_capture_location">采集位置</string>
+    <string name="fab_capture_location_desc">使用当前设备坐标</string>
+    <string name="fab_import_location">导入位置</string>
+    <string name="fab_import_location_desc">坐标、S-Code、链接或文件</string>
+
+    <!-- Import Dialog -->
+    <string name="dialog_import_title">导入位置</string>
+    <string name="dialog_import_hint">纬度,经度 / S-Code / 地图链接</string>
+    <string name="dialog_import_bullet_1">• 坐标：30.123,104.456</string>
+    <string name="dialog_import_bullet_2">• S-Code：应用分享码</string>
+    <string name="dialog_import_bullet_3">• 链接：geo: 或地图链接</string>
+    <string name="dialog_import_confirm_title">确认位置</string>
+    <string name="msg_import_parse_failed">坐标无效</string>
+    <string name="msg_import_success">已保存</string>
+
+    <!-- Capture Dialog -->
+    <string name="dialog_capture_title">采集位置</string>
+    <string name="dialog_capture_desc">获取设备当前坐标</string>
+    <string name="dialog_capture_start">采集</string>
+    <string name="dialog_capture_reading">定位中...</string>
+    <string name="dialog_capture_failed">无法获取位置</string>
+    <string name="capture_source_auto">自动</string>
+    <string name="capture_source_gps">GPS</string>
+    <string name="capture_source_network">网络</string>
+
+    <!-- Edit Location / Route -->
+    <string name="field_name">名称</string>
+    <string name="field_address">地址</string>
+    <string name="field_latitude">纬度</string>
+    <string name="field_longitude">经度</string>
+    <string name="field_altitude">海拔</string>
+    <string name="field_speed">速度 (m/s)</string>
+    <string name="msg_invalid_coords">经纬度无效</string>
+    <string name="msg_saved">已保存</string>
+    <string name="hint_search_map">搜索地点或 纬度,经度</string>
+
+    <!-- Mock Route -->
+    <string name="label_target_route">目标路线</string>
+    <string name="label_start_point">起点</string>
+    <string name="label_end_point">终点</string>
+    <string name="label_sf">速度</string>
+    <string name="label_repeat">循环</string>
+    <string name="label_history_routes">历史路线</string>
+    <string name="hint_empty_routes">点击 + 添加路线</string>
+    <string name="dialog_add_route_title">添加路线</string>
+    <string name="dialog_route_speed_title">路线速度</string>
+    <string name="speed_walk">步行 (1.5 m/s)</string>
+    <string name="speed_bike">骑行 (5.0 m/s)</string>
+    <string name="speed_drive">驾车 (15.0 m/s)</string>
+    <string name="speed_custom">自定义 (m/s)</string>
+    <string name="route_progress_fmt">%.2f / %.2f km (%.1f m/s)</string>
+    <string name="route_progress_paused_fmt">%.2f / %.2f km（已暂停）</string>
+    <string name="route_waypoints_fmt">%1$d 个途经点</string>
+    <string name="msg_route_pick_both">请先设置起点和终点</string>
+    <string name="action_pick_map">地图选点</string>
+    <string name="action_enter_coords">手动输入</string>
+
+    <!-- Mock WIFI -->
+    <string name="label_target_wifi">目标 WIFI</string>
+    <string name="label_history_wifi">历史 WIFI</string>
+    <string name="msg_wifi_root_notice">需要 ROOT 模式</string>
+    <string name="dialog_add_wifi_title">添加 WIFI</string>
+    <string name="wifi_scan_nearby">扫描附近 WIFI</string>
+    <string name="wifi_manual_entry">手动输入</string>
+    <string name="hint_ssid">SSID</string>
+    <string name="hint_bssid">BSSID (AA:BB:CC:DD:EE:FF)</string>
+    <string name="hint_frequency">频率 (MHz)</string>
+    <string name="hint_level">信号强度 (dBm)</string>
+
+    <!-- Mock Targeted -->
+    <string name="label_targeted_apps_count">已选应用：%1$d</string>
+    <string name="msg_targeted_root_notice">需要 ROOT 模式</string>
+    <string name="hint_empty_targeted">点击 + 选择应用</string>
+    <string name="hint_search_apps">搜索应用...</string>
+
+    <!-- View Screens -->
+    <string name="label_current_gps">当前 GPS 位置</string>
+    <string name="label_accuracy">精度</string>
+    <string name="label_speed">速度</string>
+    <string name="label_bearing">方向</string>
+    <string name="msg_no_cells">暂无基站信息</string>
+    <string name="msg_no_wifi">暂无 WiFi 结果</string>
+    <string name="msg_permission_required">需要位置权限</string>
+
+    <!-- Run Mode & Permissions Flow -->
+    <string name="dialog_run_mode_title">运行模式</string>
+    <string name="mode_noroot_title">NOROOT</string>
+    <string name="mode_noroot_desc">无需 Root，使用系统模拟位置</string>
+    <string name="mode_root_title">ROOT</string>
+    <string name="mode_root_desc">需要 Root，支持位置、WIFI、基站与独立应用模拟</string>
+    <string name="dialog_mock_perm_title">模拟位置权限</string>
+    <string name="dialog_mock_perm_msg">请在开发者选项中选择位置工坊</string>
+    <string name="dialog_usage_access_title">使用情况访问</string>
+    <string name="dialog_usage_access_msg">提升切换应用时的稳定性</string>
+    <string name="dialog_auth_title">授权</string>
+    <string name="dialog_auth_msg">允许位置工坊启动模拟定位？</string>
+    <string name="dialog_auth_remember">记住选择</string>
+    <string name="dialog_battery_title">电池优化</string>
+    <string name="dialog_battery_msg">设为不受限制可保持后台稳定运行</string>
+    <string name="dialog_overlay_title">悬浮窗权限</string>
+    <string name="dialog_overlay_msg">摇杆需要悬浮窗权限</string>
+    <string name="dialog_root_unavailable_title">无 Root 权限</string>
+    <string name="dialog_root_unavailable_msg">未检测到 su 权限</string>
+
+    <!-- Notifications -->
+    <string name="notif_channel_name">模拟定位</string>
+    <string name="notif_title">位置工坊</string>
+    <string name="notif_location_fmt">%.5f, %.5f</string>
+    <string name="notif_route_fmt">%.2f / %.2f km</string>
+    <string name="notif_route_paused_fmt">已暂停 • %.2f / %.2f km</string>
+
+    <!-- Joystick -->
+    <string name="joystick_walk">步行</string>
+    <string name="joystick_bike">骑行</string>
+    <string name="joystick_drive">驾车</string>
+
+    <!-- Settings -->
+    <string name="pref_language">语言</string>
+    <string name="cat_mock_location">位置模拟</string>
+    <string name="pref_default_map">地图样式</string>
+    <string name="pref_interval">更新间隔 (ms)</string>
+    <string name="pref_accuracy">GPS 精度 (m)</string>
+    <string name="pref_drift">GPS 浮动</string>
+    <string name="pref_drift_summary">在精度范围内随机漂移</string>
+    <string name="pref_gps_signal_root">GPS 信号 (ROOT)</string>
+    <string name="pref_gps_signal_root_summary">模拟卫星数量</string>
+    <string name="pref_allow_gps_search">允许搜索 GPS (NOROOT)</string>
+    <string name="pref_allow_gps_search_summary">保留真实 GPS 提供者</string>
+    <string name="pref_boot_restore">开机恢复</string>
+    <string name="pref_boot_restore_summary">重启后恢复上次模拟</string>
+    <string name="pref_external_api">外部 API</string>
+    <string name="pref_external_api_summary">允许 ADB 广播控制</string>
+
+    <string name="cat_mock_cells">基站</string>
+    <string name="pref_mock_sim_root">模拟 SIM (ROOT)</string>
+    <string name="pref_mock_sim_root_summary">报告 SIM 卡就绪状态</string>
+
+    <string name="cat_mock_steps">计步</string>
+    <string name="pref_steps_reset">每日清零</string>
+    <string name="pref_steps_reset_summary">零点重置模拟步数</string>
+
+    <string name="cat_multi_platform">平台</string>
+    <string name="pref_x86_abi">x86 兼容</string>
+    <string name="pref_x86_abi_summary">模拟器 ROOT 兼容</string>
+
+    <string name="cat_debug">系统 / ROOT</string>
+    <string name="pref_sys_ready_time">开机延迟 (ms)</string>
+    <string name="pref_selinux_status">SELinux</string>
+    <string name="pref_selinux_auto">自动恢复 SELinux</string>
+    <string name="pref_selinux_auto_summary">停止时恢复强制模式</string>
+    <string name="pref_xposed_compat">Xposed 兼容</string>
+    <string name="pref_xposed_compat_summary">内核 6.1+ / LSPosed 兼容</string>
+    <string name="pref_logcat">诊断日志</string>
+    <string name="pref_logcat_summary">滚动记录 1 MB 运行日志</string>
+    <string name="pref_cleanup_env">重置环境</string>
+    <string name="pref_cleanup_env_summary">清理提供者、配置与日志</string>
+    <string name="pref_open_root_diag">环境状态</string>
+    <string name="pref_open_root_diag_summary">Root、SELinux、Xposed 与权限</string>
+
+    <string name="cat_other">数据</string>
+    <string name="pref_history_size">历史上限</string>
+    <string name="pref_data_export">导出备份</string>
+    <string name="pref_data_export_summary">保存为 JSON 文件</string>
+    <string name="pref_data_import">导入备份</string>
+    <string name="pref_data_import_summary">从 JSON 文件恢复</string>
+
+    <string name="cat_about">关于</string>
+    <string name="pref_version">版本</string>
+
+    <!-- Misc -->
+    <string name="msg_copied">已复制</string>
+    <string name="msg_env_cleaned">已重置</string>
+    <string name="msg_export_ok">已导出</string>
+    <string name="msg_import_backup_ok">已恢复 %1$d 项</string>
+    <string name="msg_deleted">已删除</string>
+    <string name="msg_select_target_first">请先选择位置</string>
+    <string name="msg_mode_switched">模式：%1$s</string>
+</resources>

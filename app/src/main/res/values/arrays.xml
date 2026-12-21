@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string-array name="language_entries">
+        <item>Auto (System)</item>
+        <item>English</item>
+        <item>中文</item>
+    </string-array>
+    <string-array name="language_values">
+        <item>auto</item>
+        <item>en</item>
+        <item>zh</item>
+    </string-array>
+    <string-array name="map_entries">
+        <item>OpenStreetMap Standard</item>
+        <item>OpenTopoMap</item>
+    </string-array>
+    <string-array name="map_values">
+        <item>osm</item>
+        <item>osm_topo</item>
+    </string-array>
+</resources>

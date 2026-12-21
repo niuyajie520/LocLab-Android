@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+    <item
+        android:id="@+id/action_run_mode"
+        android:title="@string/menu_run_mode"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/action_root_diagnostics"
+        android:title="@string/menu_root_diagnostics"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/action_settings"
+        android:title="@string/menu_settings"
+        app:showAsAction="never" />
+</menu>

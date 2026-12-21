@@ -1,0 +1,184 @@
+package com.loclab.freelocation.ui.route
+
+import android.app.Activity
+import android.content.Intent
+import android.graphics.Color
+import android.os.Bundle
+import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.lifecycleScope
+import com.loclab.freelocation.LocLabApp
+import com.loclab.freelocation.R
+import com.loclab.freelocation.data.model.MockRouteItem
+import com.loclab.freelocation.data.model.RoutePoint
+import com.loclab.freelocation.data.parser.CoordinateParser
+import com.loclab.freelocation.databinding.ActivityEditRouteBinding
+import com.loclab.freelocation.ui.map.MapPickerActivity
+import com.loclab.freelocation.util.AppDispatchers
+import com.loclab.freelocation.util.OsmHelper
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.osmdroid.util.BoundingBox
+import org.osmdroid.util.GeoPoint
+import org.osmdroid.views.overlay.Marker
+import org.osmdroid.views.overlay.Polyline
+import java.util.Locale
+
+class EditRouteActivity : AppCompatActivity() {
+
+    private lateinit var binding: ActivityEditRouteBinding
+    private lateinit var app: LocLabApp
+    private var editing: MockRouteItem? = null
+    private val waypoints = mutableListOf<RoutePoint>()
+    private var polyline: Polyline? = null
+    private val markers = mutableListOf<Marker>()
+
+    private val addWpLauncher =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+            if (result.resultCode != Activity.RESULT_OK) return@registerForActivityResult
+            val data = result.data ?: return@registerForActivityResult
+            val lat = data.getDoubleExtra(MapPickerActivity.EXTRA_LAT, Double.NaN)
+            val lng = data.getDoubleExtra(MapPickerActivity.EXTRA_LNG, Double.NaN)
+            if (CoordinateParser.isValid(lat, lng)) {
+                val insertAt = if (waypoints.size >= 2) waypoints.lastIndex else waypoints.size
+                waypoints.add(insertAt, RoutePoint(lat, lng))
+                renderRoute()
+            }
+        }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        app = LocLabApp.from(this)
+        binding = ActivityEditRouteBinding.inflate(layoutInflater)
+        setContentView(binding.root)
+        binding.toolbar.setNavigationOnClickListener { finish() }
+
+        OsmHelper.configureMap(this, binding.mapViewRoute)
+
+        val routeId = intent.getLongExtra(EXTRA_ROUTE_ID, -1L)
+        lifecycleScope.launch {
+            val route = withContext(AppDispatchers.io) { app.db.getRouteById(routeId) }
+            if (route == null) {
+                finish()
+                return@launch
+            }
+            editing = route
+            waypoints.clear()
+            waypoints.addAll(route.allPoints())
+            binding.etRouteName.setText(route.name)
+            binding.etSpeed.setText(String.format(Locale.US, "%.1f", route.speedMps))
+            renderRoute()
+        }
+
+        binding.btnAddWaypoint.setOnClickListener {
+            val last = waypoints.lastOrNull()
+            val intent = Intent(this, MapPickerActivity::class.java).apply {
+                putExtra(MapPickerActivity.EXTRA_TITLE, getString(R.string.action_add_waypoint))
+                if (last != null) {
+                    putExtra(MapPickerActivity.EXTRA_LAT, last.latitude)
+                    putExtra(MapPickerActivity.EXTRA_LNG, last.longitude)
+                }
+            }
+            addWpLauncher.launch(intent)
+        }
+
+        binding.btnClearWaypoints.setOnClickListener {
+            if (waypoints.size > 2) {
+                val start = waypoints.first()
+                val end = waypoints.last()
+                waypoints.clear()
+                waypoints.add(start)
+                waypoints.add(end)
+                renderRoute()
+            }
+        }
+
+        binding.fabSaveRoute.setOnClickListener { save() }
+    }
+
+    private fun renderRoute() {
+        binding.tvWaypointsCount.text = getString(R.string.route_waypoints_fmt, waypoints.size)
+        val map = binding.mapViewRoute
+        polyline?.let { map.overlays.remove(it) }
+        markers.forEach { map.overlays.remove(it) }
+        markers.clear()
+
+        if (waypoints.isEmpty()) return
+        val geoPoints = waypoints.map { GeoPoint(it.latitude, it.longitude) }
+        val line = Polyline(map).apply {
+            setPoints(geoPoints)
+            outlinePaint.color = Color.parseColor("#008577")
+            outlinePaint.strokeWidth = 7f
+        }
+        map.overlays.add(line)
+        polyline = line
+
+        val pinDrawable = ContextCompat.getDrawable(this, R.drawable.ic_pin)?.mutate()?.apply {
+            setTint(ContextCompat.getColor(this@EditRouteActivity, R.color.colorPrimary))
+        }
+        geoPoints.forEachIndexed { idx, gp ->
+            val m = Marker(map).apply {
+                position = gp
+                setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
+                title = when (idx) {
+                    0 -> getString(R.string.label_start_point)
+                    geoPoints.lastIndex -> getString(R.string.label_end_point)
+                    else -> "#$idx"
+                }
+                if (pinDrawable != null) icon = pinDrawable
+            }
+            map.overlays.add(m)
+            markers += m
+        }
+
+        if (geoPoints.size >= 2) {
+            runCatching { map.zoomToBoundingBox(BoundingBox.fromGeoPoints(geoPoints).increaseByScale(1.35f), false) }
+        } else {
+            map.controller.setCenter(geoPoints.first())
+        }
+        map.invalidate()
+    }
+
+    private fun save() {
+        val orig = editing ?: return
+        val name = binding.etRouteName.text?.toString()?.trim().orEmpty().ifBlank { orig.name }
+        val speed = binding.etSpeed.text?.toString()?.toFloatOrNull()?.coerceIn(0.5f, 100f) ?: orig.speedMps
+        val updated = orig.copy(
+            name = name,
+            speedMps = speed,
+            startLat = waypoints.firstOrNull()?.latitude ?: orig.startLat,
+            startLng = waypoints.firstOrNull()?.longitude ?: orig.startLng,
+            endLat = waypoints.lastOrNull()?.latitude ?: orig.endLat,
+            endLng = waypoints.lastOrNull()?.longitude ?: orig.endLng,
+            waypoints = waypoints.toList()
+        )
+        lifecycleScope.launch {
+            withContext(AppDispatchers.io) { app.db.updateRoute(updated) }
+            Toast.makeText(this@EditRouteActivity, R.string.msg_saved, Toast.LENGTH_SHORT).show()
+            finish()
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        binding.mapViewRoute.onResume()
+    }
+
+    override fun onPause() {
+        binding.mapViewRoute.onPause()
+        super.onPause()
+    }
+
+    override fun onDestroy() {
+        polyline = null
+        markers.clear()
+        binding.mapViewRoute.onDetach()
+        super.onDestroy()
+    }
+
+    companion object {
+        const val EXTRA_ROUTE_ID = "route_id"
+    }
+}

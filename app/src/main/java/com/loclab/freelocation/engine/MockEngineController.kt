@@ -1,0 +1,198 @@
+package com.loclab.freelocation.engine
+
+import android.content.Context
+import com.loclab.freelocation.data.model.EngineSnapshot
+import com.loclab.freelocation.data.model.MockLocationItem
+import com.loclab.freelocation.data.model.MockRouteItem
+import com.loclab.freelocation.data.model.MockWifiItem
+import com.loclab.freelocation.data.model.RunMode
+import com.loclab.freelocation.data.store.LocLabDatabase
+import com.loclab.freelocation.data.store.LocLabPrefs
+import com.loclab.freelocation.util.AppDispatchers
+import com.loclab.freelocation.util.DiagnosticLogger
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+class MockEngineController(
+    private val context: Context,
+    private val prefs: LocLabPrefs,
+    private val db: LocLabDatabase
+) {
+    private val noRootEngine = NoRootMockEngine(prefs)
+    private val rootEngine = RootMockEngine(context.applicationContext, prefs, db)
+
+    private val _snapshot = MutableStateFlow(
+        EngineSnapshot(
+            activeMode = prefs.runMode ?: RunMode.NOROOT,
+            cellsMockEnabled = prefs.cellsEnabled,
+            simulatedSteps = prefs.dailyStepsCount
+        )
+    )
+    val snapshot: StateFlow<EngineSnapshot> = _snapshot.asStateFlow()
+
+    @Volatile
+    var liveLocation: MockLocationItem? = null
+        private set
+
+    @Volatile
+    var liveRoute: MockRouteItem? = null
+        private set
+
+    init {
+        // Hydrate targeted count off the main thread
+        AppDispatchers.appScope.launch {
+            val count = db.getTargetApps().size
+            _snapshot.update { it.copy(targetedPackagesCount = count) }
+        }
+    }
+
+    fun activeEngine(): MockEngine = when (prefs.runMode ?: RunMode.NOROOT) {
+        RunMode.ROOT -> rootEngine
+        RunMode.NOROOT -> noRootEngine
+    }
+
+    fun setRunMode(mode: RunMode) {
+        prefs.runMode = mode
+        _snapshot.update { it.copy(activeMode = mode) }
+    }
+
+    fun setCellsEnabled(enabled: Boolean) {
+        prefs.cellsEnabled = enabled
+        _snapshot.update { it.copy(cellsMockEnabled = enabled) }
+        if ((prefs.runMode ?: RunMode.NOROOT) == RunMode.ROOT) {
+            AppDispatchers.appScope.launch { rootEngine.syncFlagsOnly() }
+        }
+    }
+
+    fun refreshTargetedCount() {
+        AppDispatchers.appScope.launch {
+            val list = db.getTargetApps()
+            _snapshot.update { it.copy(targetedPackagesCount = list.size) }
+            if ((prefs.runMode ?: RunMode.NOROOT) == RunMode.ROOT) {
+                rootEngine.updateTargetedPackages(context, list.map { it.packageName })
+            }
+        }
+    }
+
+    fun startSingleLocation(item: MockLocationItem) {
+        liveLocation = item
+        liveRoute = null
+        prefs.lastActiveKind = "single"
+        prefs.lastActiveLat = item.latitude.toString()
+        prefs.lastActiveLng = item.longitude.toString()
+        prefs.lastActiveAlt = item.altitude.toString()
+        prefs.lastActiveName = item.name
+        MockLocationService.startSingle(context, item)
+    }
+
+    fun startRoute(route: MockRouteItem) {
+        liveRoute = route
+        prefs.lastActiveKind = "route"
+        prefs.lastActiveRouteId = route.id
+        MockLocationService.startRoute(context, route)
+    }
+
+    fun toggleRoutePause() {
+        MockLocationService.togglePause(context)
+    }
+
+    fun stopMock() {
+        prefs.lastActiveKind = null
+        MockLocationService.stop(context)
+        JoystickOverlayService.stop(context)
+        prefs.joystickEnabled = false
+        _snapshot.update {
+            it.copy(
+                isMockingLocation = false,
+                isMockingRoute = false,
+                isRoutePaused = false,
+                joystickActive = false,
+                routeProgress = 0f,
+                routeDistanceMeters = 0.0
+            )
+        }
+    }
+
+    fun updateLiveLocationFromJoystick(newLat: Double, newLng: Double, speedMps: Float, bearingDeg: Float) {
+        val base = liveLocation ?: _snapshot.value.currentLocation ?: return
+        val updated = base.copy(latitude = newLat, longitude = newLng)
+        liveLocation = updated
+        val stepDelta = ((speedMps * 0.25) / 0.72).toLong()
+        val totalSteps = prefs.addSimulatedSteps(stepDelta)
+        activeEngine().updateLocation(updated, speedMps, bearingDeg)
+        _snapshot.update { it.copy(currentLocation = updated, simulatedSteps = totalSteps) }
+    }
+
+    fun startWifiMock(wifi: MockWifiItem): EngineResult {
+        val res = activeEngine().startWifiMock(context, wifi)
+        if (res is EngineResult.Ok) {
+            _snapshot.update { it.copy(isMockingWifi = true, lastError = null) }
+        } else if (res is EngineResult.Error) {
+            _snapshot.update { it.copy(lastError = res.message) }
+        }
+        return res
+    }
+
+    fun stopWifiMock() {
+        activeEngine().stopWifiMock(context)
+        _snapshot.update { it.copy(isMockingWifi = false) }
+    }
+
+    fun setJoystickActive(active: Boolean) {
+        prefs.joystickEnabled = active
+        _snapshot.update { it.copy(joystickActive = active) }
+        if (active) JoystickOverlayService.start(context) else JoystickOverlayService.stop(context)
+    }
+
+    internal fun onServiceStateChanged(
+        isMockingLocation: Boolean,
+        isMockingRoute: Boolean,
+        isRoutePaused: Boolean = false,
+        currentLocation: MockLocationItem?,
+        activeRouteName: String? = null,
+        routeDist: Double = 0.0,
+        routeTotal: Double = 0.0,
+        routeSpeed: Float = 0f,
+        simulatedSteps: Long = prefs.dailyStepsCount,
+        error: String? = null
+    ) {
+        if (currentLocation != null) liveLocation = currentLocation
+        val progress = if (routeTotal > 0.0) (routeDist / routeTotal).toFloat().coerceIn(0f, 1f) else 0f
+        _snapshot.update {
+            it.copy(
+                isMockingLocation = isMockingLocation,
+                isMockingRoute = isMockingRoute,
+                isRoutePaused = isRoutePaused,
+                activeMode = prefs.runMode ?: RunMode.NOROOT,
+                currentLocation = currentLocation ?: it.currentLocation,
+                activeRouteName = activeRouteName,
+                routeDistanceMeters = routeDist,
+                routeTotalMeters = routeTotal,
+                routeProgress = progress,
+                routeSpeedMps = routeSpeed,
+                simulatedSteps = simulatedSteps,
+                lastError = error
+            )
+        }
+    }
+
+    fun updateRootStatus(summary: String) {
+        _snapshot.update { it.copy(rootStatusSummary = summary) }
+    }
+
+    fun cleanupEnvironment() {
+        stopMock()
+        noRootEngine.stopLocationMock()
+        rootEngine.stopLocationMock()
+        RootHookBridge.resetHash()
+        DiagnosticLogger.clear(context)
+        AppDispatchers.appScope.launch {
+            if (RootShell.detectEnvironment().hasRootAccess) {
+                RootShell.clearRootConfig()
+            }
+        }
+    }
+}

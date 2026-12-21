@@ -1,0 +1,188 @@
+package com.loclab.freelocation.engine
+
+import android.util.Base64
+import java.io.BufferedReader
+import java.io.File
+import java.io.InputStreamReader
+import java.util.concurrent.TimeUnit
+
+data class ShellResult(
+    val exitCode: Int,
+    val stdout: String,
+    val stderr: String
+) {
+    val isSuccess: Boolean get() = exitCode == 0
+}
+
+data class RootEnvironment(
+    val suBinary: String?,
+    val hasRootAccess: Boolean,
+    val uidOutput: String,
+    val selinuxMode: String,
+    val magiskVersion: String,
+    val kernelSuDetected: Boolean,
+    val lsposedDetected: Boolean,
+    val rootConfigExists: Boolean,
+    val rootConfigPath: String = RootShell.ROOT_CONFIG_PATH
+) {
+    fun summaryLine(): String = when {
+        hasRootAccess -> "ROOT Ready ($selinuxMode)"
+        suBinary != null -> "su found ($suBinary), denied"
+        else -> "No root detected"
+    }
+
+    fun formatReport(packageName: String): String = buildString {
+        appendLine("Package: $packageName")
+        appendLine("Root: ${if (hasRootAccess) "Granted ($suBinary)" else "Unavailable"}")
+        appendLine("SELinux: $selinuxMode")
+        appendLine("Magisk: ${magiskVersion.ifBlank { "-" }}")
+        appendLine("KernelSU: ${if (kernelSuDetected) "Yes" else "No"}")
+        appendLine("LSPosed/Xposed: ${if (lsposedDetected) "Installed" else "Not found"}")
+    }
+}
+
+/**
+ * Clean su / suu command executor and environment inspector for ROOT mode.
+ * Kept intentionally transparent and readable so the Windows ROOT validation phase
+ * can debug Magisk, KernelSU, SELinux, and LSPosed hook bridging directly.
+ */
+object RootShell {
+
+    const val ROOT_CONFIG_PATH = "/data/local/tmp/loclab_root_config.json"
+
+    @Volatile
+    private var cachedSuBinary: String? = null
+
+    fun findSuBinary(): String? {
+        cachedSuBinary?.let { if (File(it).exists()) return it }
+        val candidates = listOf(
+            "/product/bin/su",
+            "/apex/com.android.runtime/bin/su",
+            "/system/bin/su",
+            "/system/xbin/su",
+            "/sbin/su",
+            "/vendor/bin/su",
+            "/debug_ramdisk/su",
+            "/system/bin/suu",
+            "/system/xbin/suu"
+        )
+        for (path in candidates) {
+            val f = File(path)
+            if (f.exists()) {
+                cachedSuBinary = path
+                return path
+            }
+        }
+        val whichSu = exec(arrayOf("sh", "-c", "command -v su || command -v suu"), timeoutSec = 3)
+        val found = whichSu.stdout.lineSequence().map { it.trim() }.firstOrNull { it.isNotEmpty() }
+        if (found != null) cachedSuBinary = found
+        return found
+    }
+
+    fun execRoot(command: String, timeoutSec: Long = 8): ShellResult {
+        val su = findSuBinary() ?: "su"
+        return exec(arrayOf(su, "-c", command), timeoutSec)
+    }
+
+    fun execShell(command: String, timeoutSec: Long = 6): ShellResult {
+        return exec(arrayOf("sh", "-c", command), timeoutSec)
+    }
+
+    private fun exec(argv: Array<String>, timeoutSec: Long): ShellResult {
+        var process: Process? = null
+        return try {
+            process = ProcessBuilder(*argv).start()
+            val outBuf = StringBuilder()
+            val errBuf = StringBuilder()
+            val outThread = Thread {
+                runCatching {
+                    BufferedReader(InputStreamReader(process.inputStream)).useLines { lines ->
+                        lines.forEach { outBuf.append(it).append('\n') }
+                    }
+                }
+            }
+            val errThread = Thread {
+                runCatching {
+                    BufferedReader(InputStreamReader(process.errorStream)).useLines { lines ->
+                        lines.forEach { errBuf.append(it).append('\n') }
+                    }
+                }
+            }
+            outThread.start()
+            errThread.start()
+            val finished = process.waitFor(timeoutSec, TimeUnit.SECONDS)
+            if (!finished) {
+                process.destroyForcibly()
+                return ShellResult(-1, outBuf.toString().trim(), "Timeout after ${timeoutSec}s")
+            }
+            outThread.join(1000)
+            errThread.join(1000)
+            ShellResult(process.exitValue(), outBuf.toString().trim(), errBuf.toString().trim())
+        } catch (t: Throwable) {
+            process?.destroyForcibly()
+            ShellResult(-1, "", t.message ?: t.javaClass.simpleName)
+        }
+    }
+
+    fun detectEnvironment(): RootEnvironment {
+        val su = findSuBinary()
+        val idRes = if (su != null) execRoot("id", timeoutSec = 5) else ShellResult(-1, "", "no su")
+        val hasRoot = idRes.isSuccess && idRes.stdout.contains("uid=0")
+        val selinuxRes = if (hasRoot) execRoot("getenforce", timeoutSec = 4) else execShell("getenforce", timeoutSec = 4)
+        val selinux = selinuxRes.stdout.ifBlank { "Unknown" }
+
+        val magiskRes = if (hasRoot) execRoot("magisk -v 2>/dev/null || true", timeoutSec = 4) else ShellResult(0, "", "")
+        val ksuRes = if (hasRoot) execRoot("test -d /data/adb/ksu && echo yes || echo no", timeoutSec = 4) else ShellResult(0, "no", "")
+        val lsposedRes = if (hasRoot) {
+            execRoot("test -d /data/adb/lspd -o -d /data/adb/modules/zygisk_lsposed -o -d /data/adb/modules/riru_lsposed -o -d /data/adb/modules/zygisk_vector -o -f /data/adb/lspd/cli && echo yes || echo no", timeoutSec = 4)
+        } else ShellResult(0, "no", "")
+        val cfgRes = execShell("test -f $ROOT_CONFIG_PATH && echo yes || echo no", timeoutSec = 3)
+
+        return RootEnvironment(
+            suBinary = su,
+            hasRootAccess = hasRoot,
+            uidOutput = idRes.stdout,
+            selinuxMode = selinux,
+            magiskVersion = magiskRes.stdout,
+            kernelSuDetected = ksuRes.stdout.trim() == "yes",
+            lsposedDetected = lsposedRes.stdout.trim() == "yes",
+            rootConfigExists = cfgRes.stdout.trim() == "yes"
+        )
+    }
+
+    fun getSelinuxMode(): String {
+        val r = execRoot("getenforce", timeoutSec = 3)
+        return if (r.isSuccess && r.stdout.isNotBlank()) r.stdout else execShell("getenforce", 3).stdout.ifBlank { "Unknown" }
+    }
+
+    fun setSelinuxPermissive(): ShellResult = execRoot("setenforce 0", timeoutSec = 5)
+
+    fun restoreSelinuxEnforcing(): ShellResult = execRoot("setenforce 1", timeoutSec = 5)
+
+    fun grantAllAppOpsViaRoot(packageName: String): ShellResult {
+        val cmds = listOf(
+            "appops set $packageName android:mock_location allow",
+            "appops set $packageName GET_USAGE_STATS allow",
+            "appops set $packageName SYSTEM_ALERT_WINDOW allow",
+            "pm grant $packageName android.permission.ACCESS_FINE_LOCATION 2>/dev/null || true",
+            "pm grant $packageName android.permission.ACCESS_COARSE_LOCATION 2>/dev/null || true",
+            "pm grant $packageName android.permission.POST_NOTIFICATIONS 2>/dev/null || true"
+        ).joinToString(" && ")
+        return execRoot(cmds, timeoutSec = 10)
+    }
+
+    /**
+     * Atomically writes the root bridge config to /data/local/tmp/loclab_root_config.json
+     * using base64 encoding so quoting/special characters in SSIDs or addresses never break shell.
+     */
+    fun writeRootConfig(json: String): ShellResult {
+        val b64 = Base64.encodeToString(json.toByteArray(Charsets.UTF_8), Base64.NO_WRAP)
+        val tmpPath = "$ROOT_CONFIG_PATH.tmp"
+        val cmd = "echo '$b64' | base64 -d > $tmpPath && chmod 644 $tmpPath && mv $tmpPath $ROOT_CONFIG_PATH"
+        return execRoot(cmd, timeoutSec = 6)
+    }
+
+    fun clearRootConfig(): ShellResult {
+        return execRoot("rm -f $ROOT_CONFIG_PATH $ROOT_CONFIG_PATH.tmp", timeoutSec = 4)
+    }
+}
