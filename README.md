@@ -1,7 +1,7 @@
 # LocLab (位置工坊) 1.5.7 — Clean Native Kotlin Rewrite
 
 ## 下载 / Download
-到 [Releases](https://github.com/niuyajie520/LocLab-Android/releases/latest) 下载最新 `LocLab-1.5.7.apk`。
+到 [Releases](https://github.com/niuyajie520/LocLab-Android/releases/latest) 下载最新版 APK。
 
 > 从 1.5.5 起换了新的签名证书。手机上装过旧版（1.5.4 及以前）的，需要先卸载旧版再安装。
 
