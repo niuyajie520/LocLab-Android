@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -17,23 +19,33 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    // 发布签名放在仓库外：默认读 ~/.loclab/signing.properties（或 LOCLAB_SIGNING_PROPS 指向的文件），
+    // 字段 storeFile / storePassword / keyAlias / keyPassword。没有这个文件时 release 退回 debug 签名，
+    // 别人 clone 下来也能直接构建。
+    val signingProps = Properties()
+    val signingFile = file(System.getenv("LOCLAB_SIGNING_PROPS") ?: "${System.getProperty("user.home")}/.loclab/signing.properties")
+    if (signingFile.isFile) signingFile.inputStream().use { stream -> signingProps.load(stream) }
+    val releaseStore = signingProps.getProperty("storeFile")
+    val hasReleaseKey = releaseStore != null && file(releaseStore).isFile
+
     signingConfigs {
-        create("dev") {
-            val ksPath = System.getenv("LOCLAB_KEYSTORE_PATH")
-            storeFile = if (!ksPath.isNullOrBlank()) file(ksPath) else rootProject.file("keystore/dev.keystore")
-            storePassword = System.getenv("LOCLAB_STORE_PASSWORD") ?: "loclab123456"
-            keyAlias = System.getenv("LOCLAB_KEY_ALIAS") ?: "loclab"
-            keyPassword = System.getenv("LOCLAB_KEY_PASSWORD") ?: "loclab123456"
+        if (hasReleaseKey) {
+            create("release") {
+                storeFile = file(releaseStore!!)
+                storePassword = signingProps.getProperty("storePassword")
+                keyAlias = signingProps.getProperty("keyAlias")
+                keyPassword = signingProps.getProperty("keyPassword")
+            }
         }
     }
 
     buildTypes {
         getByName("debug") {
-            signingConfig = signingConfigs.getByName("dev")
+            if (hasReleaseKey) signingConfig = signingConfigs.getByName("release")
             isMinifyEnabled = false
         }
         getByName("release") {
-            signingConfig = signingConfigs.getByName("dev")
+            signingConfig = if (hasReleaseKey) signingConfigs.getByName("release") else signingConfigs.getByName("debug")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(

@@ -1,13 +1,23 @@
-# LocLab (位置工坊) 1.5.4 — Clean Native Kotlin Rewrite
+# LocLab (位置工坊) 1.5.5 — Clean Native Kotlin Rewrite
+
+## 下载 / Download
+到 [Releases](https://github.com/niuyajie520/LocLab-Android/releases/latest) 下载最新 `LocLab-1.5.5.apk`。
+
+> 从 1.5.5 起换了新的签名证书。手机上装过旧版（1.5.4 及以前）的，需要先卸载旧版再安装。
 
 Clean, maintainable Android (Kotlin + Gradle) rewrite of **LocLab (`com.loclab.freelocation`)** preserving all core features, faithful teal Material UI, **NOROOT + full Magisk ROOT + LSPosed/Vector Xposed module** architecture, and keyless **OpenStreetMap (`osmdroid`)** maps — with **zero** ads, payment/Stripe SDKs, login/paywalls, or obfuscated baggage.
 
 ## Key Metrics
 - **Package**: `com.loclab.freelocation`
-- **Version**: `1.5.4` (`versionCode 1704`)
+- **Version**: `1.5.5` (`versionCode 1705`)
 - **SDK**: `minSdk 24` / `compileSdk 34` / `targetSdk 34`
-- **APK Size**: **5.7 MB** (down from 32.4 MB in v1.5.3)
-- **Signing Keystore**: `keystore/dev.keystore` (alias `loclab`, original `CN=LocLab` SHA-256 `f951a906155bfa2b49874f23210d7601231e89ce72e2a6d60529094500282da1`)
+- **APK Size**: ~6 MB
+- **Signing**: release key is kept outside the repo (see *Build*)
+
+## AI 助手 (1.5.5 新增)
+- 应用内 AI 对话：多会话新建/删除，支持 OpenAI 兼容接口（内置 OpenCode Go、DeepSeek 等常用服务商），自动联网拉取模型列表，可切换模型和思考等级。
+- API key 只保存在应用私有存储里，用 AndroidKeyStore (AES-GCM) 加密，不会写进 Xposed 可读的配置。
+- AI 可以直接调用 App 功能：搜索地点、设置模拟位置，按步行/骑行/驾车走真实路网规划路线。路线卡片出现在 AI 回复下方，点「确认启动」才会开始模拟，点「不满意」可以让 AI 重新规划。
 
 ## Architecture
 ```text
@@ -60,11 +70,17 @@ Requirements: JDK 17 + Android SDK (`platforms/android-34`, `build-tools/34.0.0`
   ```
 Output APK: `app/build/outputs/apk/release/app-release.apk`
 
-Override signing via env vars for production release:
-`LOCLAB_STORE_PASSWORD`, `LOCLAB_KEY_ALIAS`, `LOCLAB_KEY_PASSWORD`.
+Signing: put a properties file at `~/.loclab/signing.properties` (or point `LOCLAB_SIGNING_PROPS` at one):
+```properties
+storeFile=/absolute/path/to/release.jks
+storePassword=...
+keyAlias=...
+keyPassword=...
+```
+Without it, builds fall back to the standard Android debug key.
 
 ## LSPosed / Vector Setup (Optional Stealth & Per-App Hooks)
-1. Install `LocLab_1.5.4_clean.apk` on a Magisk / KernelSU rooted phone.
+1. Install `LocLab-1.5.5.apk` on a Magisk / KernelSU rooted phone.
 2. Open **LSPosed / Vector Manager** → enable **LocLab (位置工坊)** and select the target apps you want to spoof in its Scope (LocLab is automatically scoped to itself for self-check).
 3. Force-stop and reopen **LocLab** → **Root Diagnostics** should show:
    - `Root granted (uid=0): true`

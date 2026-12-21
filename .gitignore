@@ -6,3 +6,7 @@ xposed-stub/build/
 local.properties
 .DS_Store
 *.iml
+keystore/
+*.jks
+*.keystore
+signing.properties
