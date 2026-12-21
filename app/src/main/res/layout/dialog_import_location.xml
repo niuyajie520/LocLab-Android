@@ -19,6 +19,39 @@
         android:minLines="3"
         android:textSize="14sp" />
 
+    <RadioGroup
+        android:id="@+id/rgCoordSystem"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:orientation="horizontal">
+
+        <RadioButton
+            android:id="@+id/rbWgs84"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:checked="true"
+            android:text="WGS-84"
+            android:textSize="12sp" />
+
+        <RadioButton
+            android:id="@+id/rbGcj02"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="GCJ-02"
+            android:textSize="12sp" />
+
+        <RadioButton
+            android:id="@+id/rbBd09"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="BD-09"
+            android:textSize="12sp" />
+    </RadioGroup>
+
     <TextView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"

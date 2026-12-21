@@ -25,6 +25,10 @@ public class XSharedPreferences {
         throw new UnsupportedOperationException("stub");
     }
 
+    public long getLong(String key, long defValue) {
+        throw new UnsupportedOperationException("stub");
+    }
+
     public boolean makeWorldReadable() {
         throw new UnsupportedOperationException("stub");
     }

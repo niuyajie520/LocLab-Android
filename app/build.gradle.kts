@@ -5,21 +5,22 @@ plugins {
 
 android {
     namespace = "com.loclab.freelocation"
-    compileSdk = 34
+    compileSdk = 35
 
     defaultConfig {
         applicationId = "com.loclab.freelocation"
         minSdk = 24
-        targetSdk = 34
-        versionCode = 1704
-        versionName = "1.5.4"
+        targetSdk = 35
+        versionCode = 1705
+        versionName = "1.5.5"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     signingConfigs {
         create("dev") {
-            storeFile = rootProject.file("keystore/dev.keystore")
+            val ksPath = System.getenv("LOCLAB_KEYSTORE_PATH")
+            storeFile = if (!ksPath.isNullOrBlank()) file(ksPath) else rootProject.file("keystore/dev.keystore")
             storePassword = System.getenv("LOCLAB_STORE_PASSWORD") ?: "loclab123456"
             keyAlias = System.getenv("LOCLAB_KEY_ALIAS") ?: "loclab"
             keyPassword = System.getenv("LOCLAB_KEY_PASSWORD") ?: "loclab123456"
@@ -76,6 +77,7 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.6")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
     implementation("org.osmdroid:osmdroid-android:6.1.20")
+    implementation("androidx.profileinstaller:profileinstaller:1.4.1")
     compileOnly(project(":xposed-stub"))
 
     testImplementation("junit:junit:4.13.2")

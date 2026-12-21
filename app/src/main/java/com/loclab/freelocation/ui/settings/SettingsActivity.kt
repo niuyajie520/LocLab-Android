@@ -6,10 +6,12 @@ import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
+import androidx.preference.EditTextPreference
 import androidx.preference.ListPreference
 import androidx.preference.Preference
 import androidx.preference.PreferenceFragmentCompat
 import androidx.preference.SwitchPreferenceCompat
+import com.loclab.freelocation.BuildConfig
 import com.loclab.freelocation.LocLabApp
 import com.loclab.freelocation.R
 import com.loclab.freelocation.data.store.LocLabPrefs
@@ -94,6 +96,20 @@ class SettingsFragment : PreferenceFragmentCompat() {
             app.applyLanguage(newValue.toString())
             true
         }
+
+        val customTilePref = findPreference<EditTextPreference>(LocLabPrefs.KEY_CUSTOM_TILE_URL)
+        val defaultMapPref = findPreference<ListPreference>(LocLabPrefs.KEY_DEFAULT_MAP)
+        fun updateCustomTileVisibility(mapKey: String?) {
+            customTilePref?.isVisible = mapKey == "custom"
+        }
+        updateCustomTileVisibility(defaultMapPref?.value ?: app.prefs.defaultMap)
+        defaultMapPref?.setOnPreferenceChangeListener { _, newValue ->
+            updateCustomTileVisibility(newValue.toString())
+            true
+        }
+
+        findPreference<Preference>("version_info")?.summary =
+            "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"
 
         findPreference<SwitchPreferenceCompat>(LocLabPrefs.KEY_LOGCAT_ENABLED)?.setOnPreferenceChangeListener { _, newValue ->
             if (newValue == true) DiagnosticLogger.start(requireContext())

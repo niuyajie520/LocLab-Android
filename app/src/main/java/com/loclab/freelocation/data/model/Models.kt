@@ -44,7 +44,8 @@ data class MockLocationItem(
 
 data class RoutePoint(
     val latitude: Double,
-    val longitude: Double
+    val longitude: Double,
+    val altitude: Double = 0.0
 )
 
 data class MockRouteItem(

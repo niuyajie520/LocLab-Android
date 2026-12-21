@@ -12,9 +12,7 @@ import com.loclab.freelocation.data.model.MockLocationItem
 import com.loclab.freelocation.data.model.MockWifiItem
 import com.loclab.freelocation.data.model.RunMode
 import com.loclab.freelocation.data.store.LocLabPrefs
-import kotlin.math.cos
-import kotlin.math.sin
-import kotlin.random.Random
+import com.loclab.freelocation.util.GeoMath
 
 class NoRootMockEngine(
     private val prefs: LocLabPrefs
@@ -26,6 +24,7 @@ class NoRootMockEngine(
     private val activeProviders = mutableListOf<String>()
     // Pre-allocated Location objects reused per tick to avoid GC churn.
     private val reusableLocations = HashMap<String, Location>(3)
+    private val drift = GeoMath.CorrelatedDrift()
 
     override fun isMockLocationAvailable(context: Context): Boolean = isMockLocationPermitted(context)
 
@@ -110,11 +109,7 @@ class NoRootMockEngine(
         var lat = item.latitude
         var lng = item.longitude
         if (prefs.mockGpsDrift) {
-            val radiusMeters = Random.nextDouble(0.0, baseAcc.toDouble().coerceAtMost(8.0))
-            val angle = Random.nextDouble(0.0, Math.PI * 2.0)
-            val dLat = (radiusMeters * cos(angle)) / 111_320.0
-            val cosLat = cos(Math.toRadians(lat)).coerceAtLeast(0.01)
-            val dLng = (radiusMeters * sin(angle)) / (111_320.0 * cosLat)
+            val (dLat, dLng) = drift.nextOffsetLatLng(lat, baseAcc.toDouble().coerceAtMost(8.0))
             lat += dLat
             lng += dLng
         }
@@ -162,6 +157,7 @@ class NoRootMockEngine(
         }
         activeProviders.clear()
         reusableLocations.clear()
+        drift.reset()
         return EngineResult.Ok
     }
 

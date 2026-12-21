@@ -19,4 +19,16 @@ public final class XposedHelpers {
     ) {
         throw new UnsupportedOperationException("stub");
     }
+
+    public static Class<?> findClassIfExists(String className, ClassLoader classLoader) {
+        throw new UnsupportedOperationException("stub");
+    }
+
+    public static Object callMethod(Object obj, String methodName, Object... args) {
+        throw new UnsupportedOperationException("stub");
+    }
+
+    public static Object getObjectField(Object obj, String fieldName) {
+        throw new UnsupportedOperationException("stub");
+    }
 }

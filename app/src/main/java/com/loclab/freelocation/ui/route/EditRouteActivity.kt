@@ -18,10 +18,10 @@ import com.loclab.freelocation.databinding.ActivityEditRouteBinding
 import com.loclab.freelocation.ui.map.MapPickerActivity
 import com.loclab.freelocation.util.AppDispatchers
 import com.loclab.freelocation.util.OsmHelper
+import com.loclab.freelocation.util.OsrmRouteHelper
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.osmdroid.util.BoundingBox
-import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.overlay.Marker
 import org.osmdroid.views.overlay.Polyline
 import java.util.Locale
@@ -84,6 +84,39 @@ class EditRouteActivity : AppCompatActivity() {
             addWpLauncher.launch(intent)
         }
 
+        binding.btnSnapRoad.setOnClickListener {
+            if (waypoints.size < 2) return@setOnClickListener
+            val speed = binding.etSpeed.text?.toString()?.toFloatOrNull()?.coerceIn(0.5f, 100f)
+                ?: editing?.speedMps ?: 5.0f
+            binding.btnSnapRoad.isEnabled = false
+            Toast.makeText(this, R.string.msg_snapping_road, Toast.LENGTH_SHORT).show()
+            lifecycleScope.launch {
+                try {
+                    val res = withContext(AppDispatchers.io) {
+                        OsrmRouteHelper.snapToRoads(waypoints.toList(), speed)
+                    }
+                    res.onSuccess { snapped ->
+                        waypoints.clear()
+                        waypoints.addAll(snapped)
+                        renderRoute()
+                        Toast.makeText(
+                            this@EditRouteActivity,
+                            getString(R.string.msg_snap_road_ok, snapped.size),
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }.onFailure {
+                        Toast.makeText(
+                            this@EditRouteActivity,
+                            R.string.msg_snap_road_fail,
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
+                } finally {
+                    binding.btnSnapRoad.isEnabled = true
+                }
+            }
+        }
+
         binding.btnClearWaypoints.setOnClickListener {
             if (waypoints.size > 2) {
                 val start = waypoints.first()
@@ -106,7 +139,7 @@ class EditRouteActivity : AppCompatActivity() {
         markers.clear()
 
         if (waypoints.isEmpty()) return
-        val geoPoints = waypoints.map { GeoPoint(it.latitude, it.longitude) }
+        val geoPoints = waypoints.map { OsmHelper.wgs84ToMapGeoPoint(this, it.latitude, it.longitude) }
         val line = Polyline(map).apply {
             setPoints(geoPoints)
             outlinePaint.color = Color.parseColor("#008577")

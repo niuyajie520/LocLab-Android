@@ -19,6 +19,18 @@
             android:title="@string/pref_default_map"
             app:useSimpleSummaryProvider="true" />
         <EditTextPreference
+            android:defaultValue=""
+            android:key="custom_tile_url"
+            android:summary="@string/pref_custom_tile_summary"
+            android:title="@string/pref_custom_tile" />
+        <ListPreference
+            android:defaultValue="wgs84"
+            android:entries="@array/coord_entries"
+            android:entryValues="@array/coord_values"
+            android:key="coord_system"
+            android:title="@string/pref_coord_system"
+            app:useSimpleSummaryProvider="true" />
+        <EditTextPreference
             android:defaultValue="500"
             android:digits="0123456789"
             android:inputType="number"
@@ -100,6 +112,11 @@
             android:key="selinux_auto_enforcing"
             android:summary="@string/pref_selinux_auto_summary"
             android:title="@string/pref_selinux_auto" />
+        <SwitchPreferenceCompat
+            android:defaultValue="true"
+            android:key="pure_lsp_stealth"
+            android:summary="@string/pref_pure_lsp_summary"
+            android:title="@string/pref_pure_lsp" />
         <SwitchPreferenceCompat
             android:defaultValue="false"
             android:key="xposed_mode"

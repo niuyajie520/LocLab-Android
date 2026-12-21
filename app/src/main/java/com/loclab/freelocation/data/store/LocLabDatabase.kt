@@ -281,7 +281,9 @@ class LocLabDatabase(context: Context) :
     private fun encodeWaypoints(points: List<RoutePoint>): String {
         val arr = JSONArray()
         for (p in points) {
-            arr.put(JSONObject().put("lat", p.latitude).put("lng", p.longitude))
+            val obj = JSONObject().put("lat", p.latitude).put("lng", p.longitude)
+            if (p.altitude != 0.0) obj.put("alt", p.altitude)
+            arr.put(obj)
         }
         return arr.toString()
     }
@@ -292,7 +294,7 @@ class LocLabDatabase(context: Context) :
             val arr = JSONArray(json)
             (0 until arr.length()).map { i ->
                 val o = arr.getJSONObject(i)
-                RoutePoint(o.getDouble("lat"), o.getDouble("lng"))
+                RoutePoint(o.getDouble("lat"), o.getDouble("lng"), o.optDouble("alt", 0.0))
             }
         }.getOrDefault(emptyList())
     }

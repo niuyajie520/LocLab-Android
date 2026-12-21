@@ -2,11 +2,13 @@ package com.loclab.freelocation.util
 
 import com.loclab.freelocation.data.model.RoutePoint
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.asin
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.math.sqrt
+import kotlin.random.Random
 
 object GeoMath {
     private const val EARTH_RADIUS_METERS = 6_371_000.0
@@ -57,7 +59,65 @@ object GeoMath {
         return sum
     }
 
-    data class InterpolatedPoint(val point: RoutePoint, val bearingDeg: Float, val finished: Boolean)
+    data class InterpolatedPoint(
+        val point: RoutePoint,
+        val bearingDeg: Float,
+        val finished: Boolean,
+        val turnAngleDeg: Float = 0f
+    )
+
+    private fun angularDiffDeg(a: Float, b: Float): Float {
+        val diff = abs(a - b) % 360f
+        return if (diff > 180f) 360f - diff else diff
+    }
+
+    fun effectiveSpeedMps(baseSpeedMps: Float, turnAngleDeg: Float, phaseRadians: Double): Float {
+        val cornerFactor = when {
+            turnAngleDeg <= 20f -> 1.0f
+            turnAngleDeg >= 100f -> 0.45f
+            else -> 1.0f - ((turnAngleDeg - 20f) / 80f) * 0.55f
+        }
+        val variance = 1.0 + 0.08 * sin(phaseRadians) + 0.04 * cos(phaseRadians * 2.3)
+        return (baseSpeedMps * cornerFactor * variance).toFloat().coerceAtLeast(0.4f)
+    }
+
+    class CorrelatedDrift(private val rho: Double = 0.78) {
+        private var dxMeters: Double = 0.0
+        private var dyMeters: Double = 0.0
+
+        fun reset() {
+            dxMeters = 0.0
+            dyMeters = 0.0
+        }
+
+        fun nextOffsetLatLng(
+            lat: Double,
+            maxRadiusMeters: Double,
+            rng: Random = Random.Default
+        ): Pair<Double, Double> {
+            val radius = maxRadiusMeters.coerceAtLeast(0.0)
+            if (radius <= 0.0) return 0.0 to 0.0
+
+            val sigma = radius * 0.35
+            val stepScale = sqrt((1.0 - rho * rho).coerceAtLeast(0.0)) * sigma
+            val nx = ((rng.nextDouble(-1.0, 1.0) + rng.nextDouble(-1.0, 1.0) + rng.nextDouble(-1.0, 1.0)) / sqrt(3.0))
+            val ny = ((rng.nextDouble(-1.0, 1.0) + rng.nextDouble(-1.0, 1.0) + rng.nextDouble(-1.0, 1.0)) / sqrt(3.0))
+            dxMeters = rho * dxMeters + stepScale * nx
+            dyMeters = rho * dyMeters + stepScale * ny
+
+            val dist = sqrt(dxMeters * dxMeters + dyMeters * dyMeters)
+            if (dist > radius && dist > 0.0) {
+                val scale = radius / dist
+                dxMeters *= scale
+                dyMeters *= scale
+            }
+
+            val dLat = dyMeters / 111_320.0
+            val cosLat = cos(lat * PI / 180.0).coerceAtLeast(0.01)
+            val dLng = dxMeters / (111_320.0 * cosLat)
+            return dLat to dLng
+        }
+    }
 
     fun interpolateAlongRoute(points: List<RoutePoint>, distanceMeters: Double): InterpolatedPoint {
         if (points.isEmpty()) return InterpolatedPoint(RoutePoint(0.0, 0.0), 0f, true)
@@ -66,7 +126,8 @@ object GeoMath {
             return InterpolatedPoint(
                 points[0],
                 bearingDegrees(points[0].latitude, points[0].longitude, points[1].latitude, points[1].longitude),
-                false
+                false,
+                0f
             )
         }
 
@@ -81,7 +142,20 @@ object GeoMath {
                 val frac = remaining / segLen
                 val lat = a.latitude + (b.latitude - a.latitude) * frac
                 val lng = a.longitude + (b.longitude - a.longitude) * frac
-                return InterpolatedPoint(RoutePoint(lat, lng), brng, false)
+                val alt = a.altitude + (b.altitude - a.altitude) * frac
+                var turnAngle = 0f
+                val distToNextVertex = segLen - remaining
+                if (i + 1 < points.lastIndex && distToNextVertex <= 30.0) {
+                    val c = points[i + 2]
+                    val nextBrng = bearingDegrees(b.latitude, b.longitude, c.latitude, c.longitude)
+                    turnAngle = maxOf(turnAngle, angularDiffDeg(brng, nextBrng))
+                }
+                if (i > 0 && remaining <= 15.0) {
+                    val p = points[i - 1]
+                    val prevBrng = bearingDegrees(p.latitude, p.longitude, a.latitude, a.longitude)
+                    turnAngle = maxOf(turnAngle, angularDiffDeg(prevBrng, brng))
+                }
+                return InterpolatedPoint(RoutePoint(lat, lng, alt), brng, false, turnAngle)
             }
             remaining -= segLen
         }
@@ -91,7 +165,8 @@ object GeoMath {
         return InterpolatedPoint(
             last,
             bearingDegrees(prev.latitude, prev.longitude, last.latitude, last.longitude),
-            true
+            true,
+            0f
         )
     }
 }

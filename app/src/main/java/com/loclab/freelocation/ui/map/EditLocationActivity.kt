@@ -57,7 +57,7 @@ class EditLocationActivity : AppCompatActivity() {
             binding.etAltitude.setText(String.format(Locale.US, "%.1f", item.altitude))
             suppressTextWatch = false
 
-            val gp = GeoPoint(item.latitude, item.longitude)
+            val gp = OsmHelper.wgs84ToMapGeoPoint(this@EditLocationActivity, item.latitude, item.longitude)
             binding.mapViewEdit.controller.setCenter(gp)
             setMarker(gp)
         }
@@ -72,7 +72,7 @@ class EditLocationActivity : AppCompatActivity() {
                     val lat = binding.etLatitude.text?.toString()?.toDoubleOrNull() ?: return@launch
                     val lng = binding.etLongitude.text?.toString()?.toDoubleOrNull() ?: return@launch
                     if (CoordinateParser.isValid(lat, lng)) {
-                        val gp = GeoPoint(lat, lng)
+                        val gp = OsmHelper.wgs84ToMapGeoPoint(this@EditLocationActivity, lat, lng)
                         binding.mapViewEdit.controller.animateTo(gp)
                         setMarker(gp)
                     }
@@ -85,9 +85,10 @@ class EditLocationActivity : AppCompatActivity() {
 
         binding.mapViewEdit.overlays.add(0, MapEventsOverlay(object : MapEventsReceiver {
             override fun singleTapConfirmedHelper(p: GeoPoint): Boolean {
+                val (wLat, wLng) = OsmHelper.mapGeoPointToWgs84(this@EditLocationActivity, p)
                 suppressTextWatch = true
-                binding.etLatitude.setText(String.format(Locale.US, "%.6f", p.latitude))
-                binding.etLongitude.setText(String.format(Locale.US, "%.6f", p.longitude))
+                binding.etLatitude.setText(String.format(Locale.US, "%.6f", wLat))
+                binding.etLongitude.setText(String.format(Locale.US, "%.6f", wLng))
                 suppressTextWatch = false
                 setMarker(p)
                 return true

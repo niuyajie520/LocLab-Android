@@ -44,6 +44,8 @@ class MockLocationService : Service() {
     private var routeRepeat: Boolean = false
     private var routeName: String = ""
     private var lastTickMs: Long = 0L
+    private var lastNotifUpdateMs: Long = 0L
+    private var speedPhaseRad: Double = 0.0
     private var pendingStepRemainder: Double = 0.0
 
     private val tickRunnable = object : Runnable {
@@ -62,7 +64,11 @@ class MockLocationService : Service() {
                     return
                 }
 
-                val stepDist = routeSpeedMps * dtSec
+                val peekTurnAngle = GeoMath.interpolateAlongRoute(routePoints, routeDistanceMeters).turnAngleDeg
+                speedPhaseRad += dtSec * 0.45
+                val actualSpeed = GeoMath.effectiveSpeedMps(routeSpeedMps, peekTurnAngle, speedPhaseRad)
+
+                val stepDist = actualSpeed * dtSec
                 routeDistanceMeters += stepDist
                 pendingStepRemainder += stepDist / 0.72
                 val wholeSteps = pendingStepRemainder.toLong()
@@ -81,7 +87,8 @@ class MockLocationService : Service() {
                         val endItem = MockLocationItem(
                             name = routeName,
                             latitude = interp.point.latitude,
-                            longitude = interp.point.longitude
+                            longitude = interp.point.longitude,
+                            altitude = interp.point.altitude
                         )
                         engine.updateLocation(endItem, speedMps = 0f, bearingDeg = interp.bearingDeg)
                         stopInternal(app)
@@ -92,10 +99,11 @@ class MockLocationService : Service() {
                 val item = MockLocationItem(
                     name = routeName,
                     latitude = interp.point.latitude,
-                    longitude = interp.point.longitude
+                    longitude = interp.point.longitude,
+                    altitude = interp.point.altitude
                 )
                 currentTarget = item
-                engine.updateLocation(item, speedMps = routeSpeedMps, bearingDeg = interp.bearingDeg)
+                engine.updateLocation(item, speedMps = actualSpeed, bearingDeg = interp.bearingDeg)
                 app.controller.onServiceStateChanged(
                     isMockingLocation = false,
                     isMockingRoute = true,
@@ -104,17 +112,20 @@ class MockLocationService : Service() {
                     activeRouteName = routeName,
                     routeDist = routeDistanceMeters,
                     routeTotal = routeTotalMeters,
-                    routeSpeed = routeSpeedMps,
+                    routeSpeed = actualSpeed,
                     simulatedSteps = app.prefs.dailyStepsCount
                 )
-                updateNotification(
-                    getString(
-                        R.string.notif_route_fmt,
-                        routeDistanceMeters / 1000.0,
-                        routeTotalMeters / 1000.0
-                    ),
-                    showPause = true
-                )
+                if (now - lastNotifUpdateMs >= 1000L) {
+                    lastNotifUpdateMs = now
+                    updateNotification(
+                        getString(
+                            R.string.notif_route_fmt,
+                            routeDistanceMeters / 1000.0,
+                            routeTotalMeters / 1000.0
+                        ),
+                        showPause = true
+                    )
+                }
             } else {
                 val target = app.controller.liveLocation ?: currentTarget ?: return
                 currentTarget = target
@@ -167,6 +178,7 @@ class MockLocationService : Service() {
                     } else {
                         getString(R.string.notif_route_fmt, routeDistanceMeters / 1000.0, routeTotalMeters / 1000.0)
                     }
+                    lastNotifUpdateMs = System.currentTimeMillis()
                     updateNotification(text, showPause = true)
                 }
             }
@@ -217,6 +229,7 @@ class MockLocationService : Service() {
 
     private fun startForegroundSafely(contentText: String, showPause: Boolean) {
         val notification = buildNotification(contentText, showPause)
+        lastNotifUpdateMs = System.currentTimeMillis()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             startForeground(NOTIF_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)
         } else {
@@ -236,6 +249,7 @@ class MockLocationService : Service() {
             activeEngine = engine
             isRouteMode = false
             isPaused = false
+            speedPhaseRad = 0.0
             currentTarget = item
 
             when (val res = engine.startLocationMock(this, item)) {
@@ -248,6 +262,7 @@ class MockLocationService : Service() {
                         currentLocation = item,
                         error = null
                     )
+                    LocLabTileService.requestSync(this)
                     handler.postDelayed(tickRunnable, app.prefs.mockIntervalMs)
                 }
                 is EngineResult.Error -> {
@@ -279,13 +294,15 @@ class MockLocationService : Service() {
             val first = MockLocationItem(
                 name = route.name,
                 latitude = pts.first().latitude,
-                longitude = pts.first().longitude
+                longitude = pts.first().longitude,
+                altitude = pts.first().altitude
             )
 
             val engine = app.controller.activeEngine()
             activeEngine = engine
             isRouteMode = true
             isPaused = false
+            speedPhaseRad = 0.0
             routePoints = pts
             routeTotalMeters = total
             routeDistanceMeters = 0.0
@@ -310,6 +327,7 @@ class MockLocationService : Service() {
                         routeSpeed = routeSpeedMps,
                         error = null
                     )
+                    LocLabTileService.requestSync(this)
                     handler.postDelayed(tickRunnable, app.prefs.mockIntervalMs)
                 }
                 is EngineResult.Error -> {
@@ -345,6 +363,7 @@ class MockLocationService : Service() {
             routeTotal = 0.0,
             routeSpeed = 0f
         )
+        LocLabTileService.requestSync(this)
         stopForeground(STOP_FOREGROUND_REMOVE)
     }
 

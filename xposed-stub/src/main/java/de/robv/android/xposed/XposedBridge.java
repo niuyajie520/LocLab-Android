@@ -1,5 +1,7 @@
 package de.robv.android.xposed;
 
+import java.util.Set;
+
 public final class XposedBridge {
     private XposedBridge() {}
 
@@ -8,6 +10,14 @@ public final class XposedBridge {
     }
 
     public static void log(Throwable t) {
+        throw new UnsupportedOperationException("stub");
+    }
+
+    public static Set<XC_MethodHook.Unhook> hookAllMethods(
+            Class<?> hookClass,
+            String methodName,
+            XC_MethodHook callback
+    ) {
         throw new UnsupportedOperationException("stub");
     }
 }

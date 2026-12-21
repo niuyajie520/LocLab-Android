@@ -4,6 +4,7 @@ import android.content.Intent
 import android.os.Bundle
 import android.view.Menu
 import android.view.MenuItem
+import android.view.ViewGroup
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
@@ -11,9 +12,13 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.GravityCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
 import com.google.android.material.navigation.NavigationView
+import com.loclab.freelocation.BuildConfig
 import com.loclab.freelocation.LocLabApp
 import com.loclab.freelocation.R
 import com.loclab.freelocation.data.model.RunMode
@@ -62,9 +67,12 @@ class MainActivity : AppCompatActivity(), NavigationView.OnNavigationItemSelecte
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = false
         app = LocLabApp.from(this)
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        applyEdgeToEdgeInsets()
 
         setSupportActionBar(binding.toolbar)
         supportActionBar?.setDisplayShowTitleEnabled(false)
@@ -158,7 +166,7 @@ class MainActivity : AppCompatActivity(), NavigationView.OnNavigationItemSelecte
             R.id.nav_share_app -> {
                 val share = Intent(Intent.ACTION_SEND).apply {
                     type = "text/plain"
-                    putExtra(Intent.EXTRA_TEXT, "LocLab v1.5.4")
+                    putExtra(Intent.EXTRA_TEXT, "LocLab v${BuildConfig.VERSION_NAME}")
                 }
                 startActivity(Intent.createChooser(share, getString(R.string.menu_share_app)))
                 false
@@ -199,6 +207,58 @@ class MainActivity : AppCompatActivity(), NavigationView.OnNavigationItemSelecte
         }
         binding.tvHeaderTitle.setText(titleRes)
         binding.fabMain.setImageResource(fabIconRes)
+    }
+
+    private fun applyEdgeToEdgeInsets() {
+        val baseHeaderHeight = binding.headerContainer.layoutParams.height
+        val baseToolbarTop = (binding.toolbar.layoutParams as? ViewGroup.MarginLayoutParams)?.topMargin ?: 0
+        val baseFragTop = (binding.fragmentContainer.layoutParams as? ViewGroup.MarginLayoutParams)?.topMargin ?: 0
+        val baseFragBottomPad = binding.fragmentContainer.paddingBottom
+        val baseFabTop = (binding.fabMain.layoutParams as? ViewGroup.MarginLayoutParams)?.topMargin ?: 0
+        val baseNavBottomPad = binding.navigationView.paddingBottom
+        val navHeader = binding.navigationView.getHeaderView(0)
+        val baseNavHeaderTopPad = navHeader?.paddingTop ?: 0
+
+        ViewCompat.setOnApplyWindowInsetsListener(binding.drawerLayout) { _, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            if (baseHeaderHeight > 0) {
+                binding.headerContainer.layoutParams = binding.headerContainer.layoutParams.apply {
+                    height = baseHeaderHeight + bars.top
+                }
+            }
+            (binding.toolbar.layoutParams as? ViewGroup.MarginLayoutParams)?.let { lp ->
+                lp.topMargin = baseToolbarTop + bars.top
+                binding.toolbar.layoutParams = lp
+            }
+            (binding.fragmentContainer.layoutParams as? ViewGroup.MarginLayoutParams)?.let { lp ->
+                lp.topMargin = baseFragTop + bars.top
+                binding.fragmentContainer.layoutParams = lp
+            }
+            binding.fragmentContainer.setPadding(
+                binding.fragmentContainer.paddingLeft,
+                binding.fragmentContainer.paddingTop,
+                binding.fragmentContainer.paddingRight,
+                baseFragBottomPad + bars.bottom
+            )
+            (binding.fabMain.layoutParams as? ViewGroup.MarginLayoutParams)?.let { lp ->
+                lp.topMargin = baseFabTop + bars.top
+                binding.fabMain.layoutParams = lp
+            }
+            binding.navigationView.setPadding(
+                binding.navigationView.paddingLeft,
+                binding.navigationView.paddingTop,
+                binding.navigationView.paddingRight,
+                baseNavBottomPad + bars.bottom
+            )
+            navHeader?.setPadding(
+                navHeader.paddingLeft,
+                baseNavHeaderTopPad + bars.top,
+                navHeader.paddingRight,
+                navHeader.paddingBottom
+            )
+            insets
+        }
+        ViewCompat.requestApplyInsets(binding.drawerLayout)
     }
 
     private fun updateDrawerModeSubtitle() {

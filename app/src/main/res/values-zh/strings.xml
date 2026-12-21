@@ -189,6 +189,11 @@
     <string name="pref_language">语言</string>
     <string name="cat_mock_location">位置模拟</string>
     <string name="pref_default_map">地图样式</string>
+    <string name="pref_custom_tile">自定义瓦片 URL</string>
+    <string name="pref_custom_tile_summary">支持 {z}、{x}、{y} 占位符</string>
+    <string name="pref_coord_system">默认坐标系</string>
+    <string name="pref_pure_lsp">纯 LSPosed 模式</string>
+    <string name="pref_pure_lsp_summary">模块激活时保持 SELinux Enforcing 且不注册 TestProvider</string>
     <string name="pref_interval">更新间隔 (ms)</string>
     <string name="pref_accuracy">GPS 精度 (m)</string>
     <string name="pref_drift">GPS 浮动</string>
@@ -239,6 +244,12 @@
     <string name="pref_version">版本</string>
 
     <!-- Misc -->
+    <string name="tile_label">位置工坊</string>
+    <string name="tile_subtitle_off">已停止</string>
+    <string name="action_snap_road">贴合道路</string>
+    <string name="msg_snapping_road">正在匹配道路…</string>
+    <string name="msg_snap_road_ok">已贴合道路（%1$d 点）</string>
+    <string name="msg_snap_road_fail">道路匹配失败</string>
     <string name="msg_copied">已复制</string>
     <string name="msg_env_cleaned">已重置</string>
     <string name="msg_export_ok">已导出</string>

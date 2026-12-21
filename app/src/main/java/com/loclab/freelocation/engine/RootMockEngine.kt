@@ -83,7 +83,8 @@ object RootHookBridge {
         wifiMocking: Boolean = false,
         mockWifi: MockWifiItem? = null,
         stepsActive: Boolean = false,
-        forceWrite: Boolean = false
+        forceWrite: Boolean = false,
+        writeRootJson: Boolean = true
     ): ShellResult {
         val json = buildConfigJson(
             prefs = prefs,
@@ -102,6 +103,7 @@ object RootHookBridge {
         }
         lastPayloadHash = hash
 
+        var wrotePrefs = false
         if (context != null) {
             runCatching {
                 val sp = try {
@@ -116,7 +118,7 @@ object RootHookBridge {
                     )
                 }
                 val pkgsCsv = db.getTargetApps().joinToString(",") { it.packageName }
-                sp.edit()
+                wrotePrefs = sp.edit()
                     .putBoolean("loc_active", locationMocking)
                     .putString("lat", (currentLocation?.latitude ?: 0.0).toString())
                     .putString("lng", (currentLocation?.longitude ?: 0.0).toString())
@@ -135,10 +137,13 @@ object RootHookBridge {
                     .putBoolean("steps_active", stepsActive)
                     .putLong("mock_steps", prefs.dailyStepsCount)
                     .putString("targeted_packages", pkgsCsv)
-                    .apply()
+                    .commit()
             }
         }
 
+        if (!writeRootJson) {
+            return if (wrotePrefs) ShellResult(0, "", "") else ShellResult(-1, "", "XSharedPreferences write failed")
+        }
         return RootShell.writeRootConfig(json)
     }
 
@@ -157,28 +162,34 @@ class RootMockEngine(
 
     private val providerFallback = NoRootMockEngine(prefs)
     private var switchedSelinuxToPermissive = false
+    private var activePureLspMode = false
     private var lastLocation: MockLocationItem? = null
     private var wifiActive = false
     private var activeWifi: MockWifiItem? = null
     private var lastConfigSyncMs = 0L
 
+    private fun isPureLspActive(): Boolean =
+        prefs.pureLspStealth && LocLabXposedStatus.isModuleActive()
+
     override fun isMockLocationAvailable(context: Context): Boolean =
-        RootShell.detectEnvironment().hasRootAccess
+        isPureLspActive() || RootShell.detectEnvironment().hasRootAccess
 
     override fun startLocationMock(context: Context, initial: MockLocationItem): EngineResult {
-        val env = RootShell.detectEnvironment()
-        if (!env.hasRootAccess) {
-            return EngineResult.Error("ROOT_UNAVAILABLE", "No su access detected")
-        }
-
-        RootShell.grantAllAppOpsViaRoot(context.packageName)
-
-        if (env.selinuxMode.equals("Enforcing", ignoreCase = true)) {
-            if (RootShell.setSelinuxPermissive().isSuccess) {
-                switchedSelinuxToPermissive = true
+        val pureLsp = isPureLspActive()
+        if (!pureLsp) {
+            val env = RootShell.detectEnvironment()
+            if (!env.hasRootAccess) {
+                return EngineResult.Error("ROOT_UNAVAILABLE", "No su access detected")
+            }
+            RootShell.grantAllAppOpsViaRoot(context.packageName)
+            if (env.selinuxMode.equals("Enforcing", ignoreCase = true)) {
+                if (RootShell.setSelinuxPermissive().isSuccess) {
+                    switchedSelinuxToPermissive = true
+                }
             }
         }
 
+        activePureLspMode = pureLsp
         lastLocation = initial
         RootHookBridge.syncStateToRootConfig(
             context = context,
@@ -188,18 +199,22 @@ class RootMockEngine(
             currentLocation = initial,
             wifiMocking = wifiActive,
             mockWifi = activeWifi,
-            forceWrite = true
+            forceWrite = true,
+            writeRootJson = !pureLsp
         )
         lastConfigSyncMs = System.currentTimeMillis()
 
-        providerFallback.startLocationMock(context, initial)
+        if (!pureLsp) {
+            providerFallback.startLocationMock(context, initial)
+        }
         return EngineResult.Ok
     }
 
     override fun updateLocation(item: MockLocationItem, speedMps: Float, bearingDeg: Float): EngineResult {
         lastLocation = item
         val now = System.currentTimeMillis()
-        if (now - lastConfigSyncMs >= 450L) {
+        val syncInterval = if (activePureLspMode) 250L else 450L
+        if (now - lastConfigSyncMs >= syncInterval) {
             RootHookBridge.syncStateToRootConfig(
                 context = appContext,
                 prefs = prefs,
@@ -210,16 +225,21 @@ class RootMockEngine(
                 bearingDeg = bearingDeg,
                 wifiMocking = wifiActive,
                 mockWifi = activeWifi,
-                stepsActive = speedMps > 0.1f
+                stepsActive = speedMps > 0.1f,
+                writeRootJson = !activePureLspMode
             )
             lastConfigSyncMs = now
         }
-        providerFallback.updateLocation(item, speedMps, bearingDeg)
+        if (!activePureLspMode) {
+            providerFallback.updateLocation(item, speedMps, bearingDeg)
+        }
         return EngineResult.Ok
     }
 
     override fun stopLocationMock(): EngineResult {
         providerFallback.stopLocationMock()
+        val writeJson = !activePureLspMode
+        activePureLspMode = false
         RootHookBridge.syncStateToRootConfig(
             context = appContext,
             prefs = prefs,
@@ -229,7 +249,8 @@ class RootMockEngine(
             wifiMocking = wifiActive,
             mockWifi = activeWifi,
             stepsActive = false,
-            forceWrite = true
+            forceWrite = true,
+            writeRootJson = writeJson
         )
         if (switchedSelinuxToPermissive && prefs.selinuxAutoEnforcing) {
             RootShell.restoreSelinuxEnforcing()
@@ -239,8 +260,8 @@ class RootMockEngine(
     }
 
     override fun startWifiMock(context: Context, wifi: MockWifiItem): EngineResult {
-        val env = RootShell.detectEnvironment()
-        if (!env.hasRootAccess) {
+        val pureLsp = isPureLspActive()
+        if (!pureLsp && !RootShell.detectEnvironment().hasRootAccess) {
             return EngineResult.Error("ROOT_UNAVAILABLE", "Requires ROOT mode")
         }
         wifiActive = true
@@ -253,7 +274,8 @@ class RootMockEngine(
             currentLocation = lastLocation,
             wifiMocking = true,
             mockWifi = wifi,
-            forceWrite = true
+            forceWrite = true,
+            writeRootJson = !pureLsp
         )
         return if (res.isSuccess) EngineResult.Ok else EngineResult.Error("ROOT_CFG_WRITE_FAIL", res.stderr)
     }
@@ -261,7 +283,8 @@ class RootMockEngine(
     override fun stopWifiMock(context: Context): EngineResult {
         wifiActive = false
         activeWifi = null
-        if (RootShell.detectEnvironment().hasRootAccess) {
+        val pureLsp = isPureLspActive()
+        if (pureLsp || RootShell.detectEnvironment().hasRootAccess) {
             RootHookBridge.syncStateToRootConfig(
                 context = context,
                 prefs = prefs,
@@ -270,14 +293,16 @@ class RootMockEngine(
                 currentLocation = lastLocation,
                 wifiMocking = false,
                 mockWifi = null,
-                forceWrite = true
+                forceWrite = true,
+                writeRootJson = !pureLsp
             )
         }
         return EngineResult.Ok
     }
 
     override fun updateTargetedPackages(context: Context, packages: List<String>): EngineResult {
-        if (!RootShell.detectEnvironment().hasRootAccess) {
+        val pureLsp = isPureLspActive()
+        if (!pureLsp && !RootShell.detectEnvironment().hasRootAccess) {
             return EngineResult.Error("ROOT_UNAVAILABLE", "Requires ROOT mode")
         }
         val res = RootHookBridge.syncStateToRootConfig(
@@ -288,13 +313,15 @@ class RootMockEngine(
             currentLocation = lastLocation,
             wifiMocking = wifiActive,
             mockWifi = activeWifi,
-            forceWrite = true
+            forceWrite = true,
+            writeRootJson = !pureLsp
         )
         return if (res.isSuccess) EngineResult.Ok else EngineResult.Error("ROOT_CFG_WRITE_FAIL", res.stderr)
     }
 
     fun syncFlagsOnly() {
-        if (!RootShell.detectEnvironment().hasRootAccess) return
+        val pureLsp = isPureLspActive()
+        if (!pureLsp && !RootShell.detectEnvironment().hasRootAccess) return
         RootHookBridge.syncStateToRootConfig(
             context = appContext,
             prefs = prefs,
@@ -303,7 +330,8 @@ class RootMockEngine(
             currentLocation = lastLocation,
             wifiMocking = wifiActive,
             mockWifi = activeWifi,
-            forceWrite = true
+            forceWrite = true,
+            writeRootJson = !pureLsp
         )
     }
 }

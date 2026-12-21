@@ -18,7 +18,6 @@ import kotlinx.coroutines.launch
 import org.osmdroid.events.MapListener
 import org.osmdroid.events.ScrollEvent
 import org.osmdroid.events.ZoomEvent
-import org.osmdroid.util.GeoPoint
 import java.util.Locale
 
 class MapPickerActivity : AppCompatActivity() {
@@ -46,14 +45,14 @@ class MapPickerActivity : AppCompatActivity() {
         }
 
         OsmHelper.configureMap(this, binding.mapViewPicker)
-        binding.mapViewPicker.controller.setCenter(GeoPoint(currentLat, currentLng))
+        binding.mapViewPicker.controller.setCenter(OsmHelper.wgs84ToMapGeoPoint(this, currentLat, currentLng))
         updateCoordsText()
 
         binding.mapViewPicker.addMapListener(object : MapListener {
             override fun onScroll(event: ScrollEvent?): Boolean {
-                val c = binding.mapViewPicker.mapCenter
-                currentLat = c.latitude
-                currentLng = c.longitude
+                val (wLat, wLng) = OsmHelper.mapGeoPointToWgs84(this@MapPickerActivity, binding.mapViewPicker.mapCenter)
+                currentLat = wLat
+                currentLng = wLng
                 updateCoordsText()
                 scheduleReverseGeocode()
                 return true
@@ -116,7 +115,7 @@ class MapPickerActivity : AppCompatActivity() {
     private fun moveMapTo(lat: Double, lng: Double) {
         currentLat = lat
         currentLng = lng
-        binding.mapViewPicker.controller.animateTo(GeoPoint(lat, lng))
+        binding.mapViewPicker.controller.animateTo(OsmHelper.wgs84ToMapGeoPoint(this, lat, lng))
         updateCoordsText()
         scheduleReverseGeocode()
     }

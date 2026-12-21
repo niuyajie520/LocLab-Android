@@ -15,7 +15,6 @@ import com.loclab.freelocation.R
 import com.loclab.freelocation.databinding.FragmentViewGpsBinding
 import com.loclab.freelocation.ui.MainFabHandler
 import com.loclab.freelocation.util.OsmHelper
-import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.overlay.Marker
 import java.util.Locale
 
@@ -69,7 +68,7 @@ class ViewGpsFragment : Fragment(), MainFabHandler {
         b.tvSpeed.text = String.format(Locale.US, "%.1f", speed)
         b.tvBearing.text = String.format(Locale.US, "%.1f", bearing)
 
-        val gp = GeoPoint(lat, lng)
+        val gp = OsmHelper.wgs84ToMapGeoPoint(requireContext(), lat, lng)
         b.mapViewGps.controller.setCenter(gp)
         val m = marker ?: Marker(b.mapViewGps).also {
             it.setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)

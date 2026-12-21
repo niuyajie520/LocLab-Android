@@ -45,7 +45,7 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.LocLab"
         android:usesCleartextTraffic="true"
-        tools:targetApi="34">
+        tools:targetApi="35">
 
         <meta-data
             android:name="xposedmodule"
@@ -114,6 +114,18 @@
             android:name=".engine.JoystickOverlayService"
             android:enabled="true"
             android:exported="false" />
+
+        <service
+            android:name=".engine.LocLabTileService"
+            android:enabled="true"
+            android:exported="true"
+            android:icon="@drawable/ic_pin"
+            android:label="@string/tile_label"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
 
         <receiver
             android:name=".engine.ExternalApiReceiver"

@@ -4,10 +4,12 @@ import android.content.Context
 import android.view.LayoutInflater
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
+import com.loclab.freelocation.LocLabApp
 import com.loclab.freelocation.R
 import com.loclab.freelocation.data.model.MockLocationItem
 import com.loclab.freelocation.data.parser.CoordinateParser
 import com.loclab.freelocation.databinding.DialogImportLocationBinding
+import com.loclab.freelocation.util.CoordSystem
 import java.util.Locale
 
 object ImportLocationDialog {
@@ -18,6 +20,11 @@ object ImportLocationDialog {
         onConfirmed: (MockLocationItem) -> Unit
     ) {
         val binding = DialogImportLocationBinding.inflate(LayoutInflater.from(context))
+        when (LocLabApp.from(context).prefs.coordSystem) {
+            CoordSystem.GCJ02 -> binding.rbGcj02.isChecked = true
+            CoordSystem.BD09 -> binding.rbBd09.isChecked = true
+            CoordSystem.WGS84 -> binding.rbWgs84.isChecked = true
+        }
         val dialog = AlertDialog.Builder(context)
             .setTitle(R.string.dialog_import_title)
             .setView(binding.root)
@@ -31,7 +38,12 @@ object ImportLocationDialog {
         dialog.setOnShowListener {
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                 val raw = binding.etImportText.text?.toString().orEmpty()
-                val parsed = CoordinateParser.parse(raw)
+                val system = when (binding.rgCoordSystem.checkedRadioButtonId) {
+                    R.id.rbGcj02 -> CoordSystem.GCJ02
+                    R.id.rbBd09 -> CoordSystem.BD09
+                    else -> CoordSystem.WGS84
+                }
+                val parsed = CoordinateParser.parse(raw, system)
                 if (parsed == null) {
                     Toast.makeText(context, R.string.msg_import_parse_failed, Toast.LENGTH_SHORT).show()
                 } else {

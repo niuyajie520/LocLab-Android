@@ -14,6 +14,7 @@
 -keep class com.loclab.freelocation.engine.BootCompletedReceiver { *; }
 -keep class com.loclab.freelocation.engine.MockLocationService { *; }
 -keep class com.loclab.freelocation.engine.JoystickOverlayService { *; }
+-keep class com.loclab.freelocation.engine.LocLabTileService { *; }
 -keep class com.loclab.freelocation.ui.settings.SettingsFragment { *; }
 
 # osmdroid reflection safety

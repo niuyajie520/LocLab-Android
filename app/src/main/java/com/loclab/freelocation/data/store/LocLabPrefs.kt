@@ -3,6 +3,7 @@ package com.loclab.freelocation.data.store
 import android.content.Context
 import android.content.SharedPreferences
 import com.loclab.freelocation.data.model.RunMode
+import com.loclab.freelocation.util.CoordSystem
 
 class LocLabPrefs(context: Context) {
 
@@ -26,6 +27,18 @@ class LocLabPrefs(context: Context) {
     var defaultMap: String
         get() = raw.getString(KEY_DEFAULT_MAP, "osm") ?: "osm"
         set(value) = raw.edit().putString(KEY_DEFAULT_MAP, value).apply()
+
+    var customTileUrl: String
+        get() = raw.getString(KEY_CUSTOM_TILE_URL, "") ?: ""
+        set(value) = raw.edit().putString(KEY_CUSTOM_TILE_URL, value.trim()).apply()
+
+    var coordSystem: CoordSystem
+        get() = CoordSystem.fromPref(raw.getString(KEY_COORD_SYSTEM, "wgs84"))
+        set(value) = raw.edit().putString(KEY_COORD_SYSTEM, value.prefValue).apply()
+
+    var pureLspStealth: Boolean
+        get() = raw.getBoolean(KEY_PURE_LSP_STEALTH, true)
+        set(value) = raw.edit().putBoolean(KEY_PURE_LSP_STEALTH, value).apply()
 
     var mockIntervalMs: Long
         get() {
@@ -201,6 +214,9 @@ class LocLabPrefs(context: Context) {
         const val KEY_AUTH_REMEMBERED_NOROOT = "is_remember_auth_mock_loc_noroot"
         const val KEY_LANGUAGE = "default_language"
         const val KEY_DEFAULT_MAP = "default_map"
+        const val KEY_CUSTOM_TILE_URL = "custom_tile_url"
+        const val KEY_COORD_SYSTEM = "coord_system"
+        const val KEY_PURE_LSP_STEALTH = "pure_lsp_stealth"
         const val KEY_MOCK_INTERVAL = "mock_interval_timeout"
         const val KEY_MOCK_ACCURACY = "mock_gps_accuracy"
         const val KEY_MOCK_DRIFT = "mock_gps_float_enable"

@@ -189,6 +189,11 @@
     <string name="pref_language">Language</string>
     <string name="cat_mock_location">LOCATION</string>
     <string name="pref_default_map">Map Style</string>
+    <string name="pref_custom_tile">Custom Tile URL</string>
+    <string name="pref_custom_tile_summary">Template with {z}, {x}, {y}</string>
+    <string name="pref_coord_system">Coordinate System</string>
+    <string name="pref_pure_lsp">LSPosed-Only Mode</string>
+    <string name="pref_pure_lsp_summary">Keep SELinux Enforcing and skip TestProvider when module is active</string>
     <string name="pref_interval">Update Interval (ms)</string>
     <string name="pref_accuracy">GPS Accuracy (m)</string>
     <string name="pref_drift">GPS Drift</string>
@@ -239,6 +244,12 @@
     <string name="pref_version">Version</string>
 
     <!-- Misc -->
+    <string name="tile_label">LocLab</string>
+    <string name="tile_subtitle_off">Off</string>
+    <string name="action_snap_road">Snap to Roads</string>
+    <string name="msg_snapping_road">Snapping route…</string>
+    <string name="msg_snap_road_ok">Snapped (%1$d pts)</string>
+    <string name="msg_snap_road_fail">Road snap failed</string>
     <string name="msg_copied">Copied</string>
     <string name="msg_env_cleaned">Environment reset</string>
     <string name="msg_export_ok">Exported</string>
