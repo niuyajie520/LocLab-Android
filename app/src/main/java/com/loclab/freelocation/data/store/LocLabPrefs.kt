@@ -32,7 +32,7 @@ class LocLabPrefs(context: Context) {
         get() {
             val rawVal = raw.getString(KEY_DEFAULT_MAP, null)
             return when (rawVal) {
-                null -> if (java.util.Locale.getDefault().language.startsWith("zh")) "amap_vec" else "osm"
+                null -> "google_vec"
                 "carto_voyager" -> "esri_sat"
                 else -> rawVal
             }

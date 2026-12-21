@@ -20,7 +20,7 @@
 
     <PreferenceCategory android:title="@string/cat_mock_location">
         <ListPreference
-            android:defaultValue="osm"
+            android:defaultValue="google_vec"
             android:entries="@array/map_entries"
             android:entryValues="@array/map_values"
             android:key="default_map"

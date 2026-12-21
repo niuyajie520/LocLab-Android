@@ -47,6 +47,51 @@ object OsmHelper {
         }
     }
 
+    private fun mapLangParam(): String =
+        if (Locale.getDefault().language.startsWith("zh")) "zh-CN" else "en"
+
+    private val GOOGLE_VECTOR: ITileSource = object : OnlineTileSourceBase(
+        "GoogleVector",
+        1,
+        20,
+        512,
+        ".png",
+        arrayOf(
+            "https://mt0.google.com/vt",
+            "https://mt1.google.com/vt",
+            "https://mt2.google.com/vt",
+            "https://mt3.google.com/vt"
+        )
+    ) {
+        override fun getTileURLString(pMapTileIndex: Long): String {
+            val z = MapTileIndex.getZoom(pMapTileIndex)
+            val x = MapTileIndex.getX(pMapTileIndex)
+            val y = MapTileIndex.getY(pMapTileIndex)
+            return "$baseUrl?lyrs=m&hl=${mapLangParam()}&gl=cn&scale=2&x=$x&y=$y&z=$z"
+        }
+    }
+
+    private val GOOGLE_HYBRID: ITileSource = object : OnlineTileSourceBase(
+        "GoogleHybrid",
+        1,
+        20,
+        512,
+        ".jpg",
+        arrayOf(
+            "https://mt0.google.com/vt",
+            "https://mt1.google.com/vt",
+            "https://mt2.google.com/vt",
+            "https://mt3.google.com/vt"
+        )
+    ) {
+        override fun getTileURLString(pMapTileIndex: Long): String {
+            val z = MapTileIndex.getZoom(pMapTileIndex)
+            val x = MapTileIndex.getX(pMapTileIndex)
+            val y = MapTileIndex.getY(pMapTileIndex)
+            return "$baseUrl?lyrs=y&hl=${mapLangParam()}&scale=2&x=$x&y=$y&z=$z"
+        }
+    }
+
     private val ESRI_SATELLITE: ITileSource = object : OnlineTileSourceBase(
         "EsriWorldImagery",
         1,
@@ -161,18 +206,22 @@ object OsmHelper {
         synchronized(this) {
             if (initialized) return
             val appCtx = context.applicationContext
+            runCatching {
+                System.setProperty("http.keepAlive", "true")
+                System.setProperty("http.maxConnections", "24")
+            }
             OsmConfig.getInstance().apply {
                 userAgentValue = "Mozilla/5.0 (Linux; Android ${Build.VERSION.RELEASE}) LocLab/${BuildConfig.VERSION_NAME}"
                 osmdroidBasePath = File(appCtx.cacheDir, "osmdroid")
                 osmdroidTileCache = File(appCtx.cacheDir, "osmdroid/tiles")
-                tileFileSystemCacheMaxBytes = 48L * 1024L * 1024L
-                tileFileSystemCacheTrimBytes = 36L * 1024L * 1024L
-                cacheMapTileCount = 64
-                tileDownloadThreads = 8
-                tileDownloadMaxQueueSize = 80
-                tileFileSystemThreads = 4
-                tileFileSystemMaxQueueSize = 80
-                expirationOverrideDuration = 7L * 24L * 3600L * 1000L
+                tileFileSystemCacheMaxBytes = 64L * 1024L * 1024L
+                tileFileSystemCacheTrimBytes = 48L * 1024L * 1024L
+                cacheMapTileCount = 128
+                tileDownloadThreads = 12
+                tileDownloadMaxQueueSize = 128
+                tileFileSystemThreads = 6
+                tileFileSystemMaxQueueSize = 128
+                expirationOverrideDuration = 14L * 24L * 3600L * 1000L
             }
             initialized = true
         }
@@ -183,6 +232,8 @@ object OsmHelper {
         val prefs = LocLabApp.from(context).prefs
         val mapKey = prefs.defaultMap
         val source = when (mapKey) {
+            "google_vec" -> GOOGLE_VECTOR
+            "google_sat" -> GOOGLE_HYBRID
             "esri_sat", "carto_voyager" -> ESRI_SATELLITE
             "amap_vec" -> AMAP_VECTOR
             "amap_sat" -> AMAP_SATELLITE
@@ -195,19 +246,23 @@ object OsmHelper {
         mapView.overlays.removeAll(stale)
 
         val needsDefaultZoom = mapView.zoomLevelDouble < 2.0
+        val sourceChanged = mapView.tileProvider.tileSource?.name() != source.name()
+        val isHiDpi512 = mapKey == "google_vec" || mapKey == "google_sat"
         mapView.setUseDataConnection(true)
-        mapView.setTilesScaledToDpi(true)
+        mapView.setTilesScaledToDpi(!isHiDpi512)
         mapView.minZoomLevel = 3.0
-        mapView.maxZoomLevel = 19.0
+        mapView.maxZoomLevel = 20.0
         mapView.setTileSource(source)
-        mapView.tileProvider.clearTileCache()
+        if (sourceChanged) {
+            mapView.tileProvider.clearTileCache()
+        }
         mapView.setMultiTouchControls(true)
         if (needsDefaultZoom) {
             mapView.controller.setZoom(15.0)
         }
         if (mapKey == "amap_sat") {
             val labelProvider = MapTileProviderBasic(context.applicationContext, AMAP_LABELS).apply {
-                setTileRequestCompleteHandler(mapView.tileRequestCompleteHandler)
+                tileRequestCompleteHandlers.add(mapView.tileRequestCompleteHandler)
                 setUseDataConnection(true)
             }
             val labelsOverlay = AMapLabelsOverlay(labelProvider, context.applicationContext).apply {
@@ -218,14 +273,14 @@ object OsmHelper {
         }
         val isDark = (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
             Configuration.UI_MODE_NIGHT_YES
-        val isVector = mapKey == "amap_vec" || mapKey == "osm" || mapKey == "osm_topo"
+        val isVector = mapKey == "google_vec" || mapKey == "amap_vec" || mapKey == "osm" || mapKey == "osm_topo"
         mapView.overlayManager.tilesOverlay.setColorFilter(if (isDark && isVector) DARK_DIM_FILTER else null)
         mapView.invalidate()
     }
 
     fun isGcj02TileSource(context: Context): Boolean {
         val mapKey = LocLabApp.from(context).prefs.defaultMap
-        return mapKey == "amap_vec" || mapKey == "amap_sat"
+        return mapKey == "amap_vec" || mapKey == "amap_sat" || mapKey == "google_vec" || mapKey == "google_sat"
     }
 
     fun wgs84ToMapGeoPoint(context: Context, lat: Double, lng: Double): GeoPoint {

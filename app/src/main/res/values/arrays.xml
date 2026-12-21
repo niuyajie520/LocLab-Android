@@ -21,18 +21,22 @@
         <item>dark</item>
     </string-array>
     <string-array name="map_entries">
-        <item>OpenStreetMap Standard</item>
-        <item>Esri Satellite (Global)</item>
+        <item>Google Maps</item>
+        <item>Google Satellite Hybrid</item>
         <item>AMap Vector (GCJ-02)</item>
         <item>AMap Satellite + Labels (GCJ-02)</item>
+        <item>Esri Satellite (Global)</item>
+        <item>OpenStreetMap Standard</item>
         <item>OpenTopoMap</item>
         <item>Custom Tile URL</item>
     </string-array>
     <string-array name="map_values">
-        <item>osm</item>
-        <item>esri_sat</item>
+        <item>google_vec</item>
+        <item>google_sat</item>
         <item>amap_vec</item>
         <item>amap_sat</item>
+        <item>esri_sat</item>
+        <item>osm</item>
         <item>osm_topo</item>
         <item>custom</item>
     </string-array>
