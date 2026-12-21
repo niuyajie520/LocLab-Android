@@ -75,14 +75,23 @@ class JoystickOverlayService : Service() {
         val knobSize = (46 * density).toInt()
         val maxRadius = (padSize - knobSize) / 2f
 
+        val isDark = (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
+            android.content.res.Configuration.UI_MODE_NIGHT_YES
+        val surfaceColor = if (isDark) "#DD1E1E1E" else "#DDFFFFFF"
+        val accentHex = if (isDark) "#26A69A" else "#008577"
+        val accentFill = if (isDark) "#2226A69A" else "#22008577"
+        val accentStroke = if (isDark) "#6626A69A" else "#66008577"
+        val borderStroke = if (isDark) "#4426A69A" else "#44008577"
+        val closeTint = if (isDark) "#B0BEC5" else "#555555"
+
         val container = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
             setPadding((6 * density).toInt(), (4 * density).toInt(), (6 * density).toInt(), (6 * density).toInt())
             background = GradientDrawable().apply {
-                setColor(Color.parseColor("#DDFFFFFF"))
+                setColor(Color.parseColor(surfaceColor))
                 cornerRadius = 20 * density
-                setStroke((1 * density).toInt(), Color.parseColor("#44008577"))
+                setStroke((1 * density).toInt(), Color.parseColor(borderStroke))
             }
         }
 
@@ -95,7 +104,7 @@ class JoystickOverlayService : Service() {
         val app = LocLabApp.from(this)
         val speedBtn = TextView(this).apply {
             text = speedLabel(app.prefs.joystickSpeedMps)
-            setTextColor(Color.parseColor("#008577"))
+            setTextColor(Color.parseColor(accentHex))
             textSize = 11f
             setPadding((6 * density).toInt(), (2 * density).toInt(), (6 * density).toInt(), (2 * density).toInt())
             setOnClickListener {
@@ -113,7 +122,7 @@ class JoystickOverlayService : Service() {
         }
         val closeBtn = ImageButton(this).apply {
             setImageResource(R.drawable.ic_close)
-            setColorFilter(Color.parseColor("#555555"))
+            setColorFilter(Color.parseColor(closeTint))
             background = null
             setOnClickListener {
                 app.controller.setJoystickActive(false)
@@ -128,15 +137,15 @@ class JoystickOverlayService : Service() {
             layoutParams = LinearLayout.LayoutParams(padSize, padSize)
             background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
-                setColor(Color.parseColor("#22008577"))
-                setStroke((2 * density).toInt(), Color.parseColor("#66008577"))
+                setColor(Color.parseColor(accentFill))
+                setStroke((2 * density).toInt(), Color.parseColor(accentStroke))
             }
         }
         val knob = View(this).apply {
             layoutParams = FrameLayout.LayoutParams(knobSize, knobSize, Gravity.CENTER)
             background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
-                setColor(Color.parseColor("#008577"))
+                setColor(Color.parseColor(accentHex))
             }
         }
         pad.addView(knob)

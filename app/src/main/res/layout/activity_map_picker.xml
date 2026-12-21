@@ -35,7 +35,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_margin="12dp"
-                app:cardBackgroundColor="@color/white"
+                app:cardBackgroundColor="@color/cardBackground"
                 app:cardCornerRadius="4dp"
                 app:cardElevation="4dp">
 
@@ -95,7 +95,7 @@
                 android:layout_height="wrap_content"
                 android:layout_gravity="bottom"
                 android:layout_margin="12dp"
-                app:cardBackgroundColor="@color/white"
+                app:cardBackgroundColor="@color/cardBackground"
                 app:cardCornerRadius="6dp"
                 app:cardElevation="4dp">
 

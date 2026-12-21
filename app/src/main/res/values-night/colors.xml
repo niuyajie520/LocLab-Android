@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="colorPrimary">#00796B</color>
+    <color name="colorPrimaryDark">#004D40</color>
+    <color name="colorPrimaryLight">#4DB6AC</color>
+    <color name="colorAccent">#26A69A</color>
+
+    <color name="windowBackground">#121212</color>
+    <color name="cardBackground">#1E1E1E</color>
+    <color name="surfaceMuted">#262A2A</color>
+
+    <color name="drawerGradientStart">#004D40</color>
+    <color name="drawerGradientCenter">#00695C</color>
+    <color name="drawerGradientEnd">#00897B</color>
+    <color name="drawerSelectedBg">#263231</color>
+
+    <color name="textPrimary">#B2DFDB</color>
+    <color name="textStrong">#ECEFF1</color>
+    <color name="textSecondary">#B0BEC5</color>
+    <color name="textMuted">#78909C</color>
+    <color name="textHeaderMuted">#CCFFFFFF</color>
+
+    <color name="divider">#2E3232</color>
+    <color name="mapPlaceholder">#1B2020</color>
+    <color name="switchTrackOff">#4A5050</color>
+    <color name="switchThumbOff">#B0BEC5</color>
+    <color name="white">#FFFFFF</color>
+    <color name="black">#000000</color>
+    <color name="warningBg">#332414</color>
+    <color name="warningText">#FFB74D</color>
+    <color name="successBg">#132F2B</color>
+    <color name="successText">#4DB6AC</color>
+    <color name="errorText">#EF5350</color>
+</resources>

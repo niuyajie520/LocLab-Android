@@ -28,6 +28,7 @@ class LocLabApp : Application() {
         db = LocLabDatabase(this)
         controller = MockEngineController(this, prefs, db)
 
+        applyTheme(prefs.themeMode)
         applyLanguage(prefs.defaultLanguage)
         if (prefs.logcatEnabled) {
             DiagnosticLogger.start(this)
@@ -46,6 +47,15 @@ class LocLabApp : Application() {
         super.onLowMemory()
         AppIconCache.clear()
         OsmHelper.trimMemory()
+    }
+
+    fun applyTheme(mode: String) {
+        val nightMode = when (mode) {
+            "light" -> AppCompatDelegate.MODE_NIGHT_NO
+            "dark" -> AppCompatDelegate.MODE_NIGHT_YES
+            else -> AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM
+        }
+        AppCompatDelegate.setDefaultNightMode(nightMode)
     }
 
     fun applyLanguage(langCode: String) {

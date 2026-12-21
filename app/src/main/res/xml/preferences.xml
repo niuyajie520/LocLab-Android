@@ -10,6 +10,14 @@
         android:title="@string/pref_language"
         app:useSimpleSummaryProvider="true" />
 
+    <ListPreference
+        android:defaultValue="system"
+        android:entries="@array/theme_entries"
+        android:entryValues="@array/theme_values"
+        android:key="theme_mode"
+        android:title="@string/pref_theme"
+        app:useSimpleSummaryProvider="true" />
+
     <PreferenceCategory android:title="@string/cat_mock_location">
         <ListPreference
             android:defaultValue="osm"
@@ -158,7 +166,7 @@
     <PreferenceCategory android:title="@string/cat_about">
         <Preference
             android:key="version_info"
-            android:summary="1.5.4 (1704)"
+            android:summary="1.5.5 (1705)"
             android:title="@string/pref_version" />
     </PreferenceCategory>
 

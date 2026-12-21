@@ -24,6 +24,10 @@ class LocLabPrefs(context: Context) {
         get() = raw.getString(KEY_LANGUAGE, "auto") ?: "auto"
         set(value) = raw.edit().putString(KEY_LANGUAGE, value).apply()
 
+    var themeMode: String
+        get() = raw.getString(KEY_THEME_MODE, "system") ?: "system"
+        set(value) = raw.edit().putString(KEY_THEME_MODE, value).apply()
+
     var defaultMap: String
         get() = raw.getString(KEY_DEFAULT_MAP, "osm") ?: "osm"
         set(value) = raw.edit().putString(KEY_DEFAULT_MAP, value).apply()
@@ -213,6 +217,7 @@ class LocLabPrefs(context: Context) {
         const val KEY_RUN_MODE = "run_mode"
         const val KEY_AUTH_REMEMBERED_NOROOT = "is_remember_auth_mock_loc_noroot"
         const val KEY_LANGUAGE = "default_language"
+        const val KEY_THEME_MODE = "theme_mode"
         const val KEY_DEFAULT_MAP = "default_map"
         const val KEY_CUSTOM_TILE_URL = "custom_tile_url"
         const val KEY_COORD_SYSTEM = "coord_system"

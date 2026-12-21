@@ -187,6 +187,7 @@
 
     <!-- Settings -->
     <string name="pref_language">语言</string>
+    <string name="pref_theme">外观模式</string>
     <string name="cat_mock_location">位置模拟</string>
     <string name="pref_default_map">地图样式</string>
     <string name="pref_custom_tile">自定义瓦片 URL</string>

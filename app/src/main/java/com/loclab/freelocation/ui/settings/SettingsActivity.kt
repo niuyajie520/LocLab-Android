@@ -97,6 +97,11 @@ class SettingsFragment : PreferenceFragmentCompat() {
             true
         }
 
+        findPreference<ListPreference>(LocLabPrefs.KEY_THEME_MODE)?.setOnPreferenceChangeListener { _, newValue ->
+            app.applyTheme(newValue.toString())
+            true
+        }
+
         val customTilePref = findPreference<EditTextPreference>(LocLabPrefs.KEY_CUSTOM_TILE_URL)
         val defaultMapPref = findPreference<ListPreference>(LocLabPrefs.KEY_DEFAULT_MAP)
         fun updateCustomTileVisibility(mapKey: String?) {

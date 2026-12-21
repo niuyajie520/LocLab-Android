@@ -10,12 +10,40 @@
         <item>en</item>
         <item>zh</item>
     </string-array>
+    <string-array name="theme_entries">
+        <item>跟随系统</item>
+        <item>浅色模式</item>
+        <item>深色模式</item>
+    </string-array>
+    <string-array name="theme_values">
+        <item>system</item>
+        <item>light</item>
+        <item>dark</item>
+    </string-array>
     <string-array name="map_entries">
         <item>OpenStreetMap 标准地图</item>
+        <item>Carto Voyager 简洁地图</item>
+        <item>高德矢量地图 (GCJ-02)</item>
+        <item>高德卫星地图 (GCJ-02)</item>
         <item>OpenTopoMap 地形地图</item>
+        <item>自定义瓦片 URL</item>
     </string-array>
     <string-array name="map_values">
         <item>osm</item>
+        <item>carto_voyager</item>
+        <item>amap_vec</item>
+        <item>amap_sat</item>
         <item>osm_topo</item>
+        <item>custom</item>
+    </string-array>
+    <string-array name="coord_entries">
+        <item>WGS-84 (GPS)</item>
+        <item>GCJ-02 (高德 / 腾讯)</item>
+        <item>BD-09 (百度地图)</item>
+    </string-array>
+    <string-array name="coord_values">
+        <item>wgs84</item>
+        <item>gcj02</item>
+        <item>bd09</item>
     </string-array>
 </resources>
