@@ -134,6 +134,9 @@ class MockLocationFragment : Fragment(), MainFabHandler {
             val next = !app.prefs.cellsEnabled
             app.controller.setCellsEnabled(next)
             updateCellsTint(next)
+            if (next && (app.prefs.runMode ?: RunMode.NOROOT) != RunMode.ROOT) {
+                Toast.makeText(requireContext(), R.string.msg_cells_require_root, Toast.LENGTH_SHORT).show()
+            }
         }
 
         binding.switchJoystick.setOnCheckedChangeListener { _, isChecked ->

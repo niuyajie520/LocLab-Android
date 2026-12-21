@@ -209,6 +209,9 @@
     <string name="pref_external_api_summary">Control via ADB broadcast</string>
 
     <string name="cat_mock_cells">CELLS</string>
+    <string name="pref_china_carrier">Mainland China Carrier</string>
+    <string name="msg_cells_require_root">Cell mocking requires ROOT / LSPosed mode</string>
+    <string name="cell_simulated_badge">Simulated • %1$s</string>
     <string name="pref_mock_sim_root">Mock SIM (ROOT)</string>
     <string name="pref_mock_sim_root_summary">Report SIM ready state</string>
 

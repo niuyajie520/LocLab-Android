@@ -102,6 +102,12 @@ class SettingsFragment : PreferenceFragmentCompat() {
             true
         }
 
+        findPreference<ListPreference>(LocLabPrefs.KEY_CHINA_CELL_CARRIER)?.setOnPreferenceChangeListener { _, newValue ->
+            app.prefs.chinaCellCarrier = newValue.toString()
+            app.controller.onCellConfigChanged()
+            true
+        }
+
         val customTilePref = findPreference<EditTextPreference>(LocLabPrefs.KEY_CUSTOM_TILE_URL)
         val defaultMapPref = findPreference<ListPreference>(LocLabPrefs.KEY_DEFAULT_MAP)
         fun updateCustomTileVisibility(mapKey: String?) {

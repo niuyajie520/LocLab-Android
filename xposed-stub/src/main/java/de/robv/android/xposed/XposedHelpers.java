@@ -1,5 +1,7 @@
 package de.robv.android.xposed;
 
+import java.lang.reflect.Field;
+
 public final class XposedHelpers {
     private XposedHelpers() {}
 
@@ -29,6 +31,30 @@ public final class XposedHelpers {
     }
 
     public static Object getObjectField(Object obj, String fieldName) {
+        throw new UnsupportedOperationException("stub");
+    }
+
+    public static Object newInstance(Class<?> clazz, Object... args) {
+        throw new UnsupportedOperationException("stub");
+    }
+
+    public static Field findFieldIfExists(Class<?> clazz, String fieldName) {
+        throw new UnsupportedOperationException("stub");
+    }
+
+    public static void setIntField(Object obj, String fieldName, int value) {
+        throw new UnsupportedOperationException("stub");
+    }
+
+    public static void setLongField(Object obj, String fieldName, long value) {
+        throw new UnsupportedOperationException("stub");
+    }
+
+    public static void setBooleanField(Object obj, String fieldName, boolean value) {
+        throw new UnsupportedOperationException("stub");
+    }
+
+    public static void setObjectField(Object obj, String fieldName, Object value) {
         throw new UnsupportedOperationException("stub");
     }
 }

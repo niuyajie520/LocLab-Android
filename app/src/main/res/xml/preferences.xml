@@ -80,6 +80,13 @@
     </PreferenceCategory>
 
     <PreferenceCategory android:title="@string/cat_mock_cells">
+        <ListPreference
+            android:defaultValue="cmcc"
+            android:entries="@array/china_carrier_entries"
+            android:entryValues="@array/china_carrier_values"
+            android:key="china_cell_carrier"
+            android:title="@string/pref_china_carrier"
+            app:useSimpleSummaryProvider="true" />
         <SwitchPreferenceCompat
             android:defaultValue="false"
             android:key="mock_siminfo_enable"

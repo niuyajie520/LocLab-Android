@@ -6,6 +6,7 @@ import com.loclab.freelocation.data.model.MockWifiItem
 import com.loclab.freelocation.data.model.RunMode
 import com.loclab.freelocation.data.store.LocLabDatabase
 import com.loclab.freelocation.data.store.LocLabPrefs
+import com.loclab.freelocation.util.CellTowerSynthesizer
 import com.loclab.freelocation.xposed.LocLabXposedStatus
 import org.json.JSONArray
 import org.json.JSONObject
@@ -37,9 +38,40 @@ object RootHookBridge {
         root.put("stepsActive", stepsActive)
         root.put("mockSteps", prefs.dailyStepsCount)
         root.put("cellsMockEnabled", prefs.cellsEnabled)
+        root.put("chinaCellCarrier", prefs.chinaCellCarrier)
         root.put("intervalMs", prefs.mockIntervalMs)
         root.put("accuracy", prefs.mockGpsAccuracy.toDouble())
         root.put("drift", prefs.mockGpsDrift)
+
+        val cellCluster = if (currentLocation != null && prefs.cellsEnabled) {
+            CellTowerSynthesizer.synthesizeCluster(
+                currentLocation.latitude,
+                currentLocation.longitude,
+                prefs.chinaCellCarrier
+            )
+        } else {
+            emptyList()
+        }
+        if (cellCluster.isNotEmpty()) {
+            val s = cellCluster.first()
+            val cellObj = JSONObject().apply {
+                put("mcc", s.mcc)
+                put("mnc", s.mnc)
+                put("mncStr", s.mncString)
+                put("iso", s.countryIso)
+                put("op", s.operatorName)
+                put("tac", s.tac)
+                put("ci", s.ci)
+                put("pci", s.pci)
+                put("earfcn", s.earfcn)
+                put("band", s.band)
+                put("rsrp", s.rsrpDbm)
+                put("rsrq", s.rsrqDb)
+                put("ta", s.timingAdvance)
+                put("neighbors", CellTowerSynthesizer.encodeNeighbors(cellCluster))
+            }
+            root.put("cell", cellObj)
+        }
 
         val locObj = JSONObject()
         locObj.put("active", locationMocking)
@@ -118,7 +150,17 @@ object RootHookBridge {
                     )
                 }
                 val pkgsCsv = db.getTargetApps().joinToString(",") { it.packageName }
-                wrotePrefs = sp.edit()
+                val cellCluster = if (currentLocation != null && prefs.cellsEnabled) {
+                    CellTowerSynthesizer.synthesizeCluster(
+                        currentLocation.latitude,
+                        currentLocation.longitude,
+                        prefs.chinaCellCarrier
+                    )
+                } else {
+                    emptyList()
+                }
+                val serving = cellCluster.firstOrNull()
+                val editor = sp.edit()
                     .putBoolean("loc_active", locationMocking)
                     .putString("lat", (currentLocation?.latitude ?: 0.0).toString())
                     .putString("lng", (currentLocation?.longitude ?: 0.0).toString())
@@ -137,7 +179,26 @@ object RootHookBridge {
                     .putBoolean("steps_active", stepsActive)
                     .putLong("mock_steps", prefs.dailyStepsCount)
                     .putString("targeted_packages", pkgsCsv)
-                    .commit()
+                if (serving != null) {
+                    editor.putInt("cell_mcc", serving.mcc)
+                        .putInt("cell_mnc", serving.mnc)
+                        .putString("cell_mnc_str", serving.mncString)
+                        .putString("cell_iso", serving.countryIso)
+                        .putString("cell_op", serving.operatorName)
+                        .putInt("cell_tac", serving.tac)
+                        .putInt("cell_ci", serving.ci)
+                        .putInt("cell_pci", serving.pci)
+                        .putInt("cell_earfcn", serving.earfcn)
+                        .putInt("cell_band", serving.band)
+                        .putInt("cell_rsrp", serving.rsrpDbm)
+                        .putInt("cell_rsrq", serving.rsrqDb)
+                        .putInt("cell_ta", serving.timingAdvance)
+                        .putString("cell_neighbors", CellTowerSynthesizer.encodeNeighbors(cellCluster))
+                } else {
+                    editor.putInt("cell_mcc", 0)
+                        .putString("cell_neighbors", "")
+                }
+                wrotePrefs = editor.commit()
             }
         }
 
@@ -163,6 +224,7 @@ class RootMockEngine(
     private val providerFallback = NoRootMockEngine(prefs)
     private var switchedSelinuxToPermissive = false
     private var activePureLspMode = false
+    @Volatile private var isLocationActive = false
     private var lastLocation: MockLocationItem? = null
     private var wifiActive = false
     private var activeWifi: MockWifiItem? = null
@@ -190,6 +252,7 @@ class RootMockEngine(
         }
 
         activePureLspMode = pureLsp
+        isLocationActive = true
         lastLocation = initial
         RootHookBridge.syncStateToRootConfig(
             context = context,
@@ -240,6 +303,7 @@ class RootMockEngine(
         providerFallback.stopLocationMock()
         val writeJson = !activePureLspMode
         activePureLspMode = false
+        isLocationActive = false
         RootHookBridge.syncStateToRootConfig(
             context = appContext,
             prefs = prefs,
@@ -270,7 +334,7 @@ class RootMockEngine(
             context = context,
             prefs = prefs,
             db = db,
-            locationMocking = lastLocation != null,
+            locationMocking = isLocationActive,
             currentLocation = lastLocation,
             wifiMocking = true,
             mockWifi = wifi,
@@ -289,7 +353,7 @@ class RootMockEngine(
                 context = context,
                 prefs = prefs,
                 db = db,
-                locationMocking = lastLocation != null,
+                locationMocking = isLocationActive,
                 currentLocation = lastLocation,
                 wifiMocking = false,
                 mockWifi = null,
@@ -309,7 +373,7 @@ class RootMockEngine(
             context = context,
             prefs = prefs,
             db = db,
-            locationMocking = lastLocation != null,
+            locationMocking = isLocationActive,
             currentLocation = lastLocation,
             wifiMocking = wifiActive,
             mockWifi = activeWifi,
@@ -326,7 +390,7 @@ class RootMockEngine(
             context = appContext,
             prefs = prefs,
             db = db,
-            locationMocking = lastLocation != null,
+            locationMocking = isLocationActive,
             currentLocation = lastLocation,
             wifiMocking = wifiActive,
             mockWifi = activeWifi,

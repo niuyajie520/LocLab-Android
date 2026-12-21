@@ -78,6 +78,10 @@ class LocLabPrefs(context: Context) {
         get() = raw.getBoolean(KEY_MOCK_SIM_ROOT, false)
         set(value) = raw.edit().putBoolean(KEY_MOCK_SIM_ROOT, value).apply()
 
+    var chinaCellCarrier: String
+        get() = raw.getString(KEY_CHINA_CELL_CARRIER, "cmcc") ?: "cmcc"
+        set(value) = raw.edit().putString(KEY_CHINA_CELL_CARRIER, value).apply()
+
     var stepsDailyReset: Boolean
         get() = raw.getBoolean(KEY_STEPS_DAILY_RESET, false)
         set(value) = raw.edit().putBoolean(KEY_STEPS_DAILY_RESET, value).apply()
@@ -229,6 +233,7 @@ class LocLabPrefs(context: Context) {
         const val KEY_ALLOW_GPS_SEARCH_NOROOT = "mock_allow_search_gps_enable"
         const val KEY_EXTERNAL_API = "is_mock_api_enabled"
         const val KEY_MOCK_SIM_ROOT = "mock_siminfo_enable"
+        const val KEY_CHINA_CELL_CARRIER = "china_cell_carrier"
         const val KEY_STEPS_DAILY_RESET = "mock_steps_day_reset_enable"
         const val KEY_X86_ABI_ROOT = "abi_x86_enable"
         const val KEY_SYS_READY_TIME = "sysready_time"

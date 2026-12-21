@@ -17,10 +17,14 @@ import android.view.ViewGroup
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import androidx.fragment.app.Fragment
+import androidx.lifecycle.lifecycleScope
+import com.loclab.freelocation.LocLabApp
 import com.loclab.freelocation.R
 import com.loclab.freelocation.databinding.FragmentViewListBinding
 import com.loclab.freelocation.databinding.ItemInfoCardBinding
 import com.loclab.freelocation.ui.MainFabHandler
+import com.loclab.freelocation.util.CellTowerSynthesizer
+import kotlinx.coroutines.launch
 
 class ViewCellFragment : Fragment(), MainFabHandler {
 
@@ -38,6 +42,12 @@ class ViewCellFragment : Fragment(), MainFabHandler {
         binding.recyclerView.layoutManager = LinearLayoutManager(requireContext())
         binding.recyclerView.setHasFixedSize(true)
         binding.recyclerView.adapter = adapter
+        val app = LocLabApp.from(requireContext())
+        viewLifecycleOwner.lifecycleScope.launch {
+            app.controller.snapshot.collect {
+                if (_binding != null) refreshCells()
+            }
+        }
         refreshCells()
     }
 
@@ -48,7 +58,27 @@ class ViewCellFragment : Fragment(), MainFabHandler {
     @SuppressLint("MissingPermission")
     @Suppress("DEPRECATION")
     private fun refreshCells() {
-        val tm = requireContext().getSystemService(Context.TELEPHONY_SERVICE) as? TelephonyManager
+        val ctx = context ?: return
+        val app = LocLabApp.from(ctx)
+        val snap = app.controller.snapshot.value
+        val loc = snap.currentLocation
+        if (snap.isAnyMocking && app.prefs.cellsEnabled && loc != null) {
+            val cluster = CellTowerSynthesizer.synthesizeCluster(
+                loc.latitude,
+                loc.longitude,
+                app.prefs.chinaCellCarrier
+            )
+            val rows = cluster.map { c ->
+                val role = if (c.registered) getString(R.string.cell_simulated_badge, c.regionLabel) else "${c.operatorName} • Neighbor"
+                "LTE - ${c.ci} (${c.operatorName})" to
+                    "$role\nTAC:${c.tac}, PCI:${c.pci}, MCC:${c.mcc}, MNC:${c.mncString}, B${c.band}/${c.earfcn}, ${c.rsrpDbm} dBm"
+            }
+            adapter.submitList(rows)
+            binding.tvEmpty.visibility = View.GONE
+            return
+        }
+
+        val tm = ctx.getSystemService(Context.TELEPHONY_SERVICE) as? TelephonyManager
         val list = runCatching { tm?.allCellInfo.orEmpty() }.getOrDefault(emptyList())
         val rows = list.map { info ->
             when (info) {

@@ -67,6 +67,12 @@ class MockEngineController(
         }
     }
 
+    fun onCellConfigChanged() {
+        if ((prefs.runMode ?: RunMode.NOROOT) == RunMode.ROOT) {
+            AppDispatchers.appScope.launch { rootEngine.syncFlagsOnly() }
+        }
+    }
+
     fun refreshTargetedCount() {
         AppDispatchers.appScope.launch {
             val list = db.getTargetApps()
