@@ -12,7 +12,6 @@ import android.telephony.CellIdentityLte
 import android.telephony.CellInfoLte
 import android.telephony.CellSignalStrengthLte
 import android.telephony.TelephonyManager
-import android.telephony.gsm.GsmCellLocation
 import android.util.SparseArray
 import com.loclab.freelocation.util.CellTowerSynthesizer
 import de.robv.android.xposed.IXposedHookLoadPackage
@@ -723,8 +722,9 @@ class LocLabXposedModule : IXposedHookLoadPackage {
         return out
     }
 
-    private fun buildGsmCellLocation(cfg: BridgeConfig): GsmCellLocation =
-        GsmCellLocation().apply { setLacAndCid(cfg.cellTac, cfg.cellCi) }
+    @Suppress("DEPRECATION")
+    private fun buildGsmCellLocation(cfg: BridgeConfig): android.telephony.gsm.GsmCellLocation =
+        android.telephony.gsm.GsmCellLocation().apply { setLacAndCid(cfg.cellTac, cfg.cellCi) }
 
     private fun hookPhoneStateListenerClass(pkg: String, listener: Any) {
         val cls = listener.javaClass

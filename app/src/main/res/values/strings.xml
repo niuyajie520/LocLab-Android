@@ -193,6 +193,9 @@
     <string name="pref_custom_tile">Custom Tile URL</string>
     <string name="pref_custom_tile_summary">Template with {z}, {x}, {y}</string>
     <string name="pref_coord_system">Coordinate System</string>
+    <string name="pref_amap_web_key">AMap Web Key (Optional)</string>
+    <string name="pref_amap_web_key_summary">Optional key for China POI search</string>
+    <string name="action_map_layer">Map Layer</string>
     <string name="pref_pure_lsp">LSPosed-Only Mode</string>
     <string name="pref_pure_lsp_summary">Keep SELinux Enforcing and skip TestProvider when module is active</string>
     <string name="pref_interval">Update Interval (ms)</string>

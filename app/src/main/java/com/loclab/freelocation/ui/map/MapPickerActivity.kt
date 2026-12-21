@@ -8,6 +8,7 @@ import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
+import com.loclab.freelocation.LocLabApp
 import com.loclab.freelocation.R
 import com.loclab.freelocation.data.parser.CoordinateParser
 import com.loclab.freelocation.databinding.ActivityMapPickerBinding
@@ -26,10 +27,12 @@ class MapPickerActivity : AppCompatActivity() {
     private var currentLat = 37.421998
     private var currentLng = -122.084
     private var currentAddress = ""
+    private var suppressMapEvents = false
     private var geocodeJob: Job? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        OsmHelper.ensureInitialized(this)
         binding = ActivityMapPickerBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
@@ -50,6 +53,7 @@ class MapPickerActivity : AppCompatActivity() {
 
         binding.mapViewPicker.addMapListener(object : MapListener {
             override fun onScroll(event: ScrollEvent?): Boolean {
+                if (suppressMapEvents) return true
                 val (wLat, wLng) = OsmHelper.mapGeoPointToWgs84(this@MapPickerActivity, binding.mapViewPicker.mapCenter)
                 currentLat = wLat
                 currentLng = wLng
@@ -68,6 +72,7 @@ class MapPickerActivity : AppCompatActivity() {
             } else false
         }
         binding.btnManualCoords.setOnClickListener { showManualInputDialog() }
+        binding.btnMapLayer.setOnClickListener { showMapLayerDialog() }
 
         binding.fabConfirmPick.setOnClickListener {
             val out = Intent().apply {
@@ -109,6 +114,35 @@ class MapPickerActivity : AppCompatActivity() {
                 if (parsed != null) moveMapTo(parsed.latitude, parsed.longitude)
                 else Toast.makeText(this, R.string.msg_invalid_coords, Toast.LENGTH_SHORT).show()
             }
+            .show()
+    }
+
+    private fun showMapLayerDialog() {
+        val entries = resources.getStringArray(R.array.map_entries)
+        val values = resources.getStringArray(R.array.map_values)
+        val prefs = LocLabApp.from(this).prefs
+        val currentIdx = values.indexOf(prefs.defaultMap).coerceAtLeast(0)
+        AlertDialog.Builder(this)
+            .setTitle(R.string.action_map_layer)
+            .setSingleChoiceItems(entries, currentIdx) { dialog, which ->
+                val nextKey = values.getOrNull(which) ?: return@setSingleChoiceItems
+                val savedLat = currentLat
+                val savedLng = currentLng
+                val savedZoom = binding.mapViewPicker.zoomLevelDouble
+                suppressMapEvents = true
+                prefs.defaultMap = nextKey
+                OsmHelper.configureMap(this, binding.mapViewPicker)
+                binding.mapViewPicker.controller.setZoom(savedZoom)
+                binding.mapViewPicker.controller.setCenter(
+                    OsmHelper.wgs84ToMapGeoPoint(this, savedLat, savedLng)
+                )
+                currentLat = savedLat
+                currentLng = savedLng
+                updateCoordsText()
+                binding.mapViewPicker.post { suppressMapEvents = false }
+                dialog.dismiss()
+            }
+            .setNegativeButton(R.string.action_cancel, null)
             .show()
     }
 

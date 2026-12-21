@@ -25,6 +25,7 @@ class ViewGpsFragment : Fragment(), MainFabHandler {
     private var marker: Marker? = null
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
+        OsmHelper.ensureInitialized(requireContext())
         _binding = FragmentViewGpsBinding.inflate(inflater, container, false)
         return binding.root
     }

@@ -193,6 +193,9 @@
     <string name="pref_custom_tile">自定义瓦片 URL</string>
     <string name="pref_custom_tile_summary">支持 {z}、{x}、{y} 占位符</string>
     <string name="pref_coord_system">默认坐标系</string>
+    <string name="pref_amap_web_key">高德 Web 服务 Key（可选）</string>
+    <string name="pref_amap_web_key_summary">选填，用于增强国内 POI 地点搜索</string>
+    <string name="action_map_layer">切换图层</string>
     <string name="pref_pure_lsp">纯 LSPosed 模式</string>
     <string name="pref_pure_lsp_summary">模块激活时保持 SELinux Enforcing 且不注册 TestProvider</string>
     <string name="pref_interval">更新间隔 (ms)</string>

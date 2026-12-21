@@ -36,6 +36,7 @@ class EditLocationActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         app = LocLabApp.from(this)
+        OsmHelper.ensureInitialized(this)
         binding = ActivityEditLocationBinding.inflate(layoutInflater)
         setContentView(binding.root)
 

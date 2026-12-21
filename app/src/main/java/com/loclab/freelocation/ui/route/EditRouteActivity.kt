@@ -51,6 +51,7 @@ class EditRouteActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         app = LocLabApp.from(this)
+        OsmHelper.ensureInitialized(this)
         binding = ActivityEditRouteBinding.inflate(layoutInflater)
         setContentView(binding.root)
         binding.toolbar.setNavigationOnClickListener { finish() }

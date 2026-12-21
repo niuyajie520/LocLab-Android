@@ -76,6 +76,15 @@
                         android:contentDescription="@string/action_manual_input"
                         android:src="@drawable/ic_edit"
                         app:tint="@color/colorPrimary" />
+
+                    <ImageButton
+                        android:id="@+id/btnMapLayer"
+                        android:layout_width="36dp"
+                        android:layout_height="36dp"
+                        android:background="?attr/selectableItemBackgroundBorderless"
+                        android:contentDescription="@string/action_map_layer"
+                        android:src="@drawable/ic_map"
+                        app:tint="@color/colorPrimary" />
                 </LinearLayout>
             </androidx.cardview.widget.CardView>
 

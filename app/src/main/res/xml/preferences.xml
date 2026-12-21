@@ -39,6 +39,11 @@
             android:title="@string/pref_coord_system"
             app:useSimpleSummaryProvider="true" />
         <EditTextPreference
+            android:defaultValue=""
+            android:key="amap_web_key"
+            android:summary="@string/pref_amap_web_key_summary"
+            android:title="@string/pref_amap_web_key" />
+        <EditTextPreference
             android:defaultValue="500"
             android:digits="0123456789"
             android:inputType="number"

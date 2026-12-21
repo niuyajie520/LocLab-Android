@@ -1,6 +1,10 @@
 package com.loclab.freelocation.util
 
 import android.content.Context
+import android.content.res.Configuration
+import android.graphics.Color
+import android.graphics.ColorMatrix
+import android.graphics.ColorMatrixColorFilter
 import android.location.Address
 import android.location.Geocoder
 import android.os.Build
@@ -12,14 +16,15 @@ import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONArray
 import org.json.JSONObject
 import org.osmdroid.api.IGeoPoint
-import org.osmdroid.config.Configuration
+import org.osmdroid.config.Configuration as OsmConfig
+import org.osmdroid.tileprovider.MapTileProviderBasic
 import org.osmdroid.tileprovider.tilesource.ITileSource
 import org.osmdroid.tileprovider.tilesource.OnlineTileSourceBase
 import org.osmdroid.tileprovider.tilesource.TileSourceFactory
-import org.osmdroid.tileprovider.tilesource.XYTileSource
 import org.osmdroid.util.GeoPoint
 import org.osmdroid.util.MapTileIndex
 import org.osmdroid.views.MapView
+import org.osmdroid.views.overlay.TilesOverlay
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
@@ -32,18 +37,31 @@ object OsmHelper {
     @Volatile
     private var initialized = false
 
-    private val CARTO_VOYAGER: ITileSource = XYTileSource(
-        "CartoVoyager",
+    private class AMapLabelsOverlay(
+        private val labelProvider: MapTileProviderBasic,
+        ctx: Context
+    ) : TilesOverlay(labelProvider, ctx) {
+        override fun onDetach(pMapView: MapView?) {
+            runCatching { labelProvider.detach() }
+            super.onDetach(pMapView)
+        }
+    }
+
+    private val ESRI_SATELLITE: ITileSource = object : OnlineTileSourceBase(
+        "EsriWorldImagery",
         1,
-        19,
+        18,
         256,
-        ".png",
-        arrayOf(
-            "https://a.basemaps.cartocdn.com/rastertiles/voyager/",
-            "https://b.basemaps.cartocdn.com/rastertiles/voyager/",
-            "https://c.basemaps.cartocdn.com/rastertiles/voyager/"
-        )
-    )
+        ".jpg",
+        arrayOf("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/")
+    ) {
+        override fun getTileURLString(pMapTileIndex: Long): String {
+            val z = MapTileIndex.getZoom(pMapTileIndex)
+            val x = MapTileIndex.getX(pMapTileIndex)
+            val y = MapTileIndex.getY(pMapTileIndex)
+            return "$baseUrl$z/$y/$x"
+        }
+    }
 
     private val AMAP_VECTOR: ITileSource = object : OnlineTileSourceBase(
         "AMapVector",
@@ -71,7 +89,7 @@ object OsmHelper {
         1,
         18,
         256,
-        ".png",
+        ".jpg",
         arrayOf(
             "https://webst01.is.autonavi.com/appmaptile",
             "https://webst02.is.autonavi.com/appmaptile",
@@ -85,6 +103,32 @@ object OsmHelper {
             val y = MapTileIndex.getY(pMapTileIndex)
             return "$baseUrl?style=6&x=$x&y=$y&z=$z"
         }
+    }
+
+    private val AMAP_LABELS: ITileSource = object : OnlineTileSourceBase(
+        "AMapLabels",
+        1,
+        18,
+        256,
+        ".png",
+        arrayOf(
+            "https://webst01.is.autonavi.com/appmaptile",
+            "https://webst02.is.autonavi.com/appmaptile",
+            "https://webst03.is.autonavi.com/appmaptile",
+            "https://webst04.is.autonavi.com/appmaptile"
+        )
+    ) {
+        override fun getTileURLString(pMapTileIndex: Long): String {
+            val z = MapTileIndex.getZoom(pMapTileIndex)
+            val x = MapTileIndex.getX(pMapTileIndex)
+            val y = MapTileIndex.getY(pMapTileIndex)
+            return "$baseUrl?style=8&x=$x&y=$y&z=$z"
+        }
+    }
+
+    private val DARK_DIM_FILTER: ColorMatrixColorFilter by lazy {
+        val m = ColorMatrix().apply { setScale(0.86f, 0.86f, 0.88f, 1f) }
+        ColorMatrixColorFilter(m)
     }
 
     private fun buildCustomTileSource(template: String): ITileSource? {
@@ -117,15 +161,18 @@ object OsmHelper {
         synchronized(this) {
             if (initialized) return
             val appCtx = context.applicationContext
-            Configuration.getInstance().apply {
-                userAgentValue = "${appCtx.packageName}/${BuildConfig.VERSION_NAME} (Android)"
+            OsmConfig.getInstance().apply {
+                userAgentValue = "Mozilla/5.0 (Linux; Android ${Build.VERSION.RELEASE}) LocLab/${BuildConfig.VERSION_NAME}"
                 osmdroidBasePath = File(appCtx.cacheDir, "osmdroid")
                 osmdroidTileCache = File(appCtx.cacheDir, "osmdroid/tiles")
-                tileFileSystemCacheMaxBytes = 32L * 1024L * 1024L
-                tileFileSystemCacheTrimBytes = 24L * 1024L * 1024L
-                cacheMapTileCount = 12
-                tileDownloadThreads = 2
-                tileFileSystemThreads = 2
+                tileFileSystemCacheMaxBytes = 48L * 1024L * 1024L
+                tileFileSystemCacheTrimBytes = 36L * 1024L * 1024L
+                cacheMapTileCount = 64
+                tileDownloadThreads = 8
+                tileDownloadMaxQueueSize = 80
+                tileFileSystemThreads = 4
+                tileFileSystemMaxQueueSize = 80
+                expirationOverrideDuration = 7L * 24L * 3600L * 1000L
             }
             initialized = true
         }
@@ -134,17 +181,46 @@ object OsmHelper {
     fun configureMap(context: Context, mapView: MapView) {
         ensureInitialized(context)
         val prefs = LocLabApp.from(context).prefs
-        val source = when (prefs.defaultMap) {
-            "carto_voyager" -> CARTO_VOYAGER
+        val mapKey = prefs.defaultMap
+        val source = when (mapKey) {
+            "esri_sat", "carto_voyager" -> ESRI_SATELLITE
             "amap_vec" -> AMAP_VECTOR
             "amap_sat" -> AMAP_SATELLITE
             "osm_topo" -> TileSourceFactory.OpenTopo
             "custom" -> buildCustomTileSource(prefs.customTileUrl) ?: TileSourceFactory.MAPNIK
             else -> TileSourceFactory.MAPNIK
         }
+        val stale = mapView.overlays.filterIsInstance<AMapLabelsOverlay>()
+        stale.forEach { it.onDetach(mapView) }
+        mapView.overlays.removeAll(stale)
+
+        val needsDefaultZoom = mapView.zoomLevelDouble < 2.0
+        mapView.setUseDataConnection(true)
+        mapView.setTilesScaledToDpi(true)
+        mapView.minZoomLevel = 3.0
+        mapView.maxZoomLevel = 19.0
         mapView.setTileSource(source)
+        mapView.tileProvider.clearTileCache()
         mapView.setMultiTouchControls(true)
-        mapView.controller.setZoom(15.0)
+        if (needsDefaultZoom) {
+            mapView.controller.setZoom(15.0)
+        }
+        if (mapKey == "amap_sat") {
+            val labelProvider = MapTileProviderBasic(context.applicationContext, AMAP_LABELS).apply {
+                setTileRequestCompleteHandler(mapView.tileRequestCompleteHandler)
+                setUseDataConnection(true)
+            }
+            val labelsOverlay = AMapLabelsOverlay(labelProvider, context.applicationContext).apply {
+                loadingBackgroundColor = Color.TRANSPARENT
+                loadingLineColor = Color.TRANSPARENT
+            }
+            mapView.overlays.add(0, labelsOverlay)
+        }
+        val isDark = (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+            Configuration.UI_MODE_NIGHT_YES
+        val isVector = mapKey == "amap_vec" || mapKey == "osm" || mapKey == "osm_topo"
+        mapView.overlayManager.tilesOverlay.setColorFilter(if (isDark && isVector) DARK_DIM_FILTER else null)
+        mapView.invalidate()
     }
 
     fun isGcj02TileSource(context: Context): Boolean {
@@ -179,6 +255,11 @@ object OsmHelper {
     suspend fun reverseGeocode(context: Context, lat: Double, lng: Double): Triple<String, String, String>? =
         withContext(AppDispatchers.io) {
             val appCtx = context.applicationContext
+            val key = LocLabApp.from(appCtx).prefs.amapWebKey
+            if (key.isNotBlank()) {
+                val amapRes = reverseGeocodeAmap(appCtx, lat, lng, key)
+                if (amapRes != null) return@withContext amapRes
+            }
             val androidRes = withTimeoutOrNull(4000L) {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                     reverseGeocodeApi33(appCtx, lat, lng)
@@ -193,6 +274,11 @@ object OsmHelper {
     suspend fun forwardGeocode(context: Context, query: String): Pair<Double, Double>? =
         withContext(AppDispatchers.io) {
             val appCtx = context.applicationContext
+            val key = LocLabApp.from(appCtx).prefs.amapWebKey
+            if (key.isNotBlank()) {
+                val amapRes = forwardGeocodeAmap(appCtx, query, key)
+                if (amapRes != null) return@withContext amapRes
+            }
             val androidRes = withTimeoutOrNull(4000L) {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                     forwardGeocodeApi33(appCtx, query)
@@ -203,6 +289,48 @@ object OsmHelper {
             if (androidRes != null) return@withContext androidRes
             forwardGeocodeNominatim(appCtx, query)
         }
+
+    private fun reverseGeocodeAmap(ctx: Context, lat: Double, lng: Double, key: String): Triple<String, String, String>? =
+        runCatching {
+            val (gLat, gLng) = CoordTransform.wgs84ToGcj02(lat, lng)
+            val url = String.format(
+                Locale.US,
+                "https://restapi.amap.com/v3/geocode/regeo?key=%s&location=%.6f,%.6f&output=json",
+                URLEncoder.encode(key, "UTF-8"),
+                gLng,
+                gLat
+            )
+            val body = httpGet(ctx, url) ?: return null
+            val root = JSONObject(body)
+            if (root.optString("status") != "1") return null
+            val regeo = root.optJSONObject("regeocode") ?: return null
+            val formatted = regeo.optString("formatted_address").trim()
+            if (formatted.isEmpty()) return null
+            val comp = regeo.optJSONObject("addressComponent")
+            val cityRaw = comp?.opt("city")
+            val city = when (cityRaw) {
+                is String -> cityRaw.trim()
+                else -> ""
+            }.ifBlank { comp?.optString("province").orEmpty() }
+            val country = comp?.optString("country").orEmpty()
+            Triple(formatted, city, country)
+        }.getOrNull()
+
+    private fun forwardGeocodeAmap(ctx: Context, query: String, key: String): Pair<Double, Double>? =
+        runCatching {
+            val url = "https://restapi.amap.com/v3/place/text?key=${URLEncoder.encode(key, "UTF-8")}" +
+                "&keywords=${URLEncoder.encode(query.trim(), "UTF-8")}&offset=1&page=1&output=json"
+            val body = httpGet(ctx, url) ?: return null
+            val root = JSONObject(body)
+            if (root.optString("status") != "1") return null
+            val pois = root.optJSONArray("pois") ?: return null
+            if (pois.length() == 0) return null
+            val loc = pois.getJSONObject(0).optString("location").split(",")
+            if (loc.size < 2) return null
+            val gLng = loc[0].toDoubleOrNull() ?: return null
+            val gLat = loc[1].toDoubleOrNull() ?: return null
+            CoordTransform.gcj02ToWgs84(gLat, gLng)
+        }.getOrNull()
 
     private fun formatAddress(addr: Address): Triple<String, String, String> {
         val full = (0..addr.maxAddressLineIndex).joinToString(", ") { addr.getAddressLine(it) }

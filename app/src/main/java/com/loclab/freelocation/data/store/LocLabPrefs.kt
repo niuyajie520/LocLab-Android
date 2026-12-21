@@ -29,12 +29,23 @@ class LocLabPrefs(context: Context) {
         set(value) = raw.edit().putString(KEY_THEME_MODE, value).apply()
 
     var defaultMap: String
-        get() = raw.getString(KEY_DEFAULT_MAP, "osm") ?: "osm"
+        get() {
+            val rawVal = raw.getString(KEY_DEFAULT_MAP, null)
+            return when (rawVal) {
+                null -> if (java.util.Locale.getDefault().language.startsWith("zh")) "amap_vec" else "osm"
+                "carto_voyager" -> "esri_sat"
+                else -> rawVal
+            }
+        }
         set(value) = raw.edit().putString(KEY_DEFAULT_MAP, value).apply()
 
     var customTileUrl: String
         get() = raw.getString(KEY_CUSTOM_TILE_URL, "") ?: ""
         set(value) = raw.edit().putString(KEY_CUSTOM_TILE_URL, value.trim()).apply()
+
+    var amapWebKey: String
+        get() = raw.getString(KEY_AMAP_WEB_KEY, "") ?: ""
+        set(value) = raw.edit().putString(KEY_AMAP_WEB_KEY, value.trim()).apply()
 
     var coordSystem: CoordSystem
         get() = CoordSystem.fromPref(raw.getString(KEY_COORD_SYSTEM, "wgs84"))
@@ -224,6 +235,7 @@ class LocLabPrefs(context: Context) {
         const val KEY_THEME_MODE = "theme_mode"
         const val KEY_DEFAULT_MAP = "default_map"
         const val KEY_CUSTOM_TILE_URL = "custom_tile_url"
+        const val KEY_AMAP_WEB_KEY = "amap_web_key"
         const val KEY_COORD_SYSTEM = "coord_system"
         const val KEY_PURE_LSP_STEALTH = "pure_lsp_stealth"
         const val KEY_MOCK_INTERVAL = "mock_interval_timeout"
