@@ -14,6 +14,7 @@ import com.loclab.freelocation.R
 import com.loclab.freelocation.databinding.ActivityRootDiagnosticsBinding
 import com.loclab.freelocation.engine.NoRootMockEngine
 import com.loclab.freelocation.engine.RootShell
+import com.loclab.freelocation.ui.SkinManager
 import com.loclab.freelocation.util.AppDispatchers
 import com.loclab.freelocation.xposed.LocLabXposedStatus
 import kotlinx.coroutines.launch
@@ -23,13 +24,17 @@ class RootDiagnosticsActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityRootDiagnosticsBinding
     private lateinit var app: LocLabApp
+    private var appliedSkin: String = ""
     private var latestReport = ""
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        appliedSkin = SkinManager.applyToActivity(this)
         super.onCreate(savedInstanceState)
         app = LocLabApp.from(this)
         binding = ActivityRootDiagnosticsBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        SkinManager.applySystemBarAppearance(this, appliedSkin)
+        SkinManager.styleToolbar(binding.toolbar)
         binding.toolbar.setNavigationOnClickListener { finish() }
 
         binding.btnRefresh.setOnClickListener { runProbe(testGrant = true) }
@@ -40,6 +45,13 @@ class RootDiagnosticsActivity : AppCompatActivity() {
         }
 
         runProbe(testGrant = false)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (app.prefs.appSkin != appliedSkin) {
+            recreate()
+        }
     }
 
     private fun runProbe(testGrant: Boolean) {

@@ -69,7 +69,12 @@ class AiSettingsDialog(
     fun show() {
         setupProvider()
         setupThinking()
-        b.etBaseUrl.addTextChangedListener(watcher { current.baseUrl = it.trim(); scheduleFetch() })
+        b.cbWebSearch.isChecked = cfg.webSearchEnabled
+        b.etBaseUrl.addTextChangedListener(watcher {
+            current.baseUrl = it.trim()
+            renderWebSearchHint()
+            scheduleFetch()
+        })
         b.etApiKey.addTextChangedListener(watcher { current.apiKey = it.trim(); scheduleFetch() })
         b.etModelFilter.addTextChangedListener(watcher { renderModels() })
         b.btnFetchModels.setOnClickListener { fetchModels(auto = false) }
@@ -122,6 +127,17 @@ class AiSettingsDialog(
         binding = false
         b.tvModelsStatus.text = d.status.ifEmpty { cachedStatus(d) }
         renderModels()
+        renderWebSearchHint()
+    }
+
+    private fun renderWebSearchHint() {
+        val kind = AiClient.detectNativeSearchKind(current.baseUrl)
+        val resId = if (kind != AiClient.NativeSearchKind.NONE) {
+            R.string.ai_web_search_hint_native
+        } else {
+            R.string.ai_web_search_hint_local
+        }
+        b.tvWebSearchHint.setText(resId)
     }
 
     // ---------------- 模型 ----------------
@@ -291,6 +307,7 @@ class AiSettingsDialog(
         }
         cfg.providerId = currentId
         cfg.thinking = selectedThinking()
+        cfg.webSearchEnabled = b.cbWebSearch.isChecked
         Toast.makeText(activity, R.string.ai_api_key_saved, Toast.LENGTH_SHORT).show()
         onSaved()
     }

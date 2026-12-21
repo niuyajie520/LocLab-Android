@@ -72,4 +72,8 @@ object DiagnosticLogger {
             if (dir.exists()) dir.deleteRecursively()
         }
     }
+
+    fun log(tag: String, message: String) {
+        runCatching { android.util.Log.i("LocLab/$tag", message) }
+    }
 }

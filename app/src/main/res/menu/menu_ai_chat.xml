@@ -6,25 +6,21 @@
         android:icon="@drawable/ic_close"
         android:title="@string/ai_stop"
         android:visible="false"
-        app:iconTint="@color/white"
         app:showAsAction="always" />
     <item
         android:id="@+id/action_ai_new"
         android:icon="@drawable/ic_add"
         android:title="@string/ai_new_chat"
-        app:iconTint="@color/white"
         app:showAsAction="ifRoom" />
     <item
         android:id="@+id/action_ai_map"
         android:icon="@drawable/ic_map"
         android:title="@string/ai_map_toggle"
-        app:iconTint="@color/white"
         app:showAsAction="ifRoom" />
     <item
         android:id="@+id/action_ai_history"
         android:icon="@drawable/ic_menu"
         android:title="@string/ai_conversations"
-        app:iconTint="@color/white"
         app:showAsAction="ifRoom" />
     <item
         android:id="@+id/action_ai_model"

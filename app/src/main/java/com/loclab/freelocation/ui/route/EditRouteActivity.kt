@@ -2,7 +2,6 @@ package com.loclab.freelocation.ui.route
 
 import android.app.Activity
 import android.content.Intent
-import android.graphics.Color
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
@@ -15,6 +14,7 @@ import com.loclab.freelocation.data.model.MockRouteItem
 import com.loclab.freelocation.data.model.RoutePoint
 import com.loclab.freelocation.data.parser.CoordinateParser
 import com.loclab.freelocation.databinding.ActivityEditRouteBinding
+import com.loclab.freelocation.ui.SkinManager
 import com.loclab.freelocation.ui.map.MapPickerActivity
 import com.loclab.freelocation.util.AppDispatchers
 import com.loclab.freelocation.util.OsmHelper
@@ -30,6 +30,7 @@ class EditRouteActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityEditRouteBinding
     private lateinit var app: LocLabApp
+    private var appliedSkin: String = ""
     private var editing: MockRouteItem? = null
     private val waypoints = mutableListOf<RoutePoint>()
     private var polyline: Polyline? = null
@@ -49,12 +50,15 @@ class EditRouteActivity : AppCompatActivity() {
         }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        appliedSkin = SkinManager.applyToActivity(this)
         super.onCreate(savedInstanceState)
         app = LocLabApp.from(this)
         OsmHelper.ensureInitialized(this)
         binding = ActivityEditRouteBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        SkinManager.applySystemBarAppearance(this, appliedSkin)
         binding.toolbar.setNavigationOnClickListener { finish() }
+        SkinManager.styleToolbar(binding.toolbar)
 
         OsmHelper.configureMap(this, binding.mapViewRoute)
 
@@ -70,6 +74,10 @@ class EditRouteActivity : AppCompatActivity() {
             waypoints.addAll(route.allPoints())
             binding.etRouteName.setText(route.name)
             binding.etSpeed.setText(String.format(Locale.US, "%.1f", route.speedMps))
+            val first = waypoints.firstOrNull()
+            if (first != null) {
+                OsmHelper.configureMap(this@EditRouteActivity, binding.mapViewRoute, first.latitude, first.longitude)
+            }
             renderRoute()
         }
 
@@ -143,14 +151,14 @@ class EditRouteActivity : AppCompatActivity() {
         val geoPoints = waypoints.map { OsmHelper.wgs84ToMapGeoPoint(this, it.latitude, it.longitude) }
         val line = Polyline(map).apply {
             setPoints(geoPoints)
-            outlinePaint.color = Color.parseColor("#008577")
+            outlinePaint.color = SkinManager.resolveColor(this@EditRouteActivity, R.attr.loclabPrimary, R.color.colorPrimary)
             outlinePaint.strokeWidth = 7f
         }
         map.overlays.add(line)
         polyline = line
 
         val pinDrawable = ContextCompat.getDrawable(this, R.drawable.ic_pin)?.mutate()?.apply {
-            setTint(ContextCompat.getColor(this@EditRouteActivity, R.color.colorPrimary))
+            setTint(SkinManager.resolveColor(this@EditRouteActivity, R.attr.loclabPrimary, R.color.colorPrimary))
         }
         geoPoints.forEachIndexed { idx, gp ->
             val m = Marker(map).apply {
@@ -197,6 +205,10 @@ class EditRouteActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        if (app.prefs.appSkin != appliedSkin) {
+            recreate()
+            return
+        }
         binding.mapViewRoute.onResume()
     }
 

@@ -14,6 +14,7 @@ import com.loclab.freelocation.LocLabApp
 import com.loclab.freelocation.R
 import com.loclab.freelocation.databinding.FragmentViewGpsBinding
 import com.loclab.freelocation.ui.MainFabHandler
+import com.loclab.freelocation.ui.SkinManager
 import com.loclab.freelocation.util.OsmHelper
 import org.osmdroid.views.overlay.Marker
 import java.util.Locale
@@ -23,6 +24,7 @@ class ViewGpsFragment : Fragment(), MainFabHandler {
     private var _binding: FragmentViewGpsBinding? = null
     private val binding get() = _binding!!
     private var marker: Marker? = null
+    private var lastMapKey: String? = null
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
         OsmHelper.ensureInitialized(requireContext())
@@ -31,6 +33,7 @@ class ViewGpsFragment : Fragment(), MainFabHandler {
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        lastMapKey = OsmHelper.resolveEffectiveMapKey(requireContext())
         OsmHelper.configureMap(requireContext(), binding.mapViewGps)
         refreshGps()
     }
@@ -70,11 +73,16 @@ class ViewGpsFragment : Fragment(), MainFabHandler {
         b.tvBearing.text = String.format(Locale.US, "%.1f", bearing)
 
         val gp = OsmHelper.wgs84ToMapGeoPoint(requireContext(), lat, lng)
+        val desiredKey = OsmHelper.resolveEffectiveMapKey(requireContext(), lat, lng)
+        if (desiredKey != lastMapKey) {
+            lastMapKey = desiredKey
+            OsmHelper.configureMap(requireContext(), b.mapViewGps, lat, lng)
+        }
         b.mapViewGps.controller.setCenter(gp)
         val m = marker ?: Marker(b.mapViewGps).also {
             it.setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
             ContextCompat.getDrawable(requireContext(), R.drawable.ic_pin)?.mutate()?.let { d ->
-                d.setTint(ContextCompat.getColor(requireContext(), R.color.colorPrimary))
+                d.setTint(SkinManager.resolveColor(requireContext(), R.attr.loclabPrimary, R.color.colorPrimary))
                 it.icon = d
             }
             b.mapViewGps.overlays.add(it)

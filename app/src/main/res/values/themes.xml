@@ -14,14 +14,98 @@
         <item name="android:statusBarColor">@color/colorPrimaryDark</item>
         <item name="android:navigationBarColor">@color/black</item>
         <item name="preferenceTheme">@style/PreferenceThemeOverlay</item>
+
+        <!-- Semantic skin tokens: Classic Teal -->
+        <item name="loclabPrimary">@color/colorPrimary</item>
+        <item name="loclabOnPrimary">@color/white</item>
+        <item name="loclabPrimaryContainer">@color/colorPrimary</item>
+        <item name="loclabOnPrimaryContainer">@color/white</item>
+        <item name="loclabSecondaryContainer">@color/drawerSelectedBg</item>
+        <item name="loclabOnSecondaryContainer">@color/colorPrimary</item>
+        <item name="loclabWindowBg">@color/windowBackground</item>
+        <item name="loclabCardBg">@color/cardBackground</item>
+        <item name="loclabSurfaceMuted">@color/surfaceMuted</item>
+        <item name="loclabDivider">@color/divider</item>
+        <item name="loclabHeaderBg">@color/colorPrimary</item>
+        <item name="loclabHeaderText">@color/white</item>
+        <item name="loclabHeaderSubText">@color/textHeaderMuted</item>
+        <item name="loclabFabBg">@color/colorPrimary</item>
+        <item name="loclabFabIcon">@color/white</item>
+        <item name="loclabNavSelectedBg">@color/drawerSelectedBg</item>
+        <item name="loclabNavSelectedText">@color/colorPrimary</item>
+        <item name="loclabTextPrimary">@color/textPrimary</item>
+        <item name="loclabTextStrong">@color/textStrong</item>
+        <item name="loclabTextSecondary">@color/textSecondary</item>
+        <item name="loclabTextMuted">@color/textMuted</item>
+        <item name="loclabCardRadius">4dp</item>
+        <item name="loclabCardElevation">3dp</item>
+        <item name="loclabItemCardRadius">4dp</item>
+        <item name="loclabItemCardElevation">2dp</item>
+        <item name="loclabButtonAllCaps">true</item>
+        <item name="loclabDrawerHeaderBg">@drawable/bg_drawer_header</item>
+        <item name="loclabDrawerItemBg">@drawable/drawer_item_bg</item>
+    </style>
+
+    <!-- Google Pixel (Material 3 / Material You) Skin -->
+    <style name="Theme.LocLab.Pixel" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="colorPrimary">@color/pixelPrimary</item>
+        <item name="colorOnPrimary">@color/pixelOnPrimary</item>
+        <item name="colorPrimaryContainer">@color/pixelPrimaryContainer</item>
+        <item name="colorOnPrimaryContainer">@color/pixelOnPrimaryContainer</item>
+        <item name="colorSecondary">@color/pixelPrimary</item>
+        <item name="colorOnSecondary">@color/pixelOnPrimary</item>
+        <item name="colorSecondaryContainer">@color/pixelSecondaryContainer</item>
+        <item name="colorOnSecondaryContainer">@color/pixelOnSecondaryContainer</item>
+        <item name="colorSurface">@color/pixelWindowBg</item>
+        <item name="colorSurfaceContainerLowest">@color/pixelCardBg</item>
+        <item name="colorSurfaceContainerLow">@color/pixelWindowBg</item>
+        <item name="colorSurfaceContainer">@color/pixelCardBg</item>
+        <item name="colorSurfaceContainerHigh">@color/pixelSurfaceMuted</item>
+        <item name="colorOnSurface">@color/pixelTextStrong</item>
+        <item name="colorOnSurfaceVariant">@color/pixelTextSecondary</item>
+        <item name="colorOutlineVariant">@color/pixelDivider</item>
+        <item name="android:windowBackground">?attr/colorSurfaceContainerLow</item>
+        <item name="android:statusBarColor">?attr/colorSurfaceContainerLow</item>
+        <item name="android:navigationBarColor">?attr/colorSurfaceContainerLow</item>
+        <item name="preferenceTheme">@style/PreferenceThemeOverlay</item>
+
+        <!-- Semantic skin tokens: Pixel Material 3 (Light defaults) -->
+        <item name="loclabPrimary">?attr/colorPrimary</item>
+        <item name="loclabOnPrimary">?attr/colorOnPrimary</item>
+        <item name="loclabPrimaryContainer">?attr/colorPrimaryContainer</item>
+        <item name="loclabOnPrimaryContainer">?attr/colorOnPrimaryContainer</item>
+        <item name="loclabSecondaryContainer">?attr/colorSecondaryContainer</item>
+        <item name="loclabOnSecondaryContainer">?attr/colorOnSecondaryContainer</item>
+        <item name="loclabWindowBg">?attr/colorSurfaceContainerLow</item>
+        <item name="loclabCardBg">?attr/colorSurfaceContainerLowest</item>
+        <item name="loclabSurfaceMuted">?attr/colorSurfaceContainerHigh</item>
+        <item name="loclabDivider">?attr/colorOutlineVariant</item>
+        <item name="loclabHeaderBg">?attr/colorSurfaceContainerLow</item>
+        <item name="loclabHeaderText">?attr/colorOnSurface</item>
+        <item name="loclabHeaderSubText">?attr/colorOnSurfaceVariant</item>
+        <item name="loclabFabBg">?attr/colorPrimaryContainer</item>
+        <item name="loclabFabIcon">?attr/colorOnPrimaryContainer</item>
+        <item name="loclabNavSelectedBg">?attr/colorSecondaryContainer</item>
+        <item name="loclabNavSelectedText">?attr/colorOnSecondaryContainer</item>
+        <item name="loclabTextPrimary">?attr/colorOnSurface</item>
+        <item name="loclabTextStrong">?attr/colorOnSurface</item>
+        <item name="loclabTextSecondary">?attr/colorOnSurfaceVariant</item>
+        <item name="loclabTextMuted">?attr/colorOnSurfaceVariant</item>
+        <item name="loclabCardRadius">24dp</item>
+        <item name="loclabCardElevation">0dp</item>
+        <item name="loclabItemCardRadius">20dp</item>
+        <item name="loclabItemCardElevation">0dp</item>
+        <item name="loclabButtonAllCaps">false</item>
+        <item name="loclabDrawerHeaderBg">@drawable/bg_drawer_header_pixel</item>
+        <item name="loclabDrawerItemBg">@drawable/drawer_item_bg_pixel</item>
     </style>
 
     <style name="Theme.LocLab.EditField" parent="Widget.AppCompat.EditText">
-        <item name="android:textColor">@color/white</item>
-        <item name="android:textColorHint">@color/textHeaderMuted</item>
-        <item name="colorControlNormal">@color/textHeaderMuted</item>
-        <item name="colorControlActivated">@color/white</item>
-        <item name="android:backgroundTint">@color/white</item>
+        <item name="android:textColor">?attr/loclabHeaderText</item>
+        <item name="android:textColorHint">?attr/loclabHeaderSubText</item>
+        <item name="colorControlNormal">?attr/loclabHeaderSubText</item>
+        <item name="colorControlActivated">?attr/loclabHeaderText</item>
+        <item name="android:backgroundTint">?attr/loclabHeaderText</item>
     </style>
 
     <style name="DrawerMenuText" parent="TextAppearance.AppCompat.Body2">
@@ -29,12 +113,12 @@
     </style>
 
     <style name="TealPillButton" parent="Widget.MaterialComponents.Button">
-        <item name="android:backgroundTint">@color/colorPrimary</item>
-        <item name="android:textColor">@color/white</item>
-        <item name="android:textAllCaps">true</item>
+        <item name="android:backgroundTint">?attr/loclabPrimary</item>
+        <item name="android:textColor">?attr/loclabOnPrimary</item>
+        <item name="android:textAllCaps">?attr/loclabButtonAllCaps</item>
         <item name="android:textStyle">bold</item>
         <item name="android:textSize">13sp</item>
-        <item name="cornerRadius">20dp</item>
+        <item name="cornerRadius">24dp</item>
         <item name="android:paddingStart">18dp</item>
         <item name="android:paddingEnd">18dp</item>
         <item name="android:minHeight">38dp</item>

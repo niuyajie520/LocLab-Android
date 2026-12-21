@@ -19,6 +19,7 @@ import com.loclab.freelocation.R
 import com.loclab.freelocation.data.model.TargetAppItem
 import com.loclab.freelocation.databinding.ActivitySelectAppsBinding
 import com.loclab.freelocation.databinding.ItemAppSelectBinding
+import com.loclab.freelocation.ui.SkinManager
 import com.loclab.freelocation.util.AppDispatchers
 import com.loclab.freelocation.util.AppIconCache
 import kotlinx.coroutines.CoroutineScope
@@ -31,6 +32,7 @@ class SelectAppsActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivitySelectAppsBinding
     private lateinit var app: LocLabApp
+    private var appliedSkin: String = ""
     private val allApps = mutableListOf<TargetAppItem>()
     private val selectedPackages = mutableSetOf<String>()
     private lateinit var adapter: SelectAppAdapter
@@ -38,13 +40,16 @@ class SelectAppsActivity : AppCompatActivity() {
     private var filterJob: Job? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        appliedSkin = SkinManager.applyToActivity(this)
         super.onCreate(savedInstanceState)
         app = LocLabApp.from(this)
         binding = ActivitySelectAppsBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        SkinManager.applySystemBarAppearance(this, appliedSkin)
 
         setSupportActionBar(binding.toolbar)
         binding.toolbar.setNavigationOnClickListener { finish() }
+        SkinManager.styleToolbar(binding.toolbar)
 
         adapter = SelectAppAdapter(lifecycleScope, selectedPackages)
         binding.recyclerApps.layoutManager = LinearLayoutManager(this)
@@ -76,9 +81,17 @@ class SelectAppsActivity : AppCompatActivity() {
         loadApps()
     }
 
+    override fun onResume() {
+        super.onResume()
+        if (app.prefs.appSkin != appliedSkin) {
+            recreate()
+        }
+    }
+
     override fun onCreateOptionsMenu(menu: Menu): Boolean {
         menuInflater.inflate(R.menu.menu_select_apps, menu)
         menu.findItem(R.id.action_show_system)?.isChecked = showSystemApps
+        SkinManager.styleMenuIcons(this, menu)
         return true
     }
 

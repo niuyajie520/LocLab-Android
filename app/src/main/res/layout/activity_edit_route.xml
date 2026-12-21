@@ -3,7 +3,7 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/windowBackground">
+    android:background="?attr/loclabWindowBg">
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -13,8 +13,8 @@
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:background="@color/colorPrimary"
-            android:elevation="4dp"
+            android:background="?attr/loclabHeaderBg"
+            android:elevation="?attr/loclabCardElevation"
             android:orientation="vertical">
 
             <androidx.appcompat.widget.Toolbar
@@ -23,7 +23,7 @@
                 android:layout_height="?attr/actionBarSize"
                 app:navigationIcon="@drawable/ic_back"
                 app:title="@string/title_edit_route"
-                app:titleTextColor="@color/white" />
+                app:titleTextColor="?attr/loclabHeaderText" />
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -37,7 +37,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="@string/field_name"
-                    android:textColor="@color/textHeaderMuted"
+                    android:textColor="?attr/loclabHeaderSubText"
                     android:textSize="11sp" />
 
                 <EditText
@@ -66,7 +66,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:text="@string/field_speed"
-                            android:textColor="@color/textHeaderMuted"
+                            android:textColor="?attr/loclabHeaderSubText"
                             android:textSize="11sp" />
 
                         <EditText
@@ -84,7 +84,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginStart="16dp"
-                        android:textColor="@color/white"
+                        android:textColor="?attr/loclabHeaderText"
                         android:textSize="13sp"
                         android:textStyle="bold" />
                 </LinearLayout>
@@ -101,7 +101,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="@string/action_add_waypoint"
-                        android:textColor="@color/white" />
+                        android:textColor="?attr/loclabHeaderText" />
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/btnSnapRoad"
@@ -110,7 +110,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginStart="8dp"
                         android:text="@string/action_snap_road"
-                        android:textColor="@color/white" />
+                        android:textColor="?attr/loclabHeaderText" />
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/btnClearWaypoints"
@@ -119,7 +119,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginStart="8dp"
                         android:text="@string/action_clear_waypoints"
-                        android:textColor="@color/textHeaderMuted" />
+                        android:textColor="?attr/loclabHeaderSubText" />
                 </LinearLayout>
             </LinearLayout>
         </LinearLayout>
@@ -145,7 +145,7 @@
         android:layout_margin="20dp"
         android:contentDescription="@string/action_save"
         android:src="@drawable/ic_check"
-        app:backgroundTint="@color/colorPrimary"
-        app:tint="@color/white" />
+        app:backgroundTint="?attr/loclabFabBg"
+        app:tint="?attr/loclabFabIcon" />
 
 </androidx.coordinatorlayout.widget.CoordinatorLayout>

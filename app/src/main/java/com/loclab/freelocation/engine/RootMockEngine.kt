@@ -1,12 +1,18 @@
 package com.loclab.freelocation.engine
 
 import android.content.Context
+import android.os.Handler
+import android.os.Looper
+import android.widget.Toast
+import com.loclab.freelocation.R
 import com.loclab.freelocation.data.model.MockLocationItem
 import com.loclab.freelocation.data.model.MockWifiItem
 import com.loclab.freelocation.data.model.RunMode
 import com.loclab.freelocation.data.store.LocLabDatabase
 import com.loclab.freelocation.data.store.LocLabPrefs
 import com.loclab.freelocation.util.CellTowerSynthesizer
+import com.loclab.freelocation.util.DiagnosticLogger
+import com.loclab.freelocation.util.GeoMath
 import com.loclab.freelocation.xposed.LocLabXposedStatus
 import org.json.JSONArray
 import org.json.JSONObject
@@ -222,6 +228,7 @@ class RootMockEngine(
     override val mode: RunMode = RunMode.ROOT
 
     private val providerFallback = NoRootMockEngine(prefs)
+    private val drift = GeoMath.CorrelatedDrift()
     private var switchedSelinuxToPermissive = false
     private var activePureLspMode = false
     @Volatile private var isLocationActive = false
@@ -230,6 +237,12 @@ class RootMockEngine(
     private var activeWifi: MockWifiItem? = null
     private var lastConfigSyncMs = 0L
 
+    @Volatile var lastDeliveryMode: String = "root_provider"
+        private set
+
+    @Volatile var lastHookedApps: Set<String> = emptySet()
+        private set
+
     private fun isPureLspActive(): Boolean =
         prefs.pureLspStealth && LocLabXposedStatus.isModuleActive()
 
@@ -237,7 +250,15 @@ class RootMockEngine(
         isPureLspActive() || RootShell.detectEnvironment().hasRootAccess
 
     override fun startLocationMock(context: Context, initial: MockLocationItem): EngineResult {
-        val pureLsp = isPureLspActive()
+        var pureLsp = isPureLspActive()
+        val hookedApps: Set<String>? = if (pureLsp) LsposedScope.readHookedApps(context) else null
+        if (pureLsp && hookedApps?.isEmpty() == true) {
+            // Pure LSPosed mode only reaches apps in the module scope. With an empty scope no app
+            // is hooked, so fall back to system test providers instead of silently doing nothing.
+            pureLsp = false
+            DiagnosticLogger.log("RootEngine", "LSPosed scope is empty; falling back to system mock providers")
+            showToast(context, R.string.lsp_scope_empty_fallback)
+        }
         if (!pureLsp) {
             val env = RootShell.detectEnvironment()
             if (!env.hasRootAccess) {
@@ -252,9 +273,11 @@ class RootMockEngine(
         }
 
         activePureLspMode = pureLsp
+        lastDeliveryMode = if (pureLsp) "pure_lsp" else "root_provider"
+        lastHookedApps = if (pureLsp) hookedApps.orEmpty() else emptySet()
         isLocationActive = true
         lastLocation = initial
-        RootHookBridge.syncStateToRootConfig(
+        val syncRes = RootHookBridge.syncStateToRootConfig(
             context = context,
             prefs = prefs,
             db = db,
@@ -266,11 +289,45 @@ class RootMockEngine(
             writeRootJson = !pureLsp
         )
         lastConfigSyncMs = System.currentTimeMillis()
+        if (pureLsp && !syncRes.isSuccess) {
+            val msg = syncRes.stderr.ifBlank { "XSharedPreferences write failed" }
+            DiagnosticLogger.log("RootEngine", "Pure LSPosed bridge sync failed: $msg")
+            isLocationActive = false
+            activePureLspMode = false
+            return EngineResult.Error("BRIDGE_WRITE_FAILED", msg)
+        }
 
         if (!pureLsp) {
-            providerFallback.startLocationMock(context, initial)
+            val fbRes = providerFallback.startLocationMock(context, initial)
+            if (fbRes is EngineResult.Error) {
+                DiagnosticLogger.log("RootEngine", "Fallback test provider failed: ${fbRes.code} ${fbRes.message}")
+                isLocationActive = false
+                RootHookBridge.syncStateToRootConfig(
+                    context = context,
+                    prefs = prefs,
+                    db = db,
+                    locationMocking = false,
+                    currentLocation = initial,
+                    wifiMocking = wifiActive,
+                    mockWifi = activeWifi,
+                    forceWrite = true,
+                    writeRootJson = true
+                )
+                if (switchedSelinuxToPermissive && prefs.selinuxAutoEnforcing) {
+                    RootShell.restoreSelinuxEnforcing()
+                    switchedSelinuxToPermissive = false
+                }
+                return fbRes
+            }
         }
         return EngineResult.Ok
+    }
+
+    private fun showToast(context: Context, resId: Int) {
+        val app = context.applicationContext
+        Handler(Looper.getMainLooper()).post {
+            Toast.makeText(app, app.getString(resId), Toast.LENGTH_LONG).show()
+        }
     }
 
     override fun updateLocation(item: MockLocationItem, speedMps: Float, bearingDeg: Float): EngineResult {
@@ -278,12 +335,21 @@ class RootMockEngine(
         val now = System.currentTimeMillis()
         val syncInterval = if (activePureLspMode) 250L else 450L
         if (now - lastConfigSyncMs >= syncInterval) {
+            val syncedItem = if (activePureLspMode && prefs.mockGpsDrift) {
+                val (dLat, dLng) = drift.nextOffsetLatLng(
+                    item.latitude,
+                    prefs.mockGpsAccuracy.toDouble().coerceAtMost(6.0)
+                )
+                item.copy(latitude = item.latitude + dLat, longitude = item.longitude + dLng)
+            } else {
+                item
+            }
             RootHookBridge.syncStateToRootConfig(
                 context = appContext,
                 prefs = prefs,
                 db = db,
                 locationMocking = true,
-                currentLocation = item,
+                currentLocation = syncedItem,
                 speedMps = speedMps,
                 bearingDeg = bearingDeg,
                 wifiMocking = wifiActive,
@@ -294,12 +360,17 @@ class RootMockEngine(
             lastConfigSyncMs = now
         }
         if (!activePureLspMode) {
-            providerFallback.updateLocation(item, speedMps, bearingDeg)
+            val fbRes = providerFallback.updateLocation(item, speedMps, bearingDeg)
+            if (fbRes is EngineResult.Error) {
+                DiagnosticLogger.log("RootEngine", "Fallback update failed: ${fbRes.code} ${fbRes.message}")
+            }
+            return fbRes
         }
         return EngineResult.Ok
     }
 
     override fun stopLocationMock(): EngineResult {
+        drift.reset()
         providerFallback.stopLocationMock()
         val writeJson = !activePureLspMode
         activePureLspMode = false

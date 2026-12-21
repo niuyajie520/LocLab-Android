@@ -10,11 +10,13 @@ import com.loclab.freelocation.data.store.LocLabDatabase
 import com.loclab.freelocation.data.store.LocLabPrefs
 import com.loclab.freelocation.util.AppDispatchers
 import com.loclab.freelocation.util.DiagnosticLogger
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 class MockEngineController(
     private val context: Context,
@@ -40,6 +42,55 @@ class MockEngineController(
     @Volatile
     var liveRoute: MockRouteItem? = null
         private set
+
+    private val pendingLock = Any()
+    @Volatile
+    private var pendingStart: CompletableDeferred<EngineResult>? = null
+
+    internal fun completePendingStart(result: EngineResult) {
+        val d = synchronized(pendingLock) {
+            val cur = pendingStart
+            pendingStart = null
+            cur
+        }
+        d?.complete(result)
+    }
+
+    fun deliveryModeSummary(): String = when (prefs.runMode ?: RunMode.NOROOT) {
+        RunMode.ROOT -> rootEngine.lastDeliveryMode
+        RunMode.NOROOT -> "noroot_provider"
+    }
+
+    fun pureLspHookedApps(): Set<String> =
+        if (deliveryModeSummary() == "pure_lsp") rootEngine.lastHookedApps else emptySet()
+
+    suspend fun startSingleAndAwait(item: MockLocationItem, timeoutMs: Long = 10_000L): EngineResult {
+        val deferred = CompletableDeferred<EngineResult>()
+        synchronized(pendingLock) {
+            pendingStart?.complete(EngineResult.Error("SUPERSEDED", "Replaced by a newer start request"))
+            pendingStart = deferred
+        }
+        startSingleLocation(item)
+        return withTimeoutOrNull(timeoutMs) { deferred.await() }
+            ?: run {
+                synchronized(pendingLock) { if (pendingStart === deferred) pendingStart = null }
+                EngineResult.Error("START_TIMEOUT", "Mock service did not confirm start in time")
+            }
+    }
+
+    suspend fun startRouteAndAwait(route: MockRouteItem, timeoutMs: Long = 10_000L): EngineResult {
+        val deferred = CompletableDeferred<EngineResult>()
+        synchronized(pendingLock) {
+            pendingStart?.complete(EngineResult.Error("SUPERSEDED", "Replaced by a newer start request"))
+            pendingStart = deferred
+        }
+        startRoute(route)
+        return withTimeoutOrNull(timeoutMs) { deferred.await() }
+            ?: run {
+                synchronized(pendingLock) { if (pendingStart === deferred) pendingStart = null }
+                EngineResult.Error("START_TIMEOUT", "Mock service did not confirm start in time")
+            }
+    }
 
     init {
         // Hydrate targeted count off the main thread
@@ -91,14 +142,26 @@ class MockEngineController(
         prefs.lastActiveLng = item.longitude.toString()
         prefs.lastActiveAlt = item.altitude.toString()
         prefs.lastActiveName = item.name
-        MockLocationService.startSingle(context, item)
+        runCatching { MockLocationService.startSingle(context, item) }
+            .onFailure { e ->
+                val msg = e.message ?: e.javaClass.simpleName
+                DiagnosticLogger.log("Controller", "startSingleLocation failed: $msg")
+                _snapshot.update { it.copy(isMockingLocation = false, isMockingRoute = false, lastError = msg) }
+                completePendingStart(EngineResult.Error("SERVICE_START_FAILED", msg))
+            }
     }
 
     fun startRoute(route: MockRouteItem) {
         liveRoute = route
         prefs.lastActiveKind = "route"
         prefs.lastActiveRouteId = route.id
-        MockLocationService.startRoute(context, route)
+        runCatching { MockLocationService.startRoute(context, route) }
+            .onFailure { e ->
+                val msg = e.message ?: e.javaClass.simpleName
+                DiagnosticLogger.log("Controller", "startRoute failed: $msg")
+                _snapshot.update { it.copy(isMockingLocation = false, isMockingRoute = false, lastError = msg) }
+                completePendingStart(EngineResult.Error("SERVICE_START_FAILED", msg))
+            }
     }
 
     fun toggleRoutePause() {

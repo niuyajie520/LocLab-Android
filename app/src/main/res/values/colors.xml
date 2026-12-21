@@ -31,4 +31,20 @@
     <color name="successBg">#E0F2F1</color>
     <color name="successText">#00695C</color>
     <color name="errorText">#C62828</color>
+
+    <!-- Google Pixel (Material 3) Light Palette -->
+    <color name="pixelPrimary">#0B57D0</color>
+    <color name="pixelOnPrimary">#FFFFFF</color>
+    <color name="pixelPrimaryContainer">#D3E3FD</color>
+    <color name="pixelOnPrimaryContainer">#041E49</color>
+    <color name="pixelSecondaryContainer">#C2E7FF</color>
+    <color name="pixelOnSecondaryContainer">#001D35</color>
+    <color name="pixelWindowBg">#F0F4F9</color>
+    <color name="pixelCardBg">#FFFFFF</color>
+    <color name="pixelSurfaceMuted">#E1E7F0</color>
+    <color name="pixelDivider">#DFE3EB</color>
+    <color name="pixelTextStrong">#1F1F1F</color>
+    <color name="pixelTextPrimary">#1F1F1F</color>
+    <color name="pixelTextSecondary">#444746</color>
+    <color name="pixelTextMuted">#747775</color>
 </resources>

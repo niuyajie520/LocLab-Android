@@ -30,6 +30,10 @@ class LocLabPrefs(context: Context) {
         get() = raw.getString(KEY_THEME_MODE, "system") ?: "system"
         set(value) = raw.edit().putString(KEY_THEME_MODE, value).apply()
 
+    var appSkin: String
+        get() = raw.getString(KEY_APP_SKIN, SKIN_CLASSIC) ?: SKIN_CLASSIC
+        set(value) = raw.edit().putString(KEY_APP_SKIN, value).apply()
+
     /** 设置里选的值，可能是 "auto"（国内高德、国外谷歌）。设置页和图层选择用它。 */
     var defaultMapSetting: String
         get() {
@@ -278,6 +282,10 @@ class LocLabPrefs(context: Context) {
         const val KEY_AUTH_REMEMBERED_NOROOT = "is_remember_auth_mock_loc_noroot"
         const val KEY_LANGUAGE = "default_language"
         const val KEY_THEME_MODE = "theme_mode"
+        const val KEY_APP_SKIN = "app_skin"
+        const val SKIN_CLASSIC = "classic"
+        const val SKIN_PIXEL = "pixel"
+        const val SKIN_PIXEL_DYNAMIC = "pixel_dynamic"
         const val KEY_DEFAULT_MAP = "default_map"
         const val KEY_MAP_AUTO_MIGRATED = "default_map_auto_migrated"
         const val MAP_AUTO = "auto"

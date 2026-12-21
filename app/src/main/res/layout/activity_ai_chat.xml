@@ -4,7 +4,7 @@
     android:id="@+id/drawer"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/windowBackground">
+    android:background="?attr/loclabWindowBg">
 
     <LinearLayout
         android:id="@+id/content"
@@ -16,12 +16,11 @@
             android:id="@+id/toolbar"
             android:layout_width="match_parent"
             android:layout_height="?attr/actionBarSize"
-            android:background="@color/colorPrimary"
-            android:theme="@style/ThemeOverlay.MaterialComponents.Dark.ActionBar"
+            android:background="?attr/loclabHeaderBg"
             app:navigationIcon="@drawable/ic_back"
-            app:subtitleTextColor="#CCFFFFFF"
+            app:subtitleTextColor="?attr/loclabHeaderSubText"
             app:title="@string/title_ai_assistant"
-            app:titleTextColor="@color/white" />
+            app:titleTextColor="?attr/loclabHeaderText" />
 
         <!-- 地图面板：AI 规划 / 启动的路线、设置的位置直接画在这里 -->
         <FrameLayout
@@ -52,7 +51,7 @@
                     android:padding="8dp"
                     android:scaleType="fitCenter"
                     android:src="@drawable/ic_route"
-                    app:tint="@color/colorPrimary" />
+                    app:tint="?attr/loclabPrimary" />
 
                 <ImageButton
                     android:id="@+id/btnMapFit"
@@ -64,7 +63,7 @@
                     android:padding="8dp"
                     android:scaleType="fitCenter"
                     android:src="@drawable/ic_target"
-                    app:tint="@color/colorPrimary" />
+                    app:tint="?attr/loclabPrimary" />
 
                 <ImageButton
                     android:id="@+id/btnMapHide"
@@ -76,7 +75,7 @@
                     android:padding="9dp"
                     android:scaleType="fitCenter"
                     android:src="@drawable/ic_close"
-                    app:tint="@color/textSecondary" />
+                    app:tint="?attr/loclabTextSecondary" />
             </LinearLayout>
 
             <TextView
@@ -94,7 +93,7 @@
                 android:paddingTop="4dp"
                 android:paddingEnd="10dp"
                 android:paddingBottom="4dp"
-                android:textColor="@color/textStrong"
+                android:textColor="?attr/loclabTextStrong"
                 android:textSize="12sp" />
         </FrameLayout>
 
@@ -129,7 +128,7 @@
                         android:layout_height="44dp"
                         android:importantForAccessibility="no"
                         android:src="@drawable/ic_ai"
-                        app:tint="@color/colorPrimary" />
+                        app:tint="?attr/loclabPrimary" />
 
                     <TextView
                         android:id="@+id/tvEmptyTitle"
@@ -137,7 +136,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="12dp"
                         android:text="@string/ai_empty_title"
-                        android:textColor="@color/textStrong"
+                        android:textColor="?attr/loclabTextStrong"
                         android:textSize="18sp"
                         android:textStyle="bold" />
 
@@ -149,7 +148,7 @@
                         android:gravity="center"
                         android:lineSpacingExtra="3dp"
                         android:text="@string/ai_empty_sub"
-                        android:textColor="@color/textMuted"
+                        android:textColor="?attr/loclabTextMuted"
                         android:textSize="13sp" />
 
                     <com.google.android.material.chip.ChipGroup
@@ -174,7 +173,7 @@
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:background="@color/cardBackground"
+            android:background="?attr/loclabCardBg"
             android:gravity="center_vertical"
             android:orientation="horizontal"
             android:padding="8dp">
@@ -194,8 +193,8 @@
                 android:paddingTop="8dp"
                 android:paddingEnd="14dp"
                 android:paddingBottom="8dp"
-                android:textColor="@color/textStrong"
-                android:textColorHint="@color/textMuted"
+                android:textColor="?attr/loclabTextStrong"
+                android:textColorHint="?attr/loclabTextMuted"
                 android:textSize="15sp" />
 
             <ImageButton
@@ -206,7 +205,7 @@
                 android:background="@drawable/bg_chat_send"
                 android:contentDescription="@string/ai_send"
                 android:src="@drawable/ic_send"
-                app:tint="@color/white" />
+                app:tint="?attr/loclabOnPrimary" />
         </LinearLayout>
     </LinearLayout>
 
@@ -216,7 +215,7 @@
         android:layout_width="300dp"
         android:layout_height="match_parent"
         android:layout_gravity="end"
-        android:background="@color/cardBackground"
+        android:background="?attr/loclabCardBg"
         android:clickable="true"
         android:focusable="true"
         android:orientation="vertical">
@@ -229,7 +228,7 @@
             android:paddingEnd="20dp"
             android:paddingBottom="8dp"
             android:text="@string/ai_conversations"
-            android:textColor="@color/textStrong"
+            android:textColor="?attr/loclabTextStrong"
             android:textSize="18sp"
             android:textStyle="bold" />
 
@@ -242,10 +241,10 @@
             android:layout_marginEnd="16dp"
             android:layout_marginBottom="8dp"
             android:text="@string/ai_new_chat"
-            android:textColor="@color/colorPrimary"
+            android:textColor="?attr/loclabPrimary"
             app:icon="@drawable/ic_add"
-            app:iconTint="@color/colorPrimary"
-            app:strokeColor="@color/colorPrimary" />
+            app:iconTint="?attr/loclabPrimary"
+            app:strokeColor="?attr/loclabPrimary" />
 
         <androidx.recyclerview.widget.RecyclerView
             android:id="@+id/rvConversations"

@@ -12,7 +12,7 @@
         android:id="@+id/etImportText"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:backgroundTint="@color/colorPrimary"
+        android:backgroundTint="?attr/loclabPrimary"
         android:gravity="top|start"
         android:hint="@string/dialog_import_hint"
         android:inputType="textMultiLine"
@@ -57,7 +57,7 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="12dp"
         android:text="@string/dialog_import_bullet_1"
-        android:textColor="@color/textMuted"
+        android:textColor="?attr/loclabTextMuted"
         android:textSize="12sp" />
 
     <TextView
@@ -65,7 +65,7 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="6dp"
         android:text="@string/dialog_import_bullet_2"
-        android:textColor="@color/textMuted"
+        android:textColor="?attr/loclabTextMuted"
         android:textSize="12sp" />
 
     <TextView
@@ -73,6 +73,6 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="6dp"
         android:text="@string/dialog_import_bullet_3"
-        android:textColor="@color/textMuted"
+        android:textColor="?attr/loclabTextMuted"
         android:textSize="12sp" />
 </LinearLayout>

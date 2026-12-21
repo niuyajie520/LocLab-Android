@@ -11,6 +11,7 @@ import androidx.preference.EditTextPreference
 import androidx.preference.ListPreference
 import androidx.preference.Preference
 import androidx.preference.PreferenceFragmentCompat
+import androidx.preference.PreferenceGroup
 import androidx.preference.SwitchPreferenceCompat
 import com.loclab.freelocation.BuildConfig
 import com.loclab.freelocation.LocLabApp
@@ -18,6 +19,7 @@ import com.loclab.freelocation.R
 import com.loclab.freelocation.data.store.LocLabPrefs
 import com.loclab.freelocation.databinding.ActivitySettingsBinding
 import com.loclab.freelocation.engine.RootShell
+import com.loclab.freelocation.ui.SkinManager
 import com.loclab.freelocation.util.AppDispatchers
 import com.loclab.freelocation.util.CacheCategory
 import com.loclab.freelocation.util.CacheManager
@@ -28,17 +30,28 @@ import kotlinx.coroutines.withContext
 class SettingsActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivitySettingsBinding
+    private var appliedSkin: String = ""
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        appliedSkin = SkinManager.applyToActivity(this)
         super.onCreate(savedInstanceState)
         binding = ActivitySettingsBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        SkinManager.applySystemBarAppearance(this, appliedSkin)
+        SkinManager.styleToolbar(binding.toolbar)
         binding.toolbar.setNavigationOnClickListener { finish() }
 
         if (savedInstanceState == null) {
             supportFragmentManager.beginTransaction()
                 .replace(R.id.settingsContainer, SettingsFragment())
                 .commit()
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (LocLabApp.from(this).prefs.appSkin != appliedSkin) {
+            recreate()
         }
     }
 }
@@ -92,6 +105,7 @@ class SettingsFragment : PreferenceFragmentCompat() {
     override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
         preferenceManager.sharedPreferencesName = LocLabPrefs.PREFS_NAME
         setPreferencesFromResource(R.xml.preferences, rootKey)
+        clearIconSpace(preferenceScreen)
 
         val app = LocLabApp.from(requireContext())
 
@@ -102,6 +116,15 @@ class SettingsFragment : PreferenceFragmentCompat() {
 
         findPreference<ListPreference>(LocLabPrefs.KEY_THEME_MODE)?.setOnPreferenceChangeListener { _, newValue ->
             app.applyTheme(newValue.toString())
+            true
+        }
+
+        findPreference<ListPreference>(LocLabPrefs.KEY_APP_SKIN)?.setOnPreferenceChangeListener { _, newValue ->
+            val next = newValue.toString()
+            if (next != app.prefs.appSkin) {
+                app.prefs.appSkin = next
+                activity?.recreate()
+            }
             true
         }
 
@@ -214,6 +237,17 @@ class SettingsFragment : PreferenceFragmentCompat() {
         findPreference<Preference>("data_import")?.setOnPreferenceClickListener {
             importLauncher.launch(arrayOf("application/json", "*/*"))
             true
+        }
+    }
+
+    private fun clearIconSpace(group: PreferenceGroup) {
+        group.isIconSpaceReserved = false
+        for (i in 0 until group.preferenceCount) {
+            val pref = group.getPreference(i)
+            pref.isIconSpaceReserved = false
+            if (pref is PreferenceGroup) {
+                clearIconSpace(pref)
+            }
         }
     }
 }

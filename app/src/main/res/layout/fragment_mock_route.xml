@@ -5,15 +5,16 @@
     android:layout_height="match_parent"
     android:orientation="vertical">
 
-    <!-- TARGET ROUTE Card matching 07-mock-route.png -->
-    <androidx.cardview.widget.CardView
+    <!-- TARGET ROUTE Card -->
+    <com.google.android.material.card.MaterialCardView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginStart="12dp"
         android:layout_marginEnd="12dp"
-        app:cardBackgroundColor="@color/cardBackground"
-        app:cardCornerRadius="4dp"
-        app:cardElevation="3dp">
+        app:cardBackgroundColor="?attr/loclabCardBg"
+        app:cardCornerRadius="?attr/loclabCardRadius"
+        app:cardElevation="?attr/loclabCardElevation"
+        app:strokeWidth="0dp">
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -26,7 +27,7 @@
                 android:layout_height="wrap_content"
                 android:text="@string/label_target_route"
                 android:textAllCaps="true"
-                android:textColor="@color/colorPrimary"
+                android:textColor="?attr/loclabPrimary"
                 android:textSize="13sp"
                 android:textStyle="bold" />
 
@@ -47,7 +48,7 @@
                     android:layout_height="22dp"
                     android:contentDescription="@null"
                     android:src="@drawable/ic_bullseye"
-                    app:tint="@color/colorPrimary" />
+                    app:tint="?attr/loclabPrimary" />
 
                 <TextView
                     android:id="@+id/tvStartPoint"
@@ -58,7 +59,7 @@
                     android:ellipsize="end"
                     android:maxLines="1"
                     android:text="@string/label_start_point"
-                    android:textColor="@color/textPrimary"
+                    android:textColor="?attr/loclabTextPrimary"
                     android:textSize="14sp"
                     android:textStyle="bold" />
             </LinearLayout>
@@ -97,7 +98,7 @@
                     android:layout_height="22dp"
                     android:contentDescription="@null"
                     android:src="@drawable/ic_pin"
-                    app:tint="@color/colorPrimary" />
+                    app:tint="?attr/loclabPrimary" />
 
                 <TextView
                     android:id="@+id/tvEndPoint"
@@ -108,7 +109,7 @@
                     android:ellipsize="end"
                     android:maxLines="1"
                     android:text="@string/label_end_point"
-                    android:textColor="@color/textPrimary"
+                    android:textColor="?attr/loclabTextPrimary"
                     android:textSize="14sp"
                     android:textStyle="bold" />
             </LinearLayout>
@@ -128,13 +129,13 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:max="1000"
-                    android:progressTint="@color/colorPrimary" />
+                    android:progressTint="?attr/loclabPrimary" />
 
                 <TextView
                     android:id="@+id/tvRouteProgress"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:textColor="@color/colorPrimary"
+                    android:textColor="?attr/loclabPrimary"
                     android:textSize="12sp"
                     android:textStyle="bold" />
             </LinearLayout>
@@ -165,7 +166,7 @@
                     android:paddingStart="12dp"
                     android:paddingEnd="12dp"
                     android:text="@string/action_pause"
-                    android:textColor="@color/colorPrimary"
+                    android:textColor="?attr/loclabPrimary"
                     android:textSize="12sp"
                     android:visibility="gone" />
 
@@ -188,7 +189,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="@string/label_sf"
-                        android:textColor="@color/colorPrimary"
+                        android:textColor="?attr/loclabPrimary"
                         android:textSize="12sp"
                         android:textStyle="bold" />
 
@@ -198,7 +199,7 @@
                         android:layout_marginStart="4dp"
                         android:contentDescription="@string/dialog_route_speed_title"
                         android:src="@drawable/ic_bike"
-                        app:tint="@color/colorPrimary" />
+                        app:tint="?attr/loclabPrimary" />
                 </LinearLayout>
 
                 <TextView
@@ -206,7 +207,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginStart="10dp"
                     android:text="@string/label_repeat"
-                    android:textColor="@color/colorPrimary"
+                    android:textColor="?attr/loclabPrimary"
                     android:textSize="12sp"
                     android:textStyle="bold" />
 
@@ -217,7 +218,7 @@
                     android:layout_marginStart="4dp" />
             </LinearLayout>
         </LinearLayout>
-    </androidx.cardview.widget.CardView>
+    </com.google.android.material.card.MaterialCardView>
 
     <!-- History Routes header -->
     <LinearLayout
@@ -234,7 +235,7 @@
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:text="@string/label_history_routes"
-            android:textColor="@color/textMuted"
+            android:textColor="?attr/loclabTextMuted"
             android:textSize="14sp" />
 
         <ImageButton
@@ -244,7 +245,7 @@
             android:background="?attr/selectableItemBackgroundBorderless"
             android:contentDescription="@string/hint_search_history"
             android:src="@drawable/ic_search"
-            app:tint="@color/textMuted" />
+            app:tint="?attr/loclabTextMuted" />
     </LinearLayout>
 
     <EditText

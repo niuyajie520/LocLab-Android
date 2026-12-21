@@ -188,6 +188,7 @@
     <!-- Settings -->
     <string name="pref_language">语言</string>
     <string name="pref_theme">外观模式</string>
+    <string name="pref_skin">界面皮肤</string>
     <string name="cat_mock_location">位置模拟</string>
     <string name="pref_default_map">地图样式</string>
     <string name="pref_custom_tile">自定义瓦片 URL</string>
@@ -197,7 +198,7 @@
     <string name="pref_amap_web_key_summary">选填，用于增强国内 POI 地点搜索</string>
     <string name="action_map_layer">切换图层</string>
     <string name="pref_pure_lsp">纯 LSPosed 模式</string>
-    <string name="pref_pure_lsp_summary">模块激活时保持 SELinux Enforcing 且不注册 TestProvider</string>
+    <string name="pref_pure_lsp_summary">模块激活时保持 SELinux Enforcing 且不注册 TestProvider；只对 LSPosed 作用域里勾选的 App 生效（Google 地图需同时勾选 Google Play 服务）</string>
     <string name="pref_interval">更新间隔 (ms)</string>
     <string name="pref_accuracy">GPS 精度 (m)</string>
     <string name="pref_drift">GPS 浮动</string>
@@ -359,4 +360,9 @@
     <string name="ai_route_road_km">路网 %1$s km</string>
     <string name="ai_route_line_km">%1$s km</string>
     <string name="ai_just_now">刚刚</string>
+    <string name="ai_web_search">允许 AI 联网搜索</string>
+    <string name="ai_web_search_desc">查小区精确街道门牌、景点游览动线与周边地标，显著提升国内定位与路线精准度</string>
+    <string name="ai_web_search_hint_native">当前服务商支持原生联网搜索（已自动接入，不支持时自动回退内置搜索）</string>
+    <string name="ai_web_search_hint_local">当前服务商接口不自带搜索开关，将使用内置免 Key 搜索兜底</string>
+    <string name="lsp_scope_empty_fallback">LSPosed 作用域里没有勾选任何 App，纯 LSPosed 模式不会生效，已改用系统模拟定位。想用隐身模式，请在 LSPosed 里勾选 Google 地图、Google Play 服务等目标 App。</string>
 </resources>

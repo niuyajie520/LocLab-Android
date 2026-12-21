@@ -3,17 +3,17 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/windowBackground"
+    android:background="?attr/loclabWindowBg"
     android:orientation="vertical">
 
     <androidx.appcompat.widget.Toolbar
         android:id="@+id/toolbar"
         android:layout_width="match_parent"
         android:layout_height="?attr/actionBarSize"
-        android:background="@color/colorPrimary"
+        android:background="?attr/loclabHeaderBg"
         app:navigationIcon="@drawable/ic_back"
         app:title="@string/title_root_diagnostics"
-        app:titleTextColor="@color/white" />
+        app:titleTextColor="?attr/loclabHeaderText" />
 
     <ScrollView
         android:layout_width="match_parent"
@@ -21,12 +21,13 @@
         android:layout_weight="1"
         android:padding="12dp">
 
-        <androidx.cardview.widget.CardView
+        <com.google.android.material.card.MaterialCardView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            app:cardBackgroundColor="@color/cardBackground"
-            app:cardCornerRadius="4dp"
-            app:cardElevation="2dp">
+            app:cardBackgroundColor="?attr/loclabCardBg"
+            app:cardCornerRadius="?attr/loclabCardRadius"
+            app:cardElevation="?attr/loclabCardElevation"
+            app:strokeWidth="0dp">
 
             <TextView
                 android:id="@+id/tvReport"
@@ -34,10 +35,10 @@
                 android:layout_height="wrap_content"
                 android:fontFamily="monospace"
                 android:padding="16dp"
-                android:textColor="@color/textStrong"
+                android:textColor="?attr/loclabTextStrong"
                 android:textIsSelectable="true"
                 android:textSize="12sp" />
-        </androidx.cardview.widget.CardView>
+        </com.google.android.material.card.MaterialCardView>
     </ScrollView>
 
     <LinearLayout
@@ -61,6 +62,6 @@
             android:layout_height="wrap_content"
             android:layout_marginStart="12dp"
             android:text="@string/action_copy_report"
-            android:textColor="@color/colorPrimary" />
+            android:textColor="?attr/loclabPrimary" />
     </LinearLayout>
 </LinearLayout>

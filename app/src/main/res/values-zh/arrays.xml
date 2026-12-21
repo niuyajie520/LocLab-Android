@@ -20,8 +20,18 @@
         <item>light</item>
         <item>dark</item>
     </string-array>
+    <string-array name="skin_entries">
+        <item>经典青绿</item>
+        <item>Pixel 蓝 (Material 3)</item>
+        <item>Pixel 动态取色 (Material You)</item>
+    </string-array>
+    <string-array name="skin_values">
+        <item>classic</item>
+        <item>pixel</item>
+        <item>pixel_dynamic</item>
+    </string-array>
     <string-array name="map_entries">
-        <item>智能默认（国内高德 · 国外谷歌）</item>
+        <item>智能默认（国内自动高德 · 国外谷歌）</item>
         <item>谷歌地图</item>
         <item>谷歌卫星混合图</item>
         <item>高德矢量地图 (GCJ-02)</item>

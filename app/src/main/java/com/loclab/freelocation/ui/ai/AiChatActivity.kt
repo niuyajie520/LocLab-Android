@@ -53,6 +53,7 @@ import com.loclab.freelocation.databinding.ItemChatMessageBinding
 import com.loclab.freelocation.databinding.ItemChatRouteBinding
 import com.loclab.freelocation.databinding.ItemConversationBinding
 import com.loclab.freelocation.ui.MainActivity
+import com.loclab.freelocation.ui.SkinManager
 import com.loclab.freelocation.ui.route.EditRouteActivity
 import com.loclab.freelocation.util.AppDispatchers
 import com.loclab.freelocation.util.OsmHelper
@@ -77,6 +78,7 @@ import kotlin.coroutines.resume
 class AiChatActivity : AppCompatActivity(), AiToolHost {
 
     private lateinit var binding: ActivityAiChatBinding
+    private var appliedSkin: String = ""
     private val adapter = ChatAdapter()
     private val convAdapter = ConversationAdapter()
     private var busy = false
@@ -84,6 +86,7 @@ class AiChatActivity : AppCompatActivity(), AiToolHost {
     private var focus: MapFocus? = null
     private val mapOverlays = mutableListOf<Overlay>()
     private var mapPoints: List<GeoPoint> = emptyList()
+    private var lastMapKey: String? = null
 
     /** 地图面板收起与否只是界面偏好，放在私有 prefs，不进 Xposed 读得到的 loclab_prefs。 */
     private val uiPrefs by lazy { getSharedPreferences("loclab_ai_ui", MODE_PRIVATE) }
@@ -92,10 +95,12 @@ class AiChatActivity : AppCompatActivity(), AiToolHost {
         set(v) { uiPrefs.edit().putBoolean("map_hidden", v).apply() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        appliedSkin = SkinManager.applyToActivity(this)
         super.onCreate(savedInstanceState)
         OsmHelper.ensureInitialized(this)
         binding = ActivityAiChatBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        SkinManager.applySystemBarAppearance(this, appliedSkin)
         AiChatSession.init(this)
 
         // 左上角返回：走系统返回分发，和手势/返回键行为一致；先收起键盘，避免第一下只关了输入法
@@ -106,6 +111,7 @@ class AiChatActivity : AppCompatActivity(), AiToolHost {
         }
         binding.toolbar.inflateMenu(R.menu.menu_ai_chat)
         binding.toolbar.setOnMenuItemClickListener(::onMenuItem)
+        SkinManager.styleToolbar(binding.toolbar)
 
         binding.rvMessages.layoutManager = LinearLayoutManager(this).apply { stackFromEnd = true }
         binding.rvMessages.adapter = adapter
@@ -221,6 +227,10 @@ class AiChatActivity : AppCompatActivity(), AiToolHost {
 
     override fun onResume() {
         super.onResume()
+        if (LocLabApp.from(this).prefs.appSkin != appliedSkin) {
+            recreate()
+            return
+        }
         binding.mapView.onResume()
     }
 
@@ -334,6 +344,7 @@ class AiChatActivity : AppCompatActivity(), AiToolHost {
 
     private fun setupMap() {
         val map = binding.mapView
+        lastMapKey = OsmHelper.resolveEffectiveMapKey(this)
         OsmHelper.configureMap(this, map)
         map.zoomController.setVisibility(CustomZoomButtonsController.Visibility.NEVER)
         map.setMultiTouchControls(true)
@@ -366,11 +377,26 @@ class AiChatActivity : AppCompatActivity(), AiToolHost {
             map.invalidate()
             return
         }
+        val (targetLat, targetLng) = when (f) {
+            is MapFocus.Route -> f.plan.points.firstOrNull()?.let { it.latitude to it.longitude } ?: (null to null)
+            is MapFocus.Point -> f.lat to f.lng
+        }
+        if (targetLat != null && targetLng != null) {
+            val desiredKey = OsmHelper.resolveEffectiveMapKey(this, targetLat, targetLng)
+            if (desiredKey != lastMapKey) {
+                lastMapKey = desiredKey
+                OsmHelper.configureMap(this, map, targetLat, targetLng)
+            }
+        }
         when (f) {
             is MapFocus.Route -> {
                 val pts = f.plan.points.map { OsmHelper.wgs84ToMapGeoPoint(this, it.latitude, it.longitude) }
                 if (pts.isEmpty()) return
-                val color = ContextCompat.getColor(this, if (f.started) R.color.colorPrimary else R.color.colorAccent)
+                val color = SkinManager.resolveColor(
+                    this,
+                    if (f.started) R.attr.loclabPrimary else R.attr.loclabPrimaryContainer,
+                    if (f.started) R.color.colorPrimary else R.color.colorAccent
+                )
                 val line = Polyline(map).apply {
                     setPoints(pts)
                     outlinePaint.color = color
@@ -378,8 +404,8 @@ class AiChatActivity : AppCompatActivity(), AiToolHost {
                 }
                 map.overlays.add(line)
                 mapOverlays += line
-                addPin(pts.first(), f.plan.startName.ifBlank { getString(R.string.label_start_point) }, R.color.colorPrimary)
-                if (pts.size > 1) addPin(pts.last(), f.plan.endName.ifBlank { getString(R.string.label_end_point) }, R.color.errorText)
+                addPinColor(pts.first(), f.plan.startName.ifBlank { getString(R.string.label_start_point) }, SkinManager.resolveColor(this, R.attr.loclabPrimary, R.color.colorPrimary))
+                if (pts.size > 1) addPinColor(pts.last(), f.plan.endName.ifBlank { getString(R.string.label_end_point) }, ContextCompat.getColor(this, R.color.errorText))
                 mapPoints = pts
                 val km = f.plan.roadKm ?: f.plan.distanceKm
                 val state = getString(if (f.started) R.string.ai_route_started else R.string.ai_route_pending)
@@ -387,7 +413,7 @@ class AiChatActivity : AppCompatActivity(), AiToolHost {
             }
             is MapFocus.Point -> {
                 val gp = OsmHelper.wgs84ToMapGeoPoint(this, f.lat, f.lng)
-                addPin(gp, f.name, R.color.colorPrimary)
+                addPinColor(gp, f.name, SkinManager.resolveColor(this, R.attr.loclabPrimary, R.color.colorPrimary))
                 mapPoints = listOf(gp)
                 binding.tvMapCaption.text = f.name.ifBlank { String.format(Locale.US, "%.5f, %.5f", f.lat, f.lng) }
             }
@@ -396,10 +422,10 @@ class AiChatActivity : AppCompatActivity(), AiToolHost {
         map.invalidate()
     }
 
-    private fun addPin(gp: GeoPoint, title: String, colorRes: Int) {
+    private fun addPinColor(gp: GeoPoint, title: String, color: Int) {
         val map = binding.mapView
         val pin = ContextCompat.getDrawable(this, R.drawable.ic_pin)?.mutate()?.apply {
-            setTint(ContextCompat.getColor(this@AiChatActivity, colorRes))
+            setTint(color)
         }
         val m = Marker(map).apply {
             position = gp
@@ -606,7 +632,7 @@ class AiChatActivity : AppCompatActivity(), AiToolHost {
                     tv.text = item.text
                     lp.gravity = Gravity.END
                     tv.setBackgroundResource(R.drawable.bg_bubble_user)
-                    tv.setTextColor(ContextCompat.getColor(ctx, R.color.white))
+                    tv.setTextColor(SkinManager.resolveColor(ctx, R.attr.loclabOnPrimary, R.color.white))
                     tv.textSize = 15f
                     tv.setPadding(dp(ctx, 12), dp(ctx, 8), dp(ctx, 12), dp(ctx, 8))
                 }
@@ -614,7 +640,7 @@ class AiChatActivity : AppCompatActivity(), AiToolHost {
                     tv.text = formatMarkdown(item.text)
                     lp.gravity = Gravity.START
                     tv.setBackgroundResource(R.drawable.bg_bubble_ai)
-                    tv.setTextColor(ContextCompat.getColor(ctx, R.color.textStrong))
+                    tv.setTextColor(SkinManager.resolveColor(ctx, R.attr.loclabTextStrong, R.color.textStrong))
                     tv.textSize = 15f
                     tv.setPadding(dp(ctx, 12), dp(ctx, 8), dp(ctx, 12), dp(ctx, 8))
                 }

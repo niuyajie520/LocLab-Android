@@ -13,11 +13,11 @@
             android:id="@+id/toolbar"
             android:layout_width="match_parent"
             android:layout_height="?attr/actionBarSize"
-            android:background="@color/colorPrimary"
-            android:elevation="4dp"
+            android:background="?attr/loclabHeaderBg"
+            android:elevation="?attr/loclabCardElevation"
             app:navigationIcon="@drawable/ic_back"
             app:title="@string/title_select_location"
-            app:titleTextColor="@color/white" />
+            app:titleTextColor="?attr/loclabHeaderText" />
 
         <FrameLayout
             android:layout_width="match_parent"
@@ -31,13 +31,15 @@
                 android:layout_height="match_parent" />
 
             <!-- Floating search bar -->
-            <androidx.cardview.widget.CardView
+            <com.google.android.material.card.MaterialCardView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_margin="12dp"
-                app:cardBackgroundColor="@color/cardBackground"
-                app:cardCornerRadius="4dp"
-                app:cardElevation="4dp">
+                app:cardBackgroundColor="?attr/loclabCardBg"
+                app:cardCornerRadius="?attr/loclabCardRadius"
+                app:cardElevation="?attr/loclabCardElevation"
+                app:strokeColor="?attr/loclabDivider"
+                app:strokeWidth="1dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -57,6 +59,8 @@
                         android:imeOptions="actionSearch"
                         android:inputType="text"
                         android:singleLine="true"
+                        android:textColor="?attr/loclabTextStrong"
+                        android:textColorHint="?attr/loclabTextMuted"
                         android:textSize="14sp" />
 
                     <ImageButton
@@ -66,7 +70,7 @@
                         android:background="?attr/selectableItemBackgroundBorderless"
                         android:contentDescription="@string/hint_search_map"
                         android:src="@drawable/ic_search"
-                        app:tint="@color/colorPrimary" />
+                        app:tint="?attr/loclabPrimary" />
 
                     <ImageButton
                         android:id="@+id/btnManualCoords"
@@ -75,7 +79,7 @@
                         android:background="?attr/selectableItemBackgroundBorderless"
                         android:contentDescription="@string/action_manual_input"
                         android:src="@drawable/ic_edit"
-                        app:tint="@color/colorPrimary" />
+                        app:tint="?attr/loclabPrimary" />
 
                     <ImageButton
                         android:id="@+id/btnMapLayer"
@@ -84,9 +88,9 @@
                         android:background="?attr/selectableItemBackgroundBorderless"
                         android:contentDescription="@string/action_map_layer"
                         android:src="@drawable/ic_map"
-                        app:tint="@color/colorPrimary" />
+                        app:tint="?attr/loclabPrimary" />
                 </LinearLayout>
-            </androidx.cardview.widget.CardView>
+            </com.google.android.material.card.MaterialCardView>
 
             <!-- Fixed center pin crosshair -->
             <ImageView
@@ -96,17 +100,19 @@
                 android:layout_marginBottom="19dp"
                 android:contentDescription="@null"
                 android:src="@drawable/ic_crosshair"
-                app:tint="@color/colorPrimary" />
+                app:tint="?attr/loclabPrimary" />
 
             <!-- Bottom coordinates summary bar -->
-            <androidx.cardview.widget.CardView
+            <com.google.android.material.card.MaterialCardView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_gravity="bottom"
                 android:layout_margin="12dp"
-                app:cardBackgroundColor="@color/cardBackground"
-                app:cardCornerRadius="6dp"
-                app:cardElevation="4dp">
+                app:cardBackgroundColor="?attr/loclabCardBg"
+                app:cardCornerRadius="?attr/loclabCardRadius"
+                app:cardElevation="?attr/loclabCardElevation"
+                app:strokeColor="?attr/loclabDivider"
+                app:strokeWidth="1dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -121,7 +127,7 @@
                         android:id="@+id/tvPickedCoords"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:textColor="@color/colorPrimary"
+                        android:textColor="?attr/loclabPrimary"
                         android:textSize="14sp"
                         android:textStyle="bold" />
 
@@ -132,10 +138,10 @@
                         android:layout_marginTop="2dp"
                         android:ellipsize="end"
                         android:maxLines="2"
-                        android:textColor="@color/textSecondary"
+                        android:textColor="?attr/loclabTextSecondary"
                         android:textSize="12sp" />
                 </LinearLayout>
-            </androidx.cardview.widget.CardView>
+            </com.google.android.material.card.MaterialCardView>
         </FrameLayout>
     </LinearLayout>
 
@@ -147,7 +153,7 @@
         android:layout_margin="20dp"
         android:contentDescription="@string/action_confirm"
         android:src="@drawable/ic_check"
-        app:backgroundTint="@color/colorPrimary"
-        app:tint="@color/white" />
+        app:backgroundTint="?attr/loclabFabBg"
+        app:tint="?attr/loclabFabIcon" />
 
 </androidx.coordinatorlayout.widget.CoordinatorLayout>

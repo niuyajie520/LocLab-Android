@@ -21,6 +21,7 @@ import com.loclab.freelocation.util.DiagnosticLogger
 import com.loclab.freelocation.util.GeoMath
 import com.loclab.freelocation.util.OsmHelper
 import com.loclab.freelocation.util.OsrmRouteHelper
+import com.loclab.freelocation.xposed.LocLabXposedStatus
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
@@ -28,6 +29,7 @@ import java.io.RandomAccessFile
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
+import kotlin.math.abs
 
 /** 工具执行时需要界面配合的地方（弹授权确认框等）。 */
 interface AiToolHost {
@@ -39,12 +41,22 @@ interface AiToolHost {
  * 给模型的工具清单 + 执行器。每个工具返回一段 JSON 字符串作为 tool message 回给模型。
  * 坐标对外一律 WGS-84；模型拿到高德/腾讯坐标时用 coord_system=gcj02，百度坐标用 bd09。
  */
-class AiTools(private val context: Context, private val host: AiToolHost) {
+class AiTools(
+    private val context: Context,
+    private val host: AiToolHost,
+    private val webSearchEnabled: Boolean = true
+) {
 
     private val app get() = LocLabApp.from(context)
 
     fun schemas(): JSONArray = JSONArray().apply {
         put(fn("get_status", "读取当前模拟状态：是否在模拟定位/路线/WiFi、当前坐标、路线进度、运行模式、摇杆和基站开关。", obj()))
+        if (webSearchEnabled) {
+            put(fn("web_search", "联网搜索公开网页，用于查小区/店铺的真实所在区和街道门牌号、周边公交站/道路、或真实步行/自驾/游览路线攻略。",
+                obj(req("query"),
+                    "query" to str("搜索关键词，例如 \"杭州市示例花园小区 地址 街道\""),
+                    "limit" to int("返回条数，默认 5，最多 8"))))
+        }
         put(fn("geocode", "把地名或地址解析成 WGS-84 坐标。用户说地名时先调用它。",
             obj(req("query"), "query" to str("地名或地址，例如 \"上海外滩\"、\"Eiffel Tower\""))))
         put(fn("reverse_geocode", "把坐标解析成地址。",
@@ -71,7 +83,8 @@ class AiTools(private val context: Context, private val host: AiToolHost) {
                 "name" to str("路线名称，可选，比如“西湖 → 千岛湖”"),
                 "speed_kmh" to num("按这个速度估算用时，可选"),
                 "duration_hours" to num("希望全程用时（小时），可选"),
-                "arrive_at" to str("希望到达的时间，HH:mm（今天，已过则明天）或 yyyy-MM-dd HH:mm，可选")
+                "arrive_at" to str("希望到达的时间，HH:mm（今天，已过则明天）或 yyyy-MM-dd HH:mm，可选"),
+                "alternative_index" to int("备选路线序号：0=默认推荐，1或2=尝试另一条真实道路路线，可选")
             )))
         put(fn("start_route", "沿路线移动模拟。优先给 plan_id（来自 plan_route，沿用规划好的路网和参数）；否则给 points（至少 2 个点，按顺序）或已保存路线的 route_id。给 duration_hours 或 arrive_at 时自动算速度，让模拟按时到达。",
             obj(
@@ -124,6 +137,7 @@ class AiTools(private val context: Context, private val host: AiToolHost) {
         return try {
             when (name) {
                 "get_status" -> getStatus()
+                "web_search" -> webSearch(args)
                 "geocode" -> geocode(args)
                 "reverse_geocode" -> reverseGeocode(args)
                 "set_location" -> setLocation(args)
@@ -171,22 +185,118 @@ class AiTools(private val context: Context, private val host: AiToolHost) {
             }
             put("joystick", s.joystickActive)
             put("cells_mock", s.cellsMockEnabled)
+            val delivery = app.controller.deliveryModeSummary()
+            put("delivery_mode", delivery)
+            if (delivery == "pure_lsp") {
+                put("hooked_apps", JSONArray(app.controller.pureLspHookedApps().toList()))
+            }
             put("root_status", s.rootStatusSummary)
             s.lastError?.let { put("last_error", it) }
         }.toString()
     }
 
-    private suspend fun geocode(args: JSONObject): String {
+    private fun deepSeekSearchKey(): String? = AiConfig(context).apiKeyOf("deepseek").ifBlank { null }
+
+    private suspend fun webSearch(args: JSONObject): String {
+        if (!webSearchEnabled) return err("用户未开启 AI 联网搜索")
         val q = args.getString("query").trim()
-        val ll = OsmHelper.forwardGeocode(context, q) ?: return err("找不到地点: $q")
-        val addr = OsmHelper.reverseGeocode(context, ll.first, ll.second)
+        val limit = args.optInt("limit", 5).coerceIn(1, 8)
+        val dsKey = deepSeekSearchKey()
+        val results = withContext(AppDispatchers.io) { WebSearchHelper.search(q, limit, dsKey) }
+        if (results.isEmpty()) return err("未搜到相关网页结果: $q")
         return JSONObject().apply {
             put("ok", true)
-            put("lat", round6(ll.first))
-            put("lng", round6(ll.second))
-            put("coord_system", "wgs84")
-            addr?.let { put("address", it.first); put("city", it.second); put("country", it.third) }
+            put("engine", results.first().engine)
+            put("results", JSONArray().apply {
+                results.forEach { r ->
+                    put(JSONObject().apply {
+                        put("title", r.title)
+                        put("snippet", r.snippet)
+                        put("url", r.url)
+                    })
+                }
+            })
         }.toString()
+    }
+
+    private fun hasCjk(s: String): Boolean = s.any { it.code in 0x4E00..0x9FFF }
+
+    private suspend fun geocode(args: JSONObject): String {
+        val q = args.getString("query").trim()
+        var candidates = OsmHelper.forwardGeocodeCandidates(context, q, limit = 5)
+        var refinedViaWeb: String? = null
+        if (webSearchEnabled && hasCjk(q) && (candidates.isEmpty() || !candidates.first().precise)) {
+            val dsKey = deepSeekSearchKey()
+            val webHits = withContext(AppDispatchers.io) {
+                WebSearchHelper.search("$q 具体地址 街道 门牌", 4, dsKey)
+            }
+            val streetAddr = extractStreetAddress(webHits)
+            if (streetAddr != null) {
+                val regionPrefix = OsmHelper.extractChineseRegionPrefix(q)
+                val refinedQuery = if (regionPrefix != null && !streetAddr.contains(regionPrefix.take(2))) {
+                    "$regionPrefix$streetAddr"
+                } else {
+                    streetAddr
+                }
+                val refined = OsmHelper.forwardGeocodeCandidates(context, refinedQuery, limit = 3)
+                val preciseHit = refined.firstOrNull { it.precise }
+                if (preciseHit != null) {
+                    refinedViaWeb = refinedQuery
+                    candidates = (listOf(preciseHit) + refined.filter { it !== preciseHit } + candidates)
+                        .distinctBy { "${round6(it.lat)},${round6(it.lng)}" }
+                        .take(5)
+                } else if (candidates.isEmpty() && refined.isNotEmpty()) {
+                    refinedViaWeb = refinedQuery
+                    candidates = refined
+                }
+            }
+        }
+        if (candidates.isEmpty()) {
+            return if (hasCjk(q) && app.prefs.amapWebKey.isBlank()) {
+                err("找不到「$q」。可尝试补充城市/区县名称或使用 web_search 查具体街道门牌后重试；如仍失败，也可在地图上直接选点或填写高德 Web Key。")
+            } else {
+                err("找不到地点: $q")
+            }
+        }
+        candidates.forEach { rememberGeocodedWgs84(it.lat, it.lng) }
+        val best = candidates.first()
+        return JSONObject().apply {
+            put("ok", true)
+            put("lat", round6(best.lat))
+            put("lng", round6(best.lng))
+            put("coord_system", "wgs84")
+            put("name", best.name)
+            put("address", best.address)
+            put("source", best.source)
+            put("coord_converted", best.coordConverted)
+            put("precise", best.precise)
+            if (refinedViaWeb != null) put("refined_via_web", refinedViaWeb)
+            put("coord_note", "以上坐标已统一为 WGS-84，传给 set_location / plan_route 时必须用 coord_system=wgs84，禁止再按 gcj02 转换")
+            if (!best.precise) {
+                put("warning", "仅匹配到粗粒度区域（非精确小区/门牌），建议先用 web_search 查具体街道门牌再 geocode，或提醒用户核对/地图选点")
+            }
+            put("candidates", JSONArray().apply {
+                candidates.forEach { c ->
+                    put(JSONObject().apply {
+                        put("lat", round6(c.lat))
+                        put("lng", round6(c.lng))
+                        put("name", c.name)
+                        put("address", c.address)
+                        put("source", c.source)
+                        put("precise", c.precise)
+                    })
+                }
+            })
+        }.toString()
+    }
+
+    private fun extractStreetAddress(results: List<WebSearchHelper.SearchResult>): String? {
+        for (r in results) {
+            val text = "${r.title} ${r.snippet}"
+            val m = STREET_ADDR_RE.find(text)
+            if (m != null) return m.value
+        }
+        return null
     }
 
     private suspend fun reverseGeocode(args: JSONObject): String {
@@ -220,8 +330,18 @@ class AiTools(private val context: Context, private val host: AiToolHost) {
         }
         preflight()?.let { return err(it) }
         app.prefs.selectedLocationId = item.id
-        app.controller.startSingleLocation(item)
-        return JSONObject().apply { put("ok", true); put("started", locJson(item)) }.toString()
+        return when (val res = app.controller.startSingleAndAwait(item)) {
+            is EngineResult.Ok -> JSONObject().apply {
+                put("ok", true)
+                put("started", locJson(item))
+                val delivery = app.controller.deliveryModeSummary()
+                put("delivery_mode", delivery)
+                if (delivery == "pure_lsp") {
+                    put("hooked_apps", JSONArray(app.controller.pureLspHookedApps().toList()))
+                }
+            }.toString()
+            is EngineResult.Error -> err("定位模拟启动失败（${res.code}）：${res.message}")
+        }
     }
 
     private suspend fun startRoute(callArgs: JSONObject): String {
@@ -277,6 +397,9 @@ class AiTools(private val context: Context, private val host: AiToolHost) {
             }
         }
         val pts = base.allPoints()
+        if (GeoMath.totalDistanceMeters(pts) < 5.0) {
+            return err("起点和终点距离过近（< 5m），请用 set_location 或重新确认地点坐标")
+        }
         val k = GeoMath.cornerWeightedLength(pts)
         val speedMps = if (target != null) solveSpeed(k, target) else baseSpeed
 
@@ -284,16 +407,26 @@ class AiTools(private val context: Context, private val host: AiToolHost) {
         if (route.id == 0L) {
             val id = withContext(AppDispatchers.io) { app.db.insertRoute(route) }
             route = route.copy(id = id)
+        } else {
+            withContext(AppDispatchers.io) { app.db.updateRoute(route) }
         }
         preflight()?.let { return err(it) }
         app.prefs.selectedRouteId = route.id
-        app.controller.startRoute(route)
+        val startRes = app.controller.startRouteAndAwait(route)
+        if (startRes is EngineResult.Error) {
+            return err("定位模拟启动失败（${startRes.code}）：${startRes.message}")
+        }
+        val delivery = app.controller.deliveryModeSummary()
         val out = JSONObject().apply {
             put("ok", true)
             put("route_id", route.id)
             put("name", route.name)
             put("points", pts.size)
             put("repeat", route.repeat)
+            put("delivery_mode", delivery)
+            if (delivery == "pure_lsp") {
+                put("hooked_apps", JSONArray(app.controller.pureLspHookedApps().toList()))
+            }
             putTiming(this, pts, k, speedMps)
             val source = built?.source ?: plan?.source
             source?.let { put("source", it) }
@@ -318,6 +451,9 @@ class AiTools(private val context: Context, private val host: AiToolHost) {
         val baseSpeed = speedArg ?: profile?.let { defaultSpeedMps(it) } ?: app.prefs.routeSpeedMps
         val target = targetSeconds(args)
         val b = buildRoute(args, profile, baseSpeed)
+        if (GeoMath.totalDistanceMeters(b.points) < 5.0) {
+            return err("起点和终点距离过近（< 5m），请用 set_location 或重新确认地点坐标")
+        }
         val k = GeoMath.cornerWeightedLength(b.points)
         val speedMps = if (target != null) solveSpeed(k, target) else baseSpeed
         val out = JSONObject().apply {
@@ -325,6 +461,10 @@ class AiTools(private val context: Context, private val host: AiToolHost) {
             put("started", false)
             put("source", b.source)
             put("points", b.points.size)
+            if (b.source == "straight") {
+                put("is_straight_fallback", true)
+                put("warning", "路网服务不可用，当前路线已回退为直线！请明确告知用户，建议稍后重试或在设置中填写免费高德 Web Key。")
+            }
             b.roadDistanceM?.let { put("road_distance_km", round1(it / 1000)) }
             b.routerSec?.let { if (it > 0) put("router_estimate_hours", round2(it / 3600)) }
             putTiming(this, b.points, k, speedMps)
@@ -397,16 +537,25 @@ class AiTools(private val context: Context, private val host: AiToolHost) {
         val sys = CoordSystem.fromPref(args.optString("coord_system", "wgs84"))
         val pts = (0 until arr.length()).map { i ->
             val p = arr.getJSONObject(i)
-            val (lat, lng) = CoordTransform.toWgs84(p.getDouble("lat"), p.getDouble("lng"), sys)
+            val rawLat = p.getDouble("lat")
+            val rawLng = p.getDouble("lng")
+            val effectiveSys = if (sys == CoordSystem.GCJ02 && isRecentGeocodedWgs84(rawLat, rawLng)) {
+                CoordSystem.WGS84
+            } else {
+                sys
+            }
+            val (lat, lng) = CoordTransform.toWgs84(rawLat, rawLng, effectiveSys)
             checkLatLng(lat, lng)
             RoutePoint(lat, lng)
         }
         require(pts.size >= 2) { "路线至少需要 2 个点" }
         if (!args.optBoolean("snap_to_roads", true)) return BuiltRoute(pts, null, null, "straight", null)
+        val altIdx = args.optInt("alternative_index", 0).coerceAtLeast(0)
         if (profile != null) {
-            val key = profile + "|" + pts.joinToString(";") { String.format(Locale.US, "%.5f,%.5f", it.latitude, it.longitude) }
+            val amapKey = app.prefs.amapWebKey
+            val key = "$profile|$altIdx|${amapKey.isNotBlank()}|" + pts.joinToString(";") { String.format(Locale.US, "%.5f,%.5f", it.latitude, it.longitude) }
             cachedPlan?.let { (k, v) -> if (k == key) return v }
-            val plan = withContext(AppDispatchers.io) { OsrmRouteHelper.planRoute(pts, profile) }
+            val plan = withContext(AppDispatchers.io) { OsrmRouteHelper.planRoute(pts, profile, amapKey, altIdx) }
             return plan.fold(
                 onSuccess = { r ->
                     BuiltRoute(r.points, r.distanceMeters, r.routerDurationSec, r.source, r.note).also { cachedPlan = key to it }
@@ -612,7 +761,9 @@ class AiTools(private val context: Context, private val host: AiToolHost) {
         if (mode == RunMode.ROOT) {
             val env = withContext(AppDispatchers.io) { RootShell.detectEnvironment() }
             app.controller.updateRootStatus(env.summaryLine())
-            return if (env.hasRootAccess) null else "ROOT 不可用（${env.summaryLine()}），请切换到免 ROOT 模式或检查 ROOT 授权。"
+            val pureLspReady = app.prefs.pureLspStealth && LocLabXposedStatus.isModuleActive()
+            return if (env.hasRootAccess || pureLspReady) null
+            else "ROOT 不可用（${env.summaryLine()}），请切换到免 ROOT 模式或检查 ROOT 授权。"
         }
         if (!NoRootMockEngine.isMockLocationPermitted(context)) {
             return "LocLab 还不是系统的“模拟位置信息应用”。请用户到 开发者选项 → 选择模拟位置信息应用 → 选 LocLab。"
@@ -627,8 +778,15 @@ class AiTools(private val context: Context, private val host: AiToolHost) {
 
     private fun readWgs(args: JSONObject): Pair<Double, Double> {
         if (!args.has("lat") || !args.has("lng")) throw IllegalArgumentException("需要 lat 和 lng")
+        val rawLat = args.getDouble("lat")
+        val rawLng = args.getDouble("lng")
         val sys = CoordSystem.fromPref(args.optString("coord_system", "wgs84"))
-        val (lat, lng) = CoordTransform.toWgs84(args.getDouble("lat"), args.getDouble("lng"), sys)
+        val effectiveSys = if (sys == CoordSystem.GCJ02 && isRecentGeocodedWgs84(rawLat, rawLng)) {
+            CoordSystem.WGS84
+        } else {
+            sys
+        }
+        val (lat, lng) = CoordTransform.toWgs84(rawLat, rawLng, effectiveSys)
         checkLatLng(lat, lng)
         return lat to lng
     }
@@ -699,5 +857,27 @@ class AiTools(private val context: Context, private val host: AiToolHost) {
         /** 最近一次路网规划，plan_route 之后 start_route 同样的点和方式直接复用，不再请求一次。 */
         @Volatile
         private var cachedPlan: Pair<String, BuiltRoute>? = null
+
+        private const val RECENT_GEO_CAP = 64
+        private val STREET_ADDR_RE = Regex(
+            """[\u4e00-\u9fff]{1,6}(?:区|县)[\u4e00-\u9fff0-9]{2,14}(?:大道|大街|东路|西路|南路|北路|中路|路|街|巷)(?:[0-9]+号)?"""
+        )
+        private val recentGeocoded = LinkedHashMap<String, Pair<Double, Double>>(32, 0.75f, true)
+
+        @Synchronized
+        internal fun rememberGeocodedWgs84(lat: Double, lng: Double) {
+            val key = String.format(Locale.US, "%.5f,%.5f", lat, lng)
+            recentGeocoded[key] = lat to lng
+            while (recentGeocoded.size > RECENT_GEO_CAP) {
+                recentGeocoded.remove(recentGeocoded.keys.first())
+            }
+        }
+
+        @Synchronized
+        internal fun isRecentGeocodedWgs84(lat: Double, lng: Double): Boolean {
+            return recentGeocoded.values.any { (rLat, rLng) ->
+                abs(lat - rLat) < 1e-4 && abs(lng - rLng) < 1e-4
+            }
+        }
     }
 }

@@ -29,7 +29,7 @@
             android:layout_height="wrap_content"
             android:ellipsize="end"
             android:maxLines="1"
-            android:textColor="@color/textStrong"
+            android:textColor="?attr/loclabTextStrong"
             android:textSize="14sp"
             android:textStyle="bold" />
 
@@ -39,7 +39,7 @@
             android:layout_height="wrap_content"
             android:ellipsize="end"
             android:maxLines="1"
-            android:textColor="@color/textMuted"
+            android:textColor="?attr/loclabTextMuted"
             android:textSize="12sp" />
     </LinearLayout>
 

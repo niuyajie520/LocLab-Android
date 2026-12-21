@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.LocLab.Pixel" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="colorPrimary">@color/pixelPrimary</item>
+        <item name="colorOnPrimary">@color/pixelOnPrimary</item>
+        <item name="colorPrimaryContainer">@color/pixelPrimaryContainer</item>
+        <item name="colorOnPrimaryContainer">@color/pixelOnPrimaryContainer</item>
+        <item name="colorSecondary">@color/pixelPrimary</item>
+        <item name="colorOnSecondary">@color/pixelOnPrimary</item>
+        <item name="colorSecondaryContainer">@color/pixelSecondaryContainer</item>
+        <item name="colorOnSecondaryContainer">@color/pixelOnSecondaryContainer</item>
+        <item name="colorSurface">@color/pixelWindowBg</item>
+        <item name="colorSurfaceContainerLowest">@color/pixelWindowBg</item>
+        <item name="colorSurfaceContainerLow">@color/pixelCardBg</item>
+        <item name="colorSurfaceContainer">@color/pixelCardBg</item>
+        <item name="colorSurfaceContainerHigh">@color/pixelSurfaceMuted</item>
+        <item name="colorOnSurface">@color/pixelTextStrong</item>
+        <item name="colorOnSurfaceVariant">@color/pixelTextSecondary</item>
+        <item name="colorOutlineVariant">@color/pixelDivider</item>
+        <item name="android:windowBackground">?attr/colorSurface</item>
+        <item name="android:statusBarColor">?attr/colorSurface</item>
+        <item name="android:navigationBarColor">?attr/colorSurface</item>
+        <item name="preferenceTheme">@style/PreferenceThemeOverlay</item>
+
+        <!-- Semantic skin tokens: Pixel Material 3 (Dark contrast overrides) -->
+        <item name="loclabPrimary">?attr/colorPrimary</item>
+        <item name="loclabOnPrimary">?attr/colorOnPrimary</item>
+        <item name="loclabPrimaryContainer">?attr/colorPrimaryContainer</item>
+        <item name="loclabOnPrimaryContainer">?attr/colorOnPrimaryContainer</item>
+        <item name="loclabSecondaryContainer">?attr/colorSecondaryContainer</item>
+        <item name="loclabOnSecondaryContainer">?attr/colorOnSecondaryContainer</item>
+        <item name="loclabWindowBg">?attr/colorSurface</item>
+        <item name="loclabCardBg">?attr/colorSurfaceContainer</item>
+        <item name="loclabSurfaceMuted">?attr/colorSurfaceContainerHigh</item>
+        <item name="loclabDivider">?attr/colorOutlineVariant</item>
+        <item name="loclabHeaderBg">?attr/colorSurface</item>
+        <item name="loclabHeaderText">?attr/colorOnSurface</item>
+        <item name="loclabHeaderSubText">?attr/colorOnSurfaceVariant</item>
+        <item name="loclabFabBg">?attr/colorPrimaryContainer</item>
+        <item name="loclabFabIcon">?attr/colorOnPrimaryContainer</item>
+        <item name="loclabNavSelectedBg">?attr/colorSecondaryContainer</item>
+        <item name="loclabNavSelectedText">?attr/colorOnSecondaryContainer</item>
+        <item name="loclabTextPrimary">?attr/colorOnSurface</item>
+        <item name="loclabTextStrong">?attr/colorOnSurface</item>
+        <item name="loclabTextSecondary">?attr/colorOnSurfaceVariant</item>
+        <item name="loclabTextMuted">?attr/colorOnSurfaceVariant</item>
+        <item name="loclabCardRadius">24dp</item>
+        <item name="loclabCardElevation">0dp</item>
+        <item name="loclabItemCardRadius">20dp</item>
+        <item name="loclabItemCardElevation">0dp</item>
+        <item name="loclabButtonAllCaps">false</item>
+        <item name="loclabDrawerHeaderBg">@drawable/bg_drawer_header_pixel</item>
+        <item name="loclabDrawerItemBg">@drawable/drawer_item_bg_pixel</item>
+    </style>
+</resources>

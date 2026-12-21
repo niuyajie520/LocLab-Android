@@ -188,6 +188,7 @@
     <!-- Settings -->
     <string name="pref_language">Language</string>
     <string name="pref_theme">Appearance</string>
+    <string name="pref_skin">App Skin</string>
     <string name="cat_mock_location">LOCATION</string>
     <string name="pref_default_map">Map Style</string>
     <string name="pref_custom_tile">Custom Tile URL</string>
@@ -197,7 +198,7 @@
     <string name="pref_amap_web_key_summary">Optional key for China POI search</string>
     <string name="action_map_layer">Map Layer</string>
     <string name="pref_pure_lsp">LSPosed-Only Mode</string>
-    <string name="pref_pure_lsp_summary">Keep SELinux Enforcing and skip TestProvider when module is active</string>
+    <string name="pref_pure_lsp_summary">Keep SELinux Enforcing and skip TestProvider when module is active. Only affects apps checked in the LSPosed scope (Google Maps also needs Google Play services)</string>
     <string name="pref_interval">Update Interval (ms)</string>
     <string name="pref_accuracy">GPS Accuracy (m)</string>
     <string name="pref_drift">GPS Drift</string>
@@ -359,4 +360,9 @@
     <string name="ai_route_road_km">%1$s km by road</string>
     <string name="ai_route_line_km">%1$s km</string>
     <string name="ai_just_now">Just now</string>
+    <string name="ai_web_search">Allow AI Web Search</string>
+    <string name="ai_web_search_desc">Look up exact street addresses, landmarks, and real walking/sightseeing routes to improve precision</string>
+    <string name="ai_web_search_hint_native">Native provider search supported (auto-enabled, falls back to built-in search if rejected)</string>
+    <string name="ai_web_search_hint_local">Provider API has no native search flag; uses built-in keyless search fallback</string>
+    <string name="lsp_scope_empty_fallback">No apps are checked in the LSPosed scope, so pure LSPosed mode cannot take effect. Switched to system mock location. For stealth mode, check Google Maps, Google Play services and your other target apps in LSPosed.</string>
 </resources>

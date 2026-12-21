@@ -2,7 +2,7 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="168dp"
-    android:background="@drawable/bg_drawer_header"
+    android:background="?attr/loclabDrawerHeaderBg"
     android:gravity="bottom"
     android:orientation="vertical"
     android:padding="20dp">
@@ -18,7 +18,7 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="12dp"
         android:text="@string/app_name"
-        android:textColor="@color/white"
+        android:textColor="?attr/loclabHeaderText"
         android:textSize="18sp"
         android:textStyle="bold" />
 
@@ -28,6 +28,6 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="2dp"
         android:text="@string/app_subtitle"
-        android:textColor="@color/textHeaderMuted"
+        android:textColor="?attr/loclabHeaderSubText"
         android:textSize="12sp" />
 </LinearLayout>

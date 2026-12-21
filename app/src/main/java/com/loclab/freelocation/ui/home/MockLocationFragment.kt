@@ -289,10 +289,12 @@ class MockLocationFragment : Fragment(), MainFabHandler {
     }
 
     private fun updateCellsTint(enabled: Boolean) {
-        val color = ContextCompat.getColor(
-            requireContext(),
-            if (enabled) R.color.colorPrimary else R.color.textMuted
-        )
+        val ctx = requireContext()
+        val color = if (enabled) {
+            com.loclab.freelocation.ui.SkinManager.resolveColor(ctx, R.attr.loclabPrimary, R.color.colorPrimary)
+        } else {
+            com.loclab.freelocation.ui.SkinManager.resolveColor(ctx, R.attr.loclabTextMuted, R.color.textMuted)
+        }
         binding.ivCellsIcon.setColorFilter(color)
     }
 

@@ -161,13 +161,14 @@ object RootShell {
 
     fun grantAllAppOpsViaRoot(packageName: String): ShellResult {
         val cmds = listOf(
-            "appops set $packageName android:mock_location allow",
-            "appops set $packageName GET_USAGE_STATS allow",
-            "appops set $packageName SYSTEM_ALERT_WINDOW allow",
+            "appops set $packageName GET_USAGE_STATS allow 2>/dev/null || true",
+            "appops set $packageName SYSTEM_ALERT_WINDOW allow 2>/dev/null || true",
             "pm grant $packageName android.permission.ACCESS_FINE_LOCATION 2>/dev/null || true",
             "pm grant $packageName android.permission.ACCESS_COARSE_LOCATION 2>/dev/null || true",
-            "pm grant $packageName android.permission.POST_NOTIFICATIONS 2>/dev/null || true"
-        ).joinToString(" && ")
+            "pm grant $packageName android.permission.POST_NOTIFICATIONS 2>/dev/null || true",
+            "appops set --uid $packageName android:mock_location allow 2>/dev/null || true",
+            "appops set $packageName android:mock_location allow"
+        ).joinToString("; ")
         return execRoot(cmds, timeoutSec = 10)
     }
 

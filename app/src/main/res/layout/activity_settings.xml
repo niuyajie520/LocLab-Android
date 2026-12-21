@@ -3,17 +3,17 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/windowBackground"
+    android:background="?attr/loclabWindowBg"
     android:orientation="vertical">
 
     <androidx.appcompat.widget.Toolbar
         android:id="@+id/toolbar"
         android:layout_width="match_parent"
         android:layout_height="?attr/actionBarSize"
-        android:background="@color/colorPrimary"
+        android:background="?attr/loclabHeaderBg"
         app:navigationIcon="@drawable/ic_back"
         app:title="@string/menu_settings"
-        app:titleTextColor="@color/white" />
+        app:titleTextColor="?attr/loclabHeaderText" />
 
     <FrameLayout
         android:id="@+id/settingsContainer"

@@ -336,7 +336,7 @@ class MockRouteFragment : Fragment(), MainFabHandler {
             endLat = el,
             endLng = eg
         )).copy(
-            speedMps = app.prefs.routeSpeedMps,
+            speedMps = selectedRoute?.speedMps ?: app.prefs.routeSpeedMps,
             repeat = app.prefs.routeRepeat
         )
         app.controller.startRoute(route)

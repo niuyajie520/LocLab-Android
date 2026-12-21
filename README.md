@@ -1,18 +1,24 @@
-# LocLab (位置工坊) 1.5.5 — Clean Native Kotlin Rewrite
+# LocLab (位置工坊) 1.5.6 — Clean Native Kotlin Rewrite
 
 ## 下载 / Download
-到 [Releases](https://github.com/niuyajie520/LocLab-Android/releases/latest) 下载最新 `LocLab-1.5.5.apk`。
+到 [Releases](https://github.com/niuyajie520/LocLab-Android/releases/latest) 下载最新 `LocLab-1.5.6.apk`。
 
 > 从 1.5.5 起换了新的签名证书。手机上装过旧版（1.5.4 及以前）的，需要先卸载旧版再安装。
 
-Clean, maintainable Android (Kotlin + Gradle) rewrite of **LocLab (`com.loclab.freelocation`)** preserving all core features, faithful teal Material UI, **NOROOT + full Magisk ROOT + LSPosed/Vector Xposed module** architecture, and keyless **OpenStreetMap (`osmdroid`)** maps — with **zero** ads, payment/Stripe SDKs, login/paywalls, or obfuscated baggage.
+Clean, maintainable Android (Kotlin + Gradle) rewrite of **LocLab (`com.loclab.freelocation`)** preserving all core features, faithful teal & Pixel Material 3 UI, **NOROOT + full Magisk ROOT + LSPosed/Vector Xposed module** architecture, and keyless **AMap / Google Maps / OpenStreetMap (`osmdroid`)** maps — with **zero** ads, payment/Stripe SDKs, login/paywalls, or obfuscated baggage.
 
 ## Key Metrics
 - **Package**: `com.loclab.freelocation`
-- **Version**: `1.5.5` (`versionCode 1705`)
-- **SDK**: `minSdk 24` / `compileSdk 34` / `targetSdk 34`
-- **APK Size**: ~6 MB
+- **Version**: `1.5.6` (`versionCode 1706`)
+- **SDK**: `minSdk 24` / `compileSdk 35` / `targetSdk 35`
+- **APK Size**: ~3 MB (R8 shrunk)
 - **Signing**: release key is kept outside the repo (see *Build*)
+
+## 1.5.6 更新亮点
+- **Pixel 风格皮肤（Material 3 / Material You）**：设置内支持切换「经典青绿 / Pixel 蓝 / Pixel 动态取色」，完整适配浅色与深色模式；修复浅色模式顶栏菜单图标着色与设置页左侧空白对齐。
+- **免 Key 国内高精度定位与自动地图切换**：新增国内两步区域偏置 `tbm=map` 地理编码与天安门中轴线自校准，严格执行 GCJ-02 → WGS-84 纠偏并防重复转换；「智能默认」按目标坐标自动切高德矢量（中国大陆）与谷歌矢量（海外）。
+- **AI 助手升级**：支持多引擎真实路网规划（高德 / FOSSGIS OSRM / Valhalla）、拟人运动模型（加减速、过弯减速、微停顿）与服务商原生联网搜索自动接入（DeepSeek 官方原生搜索 `deepseek_web_search` + `/v1/tools/search`、通义千问 / 智谱 GLM / Kimi / OpenRouter，不支持或返回 400 自动回退内置免 Key 搜索）。
+- **AI 路线生效与 LSPosed 稳定性修复**：完整复制 `-wal`/`-shm` 作用域库、空作用域自动兜底与状态回传，确保 AI 启动的位置/路线真正生效。
 
 ## AI 助手 (1.5.5 新增)
 - 应用内 AI 对话：多会话新建/删除，支持 OpenAI 兼容接口（内置 OpenCode Go、DeepSeek 等常用服务商），自动联网拉取模型列表，可切换模型和思考等级。

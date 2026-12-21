@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <attr name="loclabPrimary" format="color" />
+    <attr name="loclabOnPrimary" format="color" />
+    <attr name="loclabPrimaryContainer" format="color" />
+    <attr name="loclabOnPrimaryContainer" format="color" />
+    <attr name="loclabSecondaryContainer" format="color" />
+    <attr name="loclabOnSecondaryContainer" format="color" />
+    <attr name="loclabWindowBg" format="color" />
+    <attr name="loclabCardBg" format="color" />
+    <attr name="loclabSurfaceMuted" format="color" />
+    <attr name="loclabDivider" format="color" />
+    <attr name="loclabHeaderBg" format="color" />
+    <attr name="loclabHeaderText" format="color" />
+    <attr name="loclabHeaderSubText" format="color" />
+    <attr name="loclabFabBg" format="color" />
+    <attr name="loclabFabIcon" format="color" />
+    <attr name="loclabNavSelectedBg" format="color" />
+    <attr name="loclabNavSelectedText" format="color" />
+    <attr name="loclabTextPrimary" format="color" />
+    <attr name="loclabTextStrong" format="color" />
+    <attr name="loclabTextSecondary" format="color" />
+    <attr name="loclabTextMuted" format="color" />
+    <attr name="loclabCardRadius" format="dimension" />
+    <attr name="loclabCardElevation" format="dimension" />
+    <attr name="loclabItemCardRadius" format="dimension" />
+    <attr name="loclabItemCardElevation" format="dimension" />
+    <attr name="loclabButtonAllCaps" format="boolean" />
+    <attr name="loclabDrawerHeaderBg" format="reference" />
+    <attr name="loclabDrawerItemBg" format="reference" />
+</resources>

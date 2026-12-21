@@ -71,7 +71,7 @@ sealed class MapFocus {
  */
 object AiChatSession {
 
-    private const val MAX_TOOL_ROUNDS = 8
+    private const val MAX_TOOL_ROUNDS = 12
     private const val MAX_HISTORY_MESSAGES = 40
     private const val MAX_CONVERSATIONS = 50
     private const val DIR = "ai_chats"
@@ -239,6 +239,12 @@ object AiChatSession {
                 reply = buildString {
                     append("已开始模拟「${started.name}」：${fmt1(started.speedKmh)} km/h，")
                     append("预计用时 ${started.durationText}，${started.eta.substringAfter(' ')} 到达。")
+                    if (o.optString("delivery_mode") == "pure_lsp") {
+                        val apps = o.optJSONArray("hooked_apps")
+                        if (apps != null) {
+                            append("\n纯 LSPosed 模式仅对已勾选作用域的 ${apps.length()} 个 App 生效。")
+                        }
+                    }
                     if (o.optDouble("duration_hours", 0.0) > 2) append("\n路程较长，记得保持手机不休眠，别让系统清理 LocLab。")
                 }
                 add(conv, ChatItem.Kind.ASSISTANT, reply)
@@ -301,13 +307,14 @@ object AiChatSession {
     private fun newTools(ctx: Context) = AiTools(ctx, object : AiToolHost {
         override suspend fun confirmMockAuthorization(): Boolean =
             host?.confirmMockAuthorization() ?: false
-    })
+    }, webSearchEnabled = AiConfig(ctx).webSearchEnabled)
 
     private suspend fun runLoop(ctx: Context, cfg: AiConfig, conv: Conversation) {
         val client = AiClient(
             cfg.baseUrl, cfg.apiKey, cfg.model,
             ThinkingLevel.resolveEffort(cfg.thinking.effort, cfg.effortsOfCurrentModel()),
             sessionId = "loclab-${conv.id}",
+            nativeWebSearch = cfg.webSearchEnabled,
         )
         val tools = newTools(ctx)
         val schemas = tools.schemas()
@@ -319,6 +326,17 @@ object AiChatSession {
             if (reply.toolCalls.isEmpty()) return
 
             for (call in reply.toolCalls) {
+                if (call.name == "\$web_search") {
+                    add(conv, ChatItem.Kind.TOOL, "联网搜索（模型原生）")
+                    synchronized(conv.history) {
+                        conv.history.put(JSONObject().apply {
+                            put("role", "tool")
+                            put("tool_call_id", call.id)
+                            put("content", call.argumentsJson)
+                        })
+                    }
+                    continue
+                }
                 val args = runCatching { JSONObject(call.argumentsJson) }.getOrDefault(JSONObject())
                 add(conv, ChatItem.Kind.TOOL, toolLabel(call.name, args))
                 // 引擎和服务按 UI 线程的用法调用；耗时部分在工具内部自己切 io
@@ -539,6 +557,7 @@ object AiChatSession {
         val named = args.optString("name").takeIf { it.isNotBlank() }
         return when (name) {
             "get_status" -> "📡 查看当前状态"
+            "web_search" -> "🌐 联网搜索「${args.optString("query")}」"
             "geocode" -> "🔍 查找「${args.optString("query")}」"
             "reverse_geocode" -> "🔍 识别坐标所在地点"
             "set_location" -> "📍 设置位置" + (named?.let { "：$it" } ?: "")
@@ -569,7 +588,15 @@ object AiChatSession {
 
 规则：
 - 用户说地名时，先调用 geocode 得到坐标，再调用 set_location 或 plan_route。路线的每个地点都要先 geocode。
-- 工具里的坐标默认 WGS-84。用户贴出的坐标如果来自高德/腾讯地图用 coord_system=gcj02，百度地图用 bd09；不确定且在中国境内时按 gcj02 处理并告诉用户。
+- 精准查地址流程：用户说具体小区/店铺/冷门地名（尤其是国内小区），若 geocode 找不到、返回 precise=false、或结果疑似不准，并且有 web_search 工具，立刻调用 web_search("<地名> 具体地址 街道 门牌") 查出真实区/街道/交叉口，再用精确街道地址重新 geocode！
+- 杜绝直线与“机器人路线”：
+  - 规划路线务必传明确的 mode（walk/bike/drive）。
+  - 用户要求“散步/溜达/逛一圈/像真人一样走”时，先构思（或用 web_search 查）周边 3–5 个真实街道/路口/公园/商圈途经点，逐个 geocode 后传给 plan_route，生成贴合真实路网的自然环线或曲折动线（而不是两头直线）。
+  - 用户对路线不满意要“换一条路”时，优先传 alternative_index=1（或查一个合理的中间路标作为途经点）。
+  - 若 plan_route 返回 is_straight_fallback=true，必须如实告知用户当前路网服务超时回退成了直线，建议稍后重试或在设置填写免费高德 Web Key 获得国内精准路网。
+- geocode 返回的坐标**已经是 WGS-84**，传给 set_location / plan_route 时必须传 coord_system=wgs84（禁止再按 gcj02 转换）；只有用户**自己粘贴的数字坐标**才按来源选 gcj02（高德/腾讯）或 bd09（百度）。
+- **严禁凭记忆猜测或编造经纬度**：geocode 找不到具体小区/门牌或返回 precise=false 时，直接告诉用户未精确查到，提示在设置里填写免费高德 Web 服务 Key，或在地图上选点/粘贴坐标；绝不要拿城市中心或瞎猜的坐标直接定位。
+- geocode 返回多个候选 candidates 时，优先挑与目标最匹配的住宅/主体 POI（避开同名公交站/门店），回复里写明匹配到的名称与地址。
 - 交通方式：步行/跑步传 mode=walk，骑行 mode=bike，开车 mode=drive，路线会走对应的真实路网。用户没说速度就不传 speed_kmh。
 - 要走路线时先调用 plan_route（带 mode 和 name，比如“西湖 → 千岛湖”；用户给了用时或到达时间就带 duration_hours 或 arrive_at）。“19h/19 小时”是用时（duration_hours=19）；“19 点/晚上 7 点到”是到达时间（arrive_at="19:00"）。说法有歧义时按用时理解，并在回复里说明。
 - plan_route 之后聊天里会出现路线卡片，带地图和「确认启动」「不满意」按钮。你只用一两句话总结（路网距离、速度、预计用时和到达时间），请用户点「确认启动」，不要自己调用 start_route。只有用户这条消息明确说了“直接开始/马上走/现在就启动”时，才在规划后接着调用 start_route 并只传 plan_id。

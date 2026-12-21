@@ -42,7 +42,11 @@ class AiClient(
      * 缺了直接 400 MissingSessionID；只发给 opencode.ai，别家不需要。
      */
     private val sessionId: String? = null,
+    /** 是否尝试开启服务商原生联网搜索；不支持或返回 400 时自动关闭并回退。 */
+    private var nativeWebSearch: Boolean = false,
 ) {
+
+    private val nativeSearchKind: NativeSearchKind = detectNativeSearchKind(baseUrl)
 
     private val http: OkHttpClient = TileHttp.client.newBuilder()
         .connectTimeout(15, TimeUnit.SECONDS)
@@ -51,24 +55,79 @@ class AiClient(
         .build()
 
     fun chat(messages: JSONArray, tools: JSONArray): AiReply {
-        val effort = reasoningEffort
-        try {
-            return chatOnce(messages, tools, effort)
-        } catch (e: HttpStatusException) {
-            if (effort == null || e.code != 400) throw e
-            // 不支持 reasoning_effort 的服务商/模型：去掉再来一次
-            reasoningEffort = null
-            return chatOnce(messages, tools, null)
+        var tryEffort = reasoningEffort
+        var tryNative = nativeWebSearch && nativeSearchKind != NativeSearchKind.NONE
+        while (true) {
+            try {
+                return chatOnce(messages, tools, tryEffort, tryNative)
+            } catch (e: HttpStatusException) {
+                if (e.code != 400) throw e
+                when {
+                    tryNative -> {
+                        nativeWebSearch = false
+                        tryNative = false
+                    }
+                    tryEffort != null -> {
+                        reasoningEffort = null
+                        tryEffort = null
+                    }
+                    else -> throw e
+                }
+            }
         }
     }
 
-    private fun chatOnce(messages: JSONArray, tools: JSONArray, effort: String?): AiReply {
+    private fun chatOnce(
+        messages: JSONArray,
+        tools: JSONArray,
+        effort: String?,
+        useNativeSearch: Boolean
+    ): AiReply {
+        val kind = if (useNativeSearch) nativeSearchKind else NativeSearchKind.NONE
+        val effectiveTools = if (
+            kind == NativeSearchKind.DEEPSEEK ||
+            kind == NativeSearchKind.ZHIPU ||
+            kind == NativeSearchKind.MOONSHOT
+        ) {
+            JSONArray().apply {
+                for (i in 0 until tools.length()) put(tools.get(i))
+                when (kind) {
+                    NativeSearchKind.DEEPSEEK -> put(
+                        JSONObject().put("type", "deepseek_web_search")
+                    )
+                    NativeSearchKind.ZHIPU -> put(
+                        JSONObject()
+                            .put("type", "web_search")
+                            .put(
+                                "web_search",
+                                JSONObject().put("enable", true).put("search_result", true)
+                            )
+                    )
+                    NativeSearchKind.MOONSHOT -> put(
+                        JSONObject()
+                            .put("type", "builtin_function")
+                            .put("function", JSONObject().put("name", "\$web_search"))
+                    )
+                    else -> Unit
+                }
+            }
+        } else {
+            tools
+        }
         val body = JSONObject().apply {
             put("model", model)
             put("messages", messages)
-            if (tools.length() > 0) {
-                put("tools", tools)
+            if (effectiveTools.length() > 0) {
+                put("tools", effectiveTools)
                 put("tool_choice", "auto")
+            }
+            when (kind) {
+                NativeSearchKind.QWEN -> put("enable_search", true)
+                NativeSearchKind.OPENROUTER -> put(
+                    "plugins",
+                    JSONArray().put(JSONObject().put("id", "web"))
+                )
+                else -> Unit
             }
             // 开思考时不设 temperature：不少推理模型只接受默认值
             if (effort != null) put("reasoning_effort", effort) else put("temperature", 0.3)
@@ -168,11 +227,27 @@ class AiClient(
         return err?.takeIf { it.isNotBlank() } ?: text.take(300)
     }
 
+    enum class NativeSearchKind { NONE, DEEPSEEK, QWEN, ZHIPU, MOONSHOT, OPENROUTER }
+
     companion object {
         private val JSON = "application/json; charset=utf-8".toMediaType()
 
         const val SESSION_HEADER = "x-opencode-session"
         val USER_AGENT = "LocLab/${BuildConfig.VERSION_NAME} (Android)"
+
+        /** 检测服务商是否支持在 OpenAI 兼容 /chat/completions 接口上原生开启联网搜索。 */
+        fun detectNativeSearchKind(baseUrl: String): NativeSearchKind {
+            val host = baseUrl.trim().toHttpUrlOrNull()?.host?.lowercase() ?: return NativeSearchKind.NONE
+            return when {
+                host == "api.deepseek.com" || host.endsWith(".deepseek.com") -> NativeSearchKind.DEEPSEEK
+                host == "dashscope.aliyuncs.com" || host == "dashscope-intl.aliyuncs.com" ||
+                    host.endsWith(".dashscope.aliyuncs.com") -> NativeSearchKind.QWEN
+                host == "open.bigmodel.cn" || host.endsWith(".bigmodel.cn") -> NativeSearchKind.ZHIPU
+                host == "api.moonshot.cn" || host == "api.moonshot.ai" -> NativeSearchKind.MOONSHOT
+                host == "openrouter.ai" || host.endsWith(".openrouter.ai") -> NativeSearchKind.OPENROUTER
+                else -> NativeSearchKind.NONE
+            }
+        }
 
         /** 要不要带 OpenCode 会话头：只对 opencode.ai 及其子域名，且有会话 ID 时。 */
         fun sessionHeader(baseUrl: String, sessionId: String?): String? {

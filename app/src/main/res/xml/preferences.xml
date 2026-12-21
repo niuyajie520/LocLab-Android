@@ -18,6 +18,14 @@
         android:title="@string/pref_theme"
         app:useSimpleSummaryProvider="true" />
 
+    <ListPreference
+        android:defaultValue="classic"
+        android:entries="@array/skin_entries"
+        android:entryValues="@array/skin_values"
+        android:key="app_skin"
+        android:title="@string/pref_skin"
+        app:useSimpleSummaryProvider="true" />
+
     <PreferenceCategory android:title="@string/cat_mock_location">
         <ListPreference
             android:defaultValue="auto"
@@ -182,7 +190,7 @@
     <PreferenceCategory android:title="@string/cat_about">
         <Preference
             android:key="version_info"
-            android:summary="1.5.5 (1705)"
+            android:summary="1.5.6 (1706)"
             android:title="@string/pref_version" />
     </PreferenceCategory>
 

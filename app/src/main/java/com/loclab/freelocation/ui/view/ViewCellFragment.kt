@@ -23,6 +23,7 @@ import com.loclab.freelocation.R
 import com.loclab.freelocation.databinding.FragmentViewListBinding
 import com.loclab.freelocation.databinding.ItemInfoCardBinding
 import com.loclab.freelocation.ui.MainFabHandler
+import com.loclab.freelocation.ui.SkinManager
 import com.loclab.freelocation.util.CellTowerSynthesizer
 import kotlinx.coroutines.launch
 
@@ -130,7 +131,9 @@ internal class SimpleInfoAdapter(
     override fun onBindViewHolder(holder: VH, position: Int) {
         val (title, sub) = getItem(position)
         holder.binding.ivIcon.setImageResource(iconRes)
-        holder.binding.ivIcon.setColorFilter(holder.itemView.context.getColor(R.color.colorPrimary))
+        holder.binding.ivIcon.setColorFilter(
+            SkinManager.resolveColor(holder.itemView.context, R.attr.loclabPrimary, R.color.colorPrimary)
+        )
         holder.binding.tvTitle.text = title
         holder.binding.tvSubtitle.text = sub
         holder.binding.btnAction.visibility = View.GONE

@@ -3,7 +3,7 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/windowBackground">
+    android:background="?attr/loclabWindowBg">
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -14,23 +14,25 @@
             android:id="@+id/toolbar"
             android:layout_width="match_parent"
             android:layout_height="?attr/actionBarSize"
-            android:background="@color/colorPrimary"
+            android:background="?attr/loclabHeaderBg"
             app:navigationIcon="@drawable/ic_back"
             app:title="@string/title_select_apps"
-            app:titleTextColor="@color/white" />
+            app:titleTextColor="?attr/loclabHeaderText" />
 
         <EditText
             android:id="@+id/etSearchApps"
             android:layout_width="match_parent"
             android:layout_height="44dp"
             android:layout_margin="12dp"
-            android:background="@color/cardBackground"
-            android:elevation="2dp"
+            android:background="?attr/loclabCardBg"
+            android:elevation="?attr/loclabItemCardElevation"
             android:hint="@string/hint_search_apps"
             android:inputType="text"
             android:paddingStart="12dp"
             android:paddingEnd="12dp"
             android:singleLine="true"
+            android:textColor="?attr/loclabTextStrong"
+            android:textColorHint="?attr/loclabTextMuted"
             android:textSize="14sp" />
 
         <androidx.recyclerview.widget.RecyclerView
@@ -49,7 +51,7 @@
         android:layout_margin="20dp"
         android:contentDescription="@string/action_confirm"
         android:src="@drawable/ic_check"
-        app:backgroundTint="@color/colorPrimary"
-        app:tint="@color/white" />
+        app:backgroundTint="?attr/loclabFabBg"
+        app:tint="?attr/loclabFabIcon" />
 
 </androidx.coordinatorlayout.widget.CoordinatorLayout>

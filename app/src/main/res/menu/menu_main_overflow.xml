@@ -9,7 +9,6 @@
         android:id="@+id/action_ai_assistant"
         android:icon="@drawable/ic_ai"
         android:title="@string/title_ai_assistant"
-        app:iconTint="@color/white"
         app:showAsAction="ifRoom" />
     <item
         android:id="@+id/action_root_diagnostics"

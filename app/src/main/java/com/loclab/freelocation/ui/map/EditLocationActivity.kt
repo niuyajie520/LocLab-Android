@@ -12,6 +12,7 @@ import com.loclab.freelocation.R
 import com.loclab.freelocation.data.model.MockLocationItem
 import com.loclab.freelocation.data.parser.CoordinateParser
 import com.loclab.freelocation.databinding.ActivityEditLocationBinding
+import com.loclab.freelocation.ui.SkinManager
 import com.loclab.freelocation.util.AppDispatchers
 import com.loclab.freelocation.util.OsmHelper
 import kotlinx.coroutines.Job
@@ -28,19 +29,25 @@ class EditLocationActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityEditLocationBinding
     private lateinit var app: LocLabApp
+    private var appliedSkin: String = ""
     private var editingItem: MockLocationItem? = null
     private var marker: Marker? = null
+    private var lastMapKey: String? = null
     private var suppressTextWatch = false
     private var syncMapJob: Job? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        appliedSkin = SkinManager.applyToActivity(this)
         super.onCreate(savedInstanceState)
         app = LocLabApp.from(this)
         OsmHelper.ensureInitialized(this)
         binding = ActivityEditLocationBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        SkinManager.applySystemBarAppearance(this, appliedSkin)
 
         binding.toolbar.setNavigationOnClickListener { finish() }
+        SkinManager.styleToolbar(binding.toolbar)
+        lastMapKey = OsmHelper.resolveEffectiveMapKey(this)
         OsmHelper.configureMap(this, binding.mapViewEdit)
 
         val id = intent.getLongExtra(EXTRA_LOCATION_ID, -1L)
@@ -59,6 +66,11 @@ class EditLocationActivity : AppCompatActivity() {
             suppressTextWatch = false
 
             val gp = OsmHelper.wgs84ToMapGeoPoint(this@EditLocationActivity, item.latitude, item.longitude)
+            val desiredKey = OsmHelper.resolveEffectiveMapKey(this@EditLocationActivity, item.latitude, item.longitude)
+            if (desiredKey != lastMapKey) {
+                lastMapKey = desiredKey
+                OsmHelper.configureMap(this@EditLocationActivity, binding.mapViewEdit, item.latitude, item.longitude)
+            }
             binding.mapViewEdit.controller.setCenter(gp)
             setMarker(gp)
         }
@@ -104,7 +116,7 @@ class EditLocationActivity : AppCompatActivity() {
         val m = marker ?: Marker(binding.mapViewEdit).also {
             it.setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
             ContextCompat.getDrawable(this, R.drawable.ic_pin)?.mutate()?.let { d ->
-                d.setTint(ContextCompat.getColor(this, R.color.colorPrimary))
+                d.setTint(SkinManager.resolveColor(this, R.attr.loclabPrimary, R.color.colorPrimary))
                 it.icon = d
             }
             binding.mapViewEdit.overlays.add(it)
@@ -137,6 +149,10 @@ class EditLocationActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        if (app.prefs.appSkin != appliedSkin) {
+            recreate()
+            return
+        }
         binding.mapViewEdit.onResume()
     }
 
