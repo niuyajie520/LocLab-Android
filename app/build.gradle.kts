@@ -13,8 +13,8 @@ android {
         applicationId = "com.loclab.freelocation"
         minSdk = 24
         targetSdk = 35
-        versionCode = 1708
-        versionName = "1.5.8"
+        versionCode = 1709
+        versionName = "1.5.9"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
