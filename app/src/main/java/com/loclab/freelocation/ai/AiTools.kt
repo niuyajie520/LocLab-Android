@@ -68,8 +68,11 @@ class AiTools(
                     "url" to str("网页地址，http 或 https"),
                     "find" to str("可选，要找的关键词，空格分隔，例如 \"地址 路 号\""))))
         }
-        put(fn("geocode", "把地名或地址解析成 WGS-84 坐标。用户说地名时先调用它。",
-            obj(req("query"), "query" to str("地名或地址，例如 \"上海外滩\"、\"Eiffel Tower\""))))
+        put(fn("geocode", "把地名或地址解析成 WGS-84 坐标。用户说地名时先调用它。" +
+                "注意：纯门牌号（某路16号）的坐标多是沿路插值估算，常偏几百米到几公里；目标是小区/店铺时 query 写「城市 区县 名称」，或「门牌地址+名称」，并用 name 传名称。",
+            obj(req("query"),
+                "query" to str("地名或地址，例如 \"上海外滩\"、\"杭州市西湖区 示例花园小区\"、\"Eiffel Tower\""),
+                "name" to str("可选，要找的地点名称（小区/店铺/景点），query 是门牌地址时必须传，用来核对门牌坐标有没有偏"))))
         put(fn("reverse_geocode", "把坐标解析成地址。",
             obj(req("lat", "lng"), "lat" to num("纬度"), "lng" to num("经度"), "coord_system" to coordSys())))
         put(fn("set_location", "开始模拟一个固定位置（会替换当前正在模拟的位置或路线），并记入历史。可以给坐标，也可以给已保存位置的 location_id。",
@@ -248,7 +251,9 @@ class AiTools(
                 }
             })
             if (allAddresses.isNotEmpty()) put("addresses_found", JSONArray(allAddresses.take(6)))
-            put("hint", "多条结果相互印证再下结论；摘要信息不全时用 fetch_page(url, find) 读原文；回答时注明来源站点；坐标必须用 geocode 取得")
+            GeocodeAnchor.rememberSearch(q, allAddresses)
+            put("hint", "多条结果相互印证再下结论；摘要信息不全时用 fetch_page(url, find) 读原文；回答时注明来源站点；坐标必须用 geocode 取得。" +
+                "拿门牌去 geocode 时带上名称：geocode(query=\"城市 区县 名称\", name=\"名称\")，纯门牌坐标常有插值偏差")
         }.toString()
     }
 
@@ -259,6 +264,7 @@ class AiTools(
         val dsKey = deepSeekSearchKey()
         val page = withContext(AppDispatchers.io) { WebSearchHelper.fetchPage(url, find, dsKey) }
         val addrs = WebSearchHelper.extractAddresses(page.text, max = 5)
+        GeocodeAnchor.lastSearchSubject?.let { GeocodeAnchor.rememberAddresses(it, addrs) }
         return JSONObject().apply {
             put("ok", true)
             put("url", page.url)
@@ -279,32 +285,84 @@ class AiTools(
 
     private suspend fun geocode(args: JSONObject): String {
         val q = args.getString("query").trim()
+        val nameArg = args.optString("name").trim()
+        val addressOnly = GeocodeAnchor.isHouseNumberAddress(q)
         var candidates = OsmHelper.forwardGeocodeCandidates(context, q, limit = 5)
         var refinedViaWeb: String? = null
-        if (webSearchEnabled && hasCjk(q) && (candidates.isEmpty() || !candidates.first().precise)) {
+        // 坐标是不是只按门牌沿路插值出来的（常偏几百米到几公里）
+        var interpolated = false
+        var anchorNote: String? = null
+        var anchorWarning: String? = null
+
+        if (!addressOnly && webSearchEnabled && hasCjk(q) && (candidates.isEmpty() || !candidates.first().precise)) {
             val dsKey = deepSeekSearchKey()
             val webHits = WebSearchHelper.search("$q 地址", 6, dsKey, withContent = true).results
             val regionPrefix = OsmHelper.extractChineseRegionPrefix(q)
+            val poiName = GeocodeAnchor.subjectOf(q)
             for (streetAddr in extractStreetAddresses(webHits).take(3)) {
-                val refinedQuery = if (regionPrefix != null && !streetAddr.contains(regionPrefix.take(2))) {
+                val addrQuery = if (regionPrefix != null && !streetAddr.contains(regionPrefix.take(2))) {
                     "$regionPrefix$streetAddr"
                 } else {
                     streetAddr
                 }
-                val refined = OsmHelper.forwardGeocodeCandidates(context, refinedQuery, limit = 3)
+                // 先用「门牌+名称」查名称本身，纯门牌只是兜底（插值坐标会偏）
+                if (poiName != null) {
+                    val combinedQuery = "$addrQuery$poiName"
+                    val combined = OsmHelper.forwardGeocodeCandidates(context, combinedQuery, limit = 3)
+                    val hit = combined.firstOrNull { it.precise && GeocodeAnchor.matchesSubject(it.name, it.address, poiName) }
+                    if (hit != null) {
+                        refinedViaWeb = combinedQuery
+                        interpolated = false
+                        candidates = (listOf(hit) + candidates).distinctBy { "${round6(it.lat)},${round6(it.lng)}" }.take(5)
+                        break
+                    }
+                }
+                val refined = OsmHelper.forwardGeocodeCandidates(context, addrQuery, limit = 3)
                 val preciseHit = refined.firstOrNull { it.precise }
-                if (preciseHit != null) {
-                    refinedViaWeb = refinedQuery
+                if (preciseHit != null && refinedViaWeb == null) {
+                    refinedViaWeb = addrQuery
+                    interpolated = GeocodeAnchor.isHouseNumberAddress(addrQuery)
                     candidates = (listOf(preciseHit) + refined.filter { it !== preciseHit } + candidates)
                         .distinctBy { "${round6(it.lat)},${round6(it.lng)}" }
                         .take(5)
-                    break
                 } else if (candidates.isEmpty() && refined.isNotEmpty()) {
-                    refinedViaWeb = refinedQuery
+                    refinedViaWeb = addrQuery
+                    interpolated = GeocodeAnchor.isHouseNumberAddress(addrQuery)
                     candidates = refined
                 }
             }
         }
+
+        if (addressOnly) {
+            val subject = nameArg.takeIf { it.length >= 2 } ?: GeocodeAnchor.subjectForAddress(q)
+            val anchor = subject?.let { findAnchor(q, it) }
+            val best = candidates.firstOrNull()
+            when {
+                anchor == null -> interpolated = true
+                best == null -> {
+                    candidates = listOf(anchor)
+                    anchorNote = "门牌「$q」查不到，已用「$subject」本身的坐标"
+                }
+                else -> {
+                    val (decision, meters) = GeocodeAnchor.decide(best.lat, best.lng, anchor.lat, anchor.lng)
+                    when (decision) {
+                        GeocodeAnchor.Decision.KEEP_ADDRESS -> {
+                            candidates = (listOf(anchor) + candidates).distinctBy { "${round6(it.lat)},${round6(it.lng)}" }.take(5)
+                            anchorNote = "门牌与「$subject」位置一致（相距 ${meters.toInt()} m）"
+                        }
+                        GeocodeAnchor.Decision.USE_ANCHOR -> {
+                            candidates = (listOf(anchor) + candidates).distinctBy { "${round6(it.lat)},${round6(it.lng)}" }.take(5)
+                            anchorNote = "门牌「$q」的坐标是沿路插值，离「$subject」本体 ${meters.toInt()} m，已改用「$subject」的坐标"
+                        }
+                        GeocodeAnchor.Decision.TOO_FAR -> {
+                            interpolated = true
+                            anchorWarning = "找到的「$subject」与门牌相距 ${"%.1f".format(meters / 1000)} km，可能不是同一处，未自动替换，请向用户确认"
+                        }
+                    }
+                }
+            }
+        }
+
         if (candidates.isEmpty()) {
             return if (hasCjk(q) && app.prefs.amapWebKey.isBlank()) {
                 err("找不到「$q」。可尝试补充城市/区县名称或使用 web_search 查具体街道门牌后重试；如仍失败，也可在地图上直接选点或填写高德 Web Key。")
@@ -314,6 +372,11 @@ class AiTools(
         }
         candidates.forEach { rememberGeocodedWgs84(it.lat, it.lng) }
         val best = candidates.first()
+        val precision = when {
+            interpolated -> "address_interpolated"
+            best.precise -> "poi"
+            else -> "area"
+        }
         return JSONObject().apply {
             put("ok", true)
             put("lat", round6(best.lat))
@@ -323,11 +386,15 @@ class AiTools(
             put("address", best.address)
             put("source", best.source)
             put("coord_converted", best.coordConverted)
-            put("precise", best.precise)
+            put("precise", best.precise && !interpolated)
+            put("precision", precision)
             if (refinedViaWeb != null) put("refined_via_web", refinedViaWeb)
+            if (anchorNote != null) put("anchor_note", anchorNote)
             put("coord_note", "以上坐标已统一为 WGS-84，传给 set_location / plan_route 时必须用 coord_system=wgs84，禁止再按 gcj02 转换")
-            if (!best.precise) {
-                put("warning", "仅匹配到粗粒度区域（非精确小区/门牌），建议先用 web_search 查具体街道门牌再 geocode，或提醒用户核对/地图选点")
+            when {
+                anchorWarning != null -> put("warning", anchorWarning)
+                interpolated -> put("warning", "这是按门牌沿路插值的估算坐标，常偏几百米到几公里。目标是小区/店铺时改用 geocode(query=\"城市 区县 名称\") 或带上 name=名称 重查")
+                !best.precise -> put("warning", "仅匹配到粗粒度区域（非精确小区/门牌），建议先用 web_search 查具体街道门牌再带名称 geocode，或提醒用户核对/地图选点")
             }
             put("candidates", JSONArray().apply {
                 candidates.forEach { c ->
@@ -342,6 +409,23 @@ class AiTools(
                 }
             })
         }.toString()
+    }
+
+    /** 门牌地址对应的地名本体坐标：先查「门牌+名称」，再查「区县+名称」，候选必须带着名称主体字样。 */
+    private suspend fun findAnchor(addressQuery: String, subject: String): OsmHelper.GeocodeCandidate? {
+        val region = OsmHelper.extractChineseRegionPrefix(addressQuery)
+        val bare = OsmHelper.extractChineseRegionPrefix(subject)?.let { subject.removePrefix(it) }?.trim() ?: subject
+        val queries = listOfNotNull(
+            "$addressQuery$bare",
+            if (region != null) "$region$bare" else subject,
+        ).distinct()
+        for (aq in queries) {
+            val hit = OsmHelper.forwardGeocodeCandidates(context, aq, limit = 3).firstOrNull {
+                it.precise && !GeocodeAnchor.isHouseNumberAddress(it.name) && GeocodeAnchor.matchesSubject(it.name, it.address, bare)
+            }
+            if (hit != null) return hit
+        }
+        return null
     }
 
     /**

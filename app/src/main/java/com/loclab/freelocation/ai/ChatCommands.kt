@@ -36,7 +36,7 @@ object ChatCommands {
 任务：把模拟位置设到用户说的地点。
 - 用户给的是数字坐标：直接 set_location。没说来源按 wgs84，高德/腾讯坐标用 gcj02，百度用 bd09。
 - 是地名：先 geocode（带上城市更准），从候选里挑最匹配的主体 POI（避开同名公交站、分店），再 set_location，name 用简短地名。
-- geocode 找不到或 precise=false：有 web_search 就查一次「城市 区县 名称 地址」拿到门牌再 geocode；仍不准就不要设置，直说没查到，请用户补充城市/区县或在地图上选点。
+- geocode 找不到或 precise=false：有 web_search 就查一次「城市 区县 名称 地址」拿到门牌后 geocode(query=门牌地址, name=名称)；返回 precision=address_interpolated 说明是插值估算会偏，不能直接设置；仍不准就不要设置，直说没查到，请用户补充城市/区县或在地图上选点。
 - $COORD_RULE
 回复 1–2 行：已定位到「名称」（地址），坐标 纬度, 经度（5 位小数）。不写其他内容。
 """.trim(),
@@ -62,7 +62,7 @@ object ChatCommands {
 任务：联网查出这个地点的准确位置，只查不设置。
 - web_search 用关键词式中文查询：「城市 区县 名称 地址」；结果不对换别名或加「入口」重搜，最多 3 次。
 - 摘要里没有门牌地址时才 fetch_page(url, find="地址")，最多读 1 个网页。
-- 拿到地址后 geocode 得到坐标。不要调用 set_location、plan_route、start_route。
+- 拿到地址后 geocode(query=门牌地址, name=名称) 得到坐标；precision=address_interpolated 时注明「门牌插值，可能有偏差」。不要调用 set_location、plan_route、start_route。
 - $COORD_RULE
 回复 2–4 行：名称、详细地址、坐标、来源站点；电话、门票、营业时间、子景区一律不列。最后问一句要不要定位过去。查不到就直说，不要编。
 """.trim(),
