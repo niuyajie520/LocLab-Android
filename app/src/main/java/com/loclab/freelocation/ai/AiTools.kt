@@ -1,0 +1,703 @@
+package com.loclab.freelocation.ai
+
+import android.Manifest
+import android.content.Context
+import android.content.pm.PackageManager
+import android.provider.Settings
+import androidx.core.content.ContextCompat
+import com.loclab.freelocation.LocLabApp
+import com.loclab.freelocation.data.model.MockLocationItem
+import com.loclab.freelocation.data.model.MockRouteItem
+import com.loclab.freelocation.data.model.MockWifiItem
+import com.loclab.freelocation.data.model.RoutePoint
+import com.loclab.freelocation.data.model.RunMode
+import com.loclab.freelocation.engine.EngineResult
+import com.loclab.freelocation.engine.NoRootMockEngine
+import com.loclab.freelocation.engine.RootShell
+import com.loclab.freelocation.util.AppDispatchers
+import com.loclab.freelocation.util.CoordSystem
+import com.loclab.freelocation.util.CoordTransform
+import com.loclab.freelocation.util.DiagnosticLogger
+import com.loclab.freelocation.util.GeoMath
+import com.loclab.freelocation.util.OsmHelper
+import com.loclab.freelocation.util.OsrmRouteHelper
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.RandomAccessFile
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Locale
+
+/** 工具执行时需要界面配合的地方（弹授权确认框等）。 */
+interface AiToolHost {
+    /** 免 ROOT 模式首次开始模拟前的授权确认；返回用户是否同意。 */
+    suspend fun confirmMockAuthorization(): Boolean
+}
+
+/**
+ * 给模型的工具清单 + 执行器。每个工具返回一段 JSON 字符串作为 tool message 回给模型。
+ * 坐标对外一律 WGS-84；模型拿到高德/腾讯坐标时用 coord_system=gcj02，百度坐标用 bd09。
+ */
+class AiTools(private val context: Context, private val host: AiToolHost) {
+
+    private val app get() = LocLabApp.from(context)
+
+    fun schemas(): JSONArray = JSONArray().apply {
+        put(fn("get_status", "读取当前模拟状态：是否在模拟定位/路线/WiFi、当前坐标、路线进度、运行模式、摇杆和基站开关。", obj()))
+        put(fn("geocode", "把地名或地址解析成 WGS-84 坐标。用户说地名时先调用它。",
+            obj(req("query"), "query" to str("地名或地址，例如 \"上海外滩\"、\"Eiffel Tower\""))))
+        put(fn("reverse_geocode", "把坐标解析成地址。",
+            obj(req("lat", "lng"), "lat" to num("纬度"), "lng" to num("经度"), "coord_system" to coordSys())))
+        put(fn("set_location", "开始模拟一个固定位置（会替换当前正在模拟的位置或路线），并记入历史。可以给坐标，也可以给已保存位置的 location_id。",
+            obj(
+                req(),
+                "lat" to num("纬度"),
+                "lng" to num("经度"),
+                "coord_system" to coordSys(),
+                "name" to str("位置名称，可选"),
+                "location_id" to int("已保存位置的 id（来自 list_saved_locations），给了就忽略 lat/lng")
+            )))
+        put(fn("plan_route", "只规划不启动：按交通方式在真实路网上算路线，返回路网距离、路由服务估计用时；给 duration_hours 或 arrive_at 时返回需要的速度和预计到达时间。用户问“多远/要多久/几点到”或要按时长到达时先调用它。",
+            obj(
+                req("points"),
+                "points" to JSONObject().apply {
+                    put("type", "array")
+                    put("description", "按顺序的路线点")
+                    put("items", obj(req("lat", "lng"), "lat" to num("纬度"), "lng" to num("经度")))
+                },
+                "coord_system" to coordSys(),
+                "mode" to modeSchema(),
+                "name" to str("路线名称，可选，比如“西湖 → 千岛湖”"),
+                "speed_kmh" to num("按这个速度估算用时，可选"),
+                "duration_hours" to num("希望全程用时（小时），可选"),
+                "arrive_at" to str("希望到达的时间，HH:mm（今天，已过则明天）或 yyyy-MM-dd HH:mm，可选")
+            )))
+        put(fn("start_route", "沿路线移动模拟。优先给 plan_id（来自 plan_route，沿用规划好的路网和参数）；否则给 points（至少 2 个点，按顺序）或已保存路线的 route_id。给 duration_hours 或 arrive_at 时自动算速度，让模拟按时到达。",
+            obj(
+                req(),
+                "plan_id" to str("plan_route 返回的 plan_id。给了就用那次规划的路线，其他参数只用来覆盖"),
+                "points" to JSONObject().apply {
+                    put("type", "array")
+                    put("description", "按顺序的路线点")
+                    put("items", obj(req("lat", "lng"), "lat" to num("纬度"), "lng" to num("经度")))
+                },
+                "coord_system" to coordSys(),
+                "name" to str("路线名称，可选"),
+                "mode" to modeSchema(),
+                "speed_kmh" to num("移动速度 km/h。步行约 5，骑行约 15，开车约 40-60。默认按 mode 取典型速度，没有 mode 取设置里的速度"),
+                "duration_hours" to num("全程用时（小时）。给了就按它算速度，覆盖 speed_kmh"),
+                "arrive_at" to str("到达时间，HH:mm（今天，已过则明天）或 yyyy-MM-dd HH:mm。给了就按它算速度，覆盖 speed_kmh"),
+                "repeat" to bool("到终点后是否循环，默认 false"),
+                "snap_to_roads" to bool("是否用 OSRM 吸附到真实道路（需要联网），默认 true"),
+                "route_id" to int("已保存路线的 id（来自 list_saved_routes）")
+            )))
+        put(fn("pause_resume_route", "暂停或继续当前路线模拟（切换）。", obj()))
+        put(fn("stop_mock", "停止定位和路线模拟。", obj()))
+        put(fn("list_saved_locations", "列出已保存/历史位置。",
+            obj(req(), "query" to str("按名称过滤，可选"), "limit" to int("最多返回条数，默认 20"))))
+        put(fn("list_saved_routes", "列出已保存路线。",
+            obj(req(), "query" to str("按名称过滤，可选"), "limit" to int("最多返回条数，默认 20"))))
+        put(fn("save_location", "把一个位置保存到列表，不开始模拟。",
+            obj(req("lat", "lng", "name"), "lat" to num("纬度"), "lng" to num("经度"), "coord_system" to coordSys(), "name" to str("名称"))))
+        put(fn("set_joystick", "打开或关闭悬浮摇杆。",
+            obj(req("enabled"), "enabled" to bool("true 打开"))))
+        put(fn("set_cells_enabled", "打开或关闭基站模拟。",
+            obj(req("enabled"), "enabled" to bool("true 打开"))))
+        put(fn("list_wifi", "列出已保存的 WiFi 配置。", obj()))
+        put(fn("start_wifi_mock", "开始模拟 WiFi。给 wifi_id，或给 ssid（bssid 可选）。",
+            obj(req(), "wifi_id" to int("已保存 WiFi 的 id"), "ssid" to str("WiFi 名称"), "bssid" to str("MAC，形如 aa:bb:cc:dd:ee:ff"))))
+        put(fn("stop_wifi_mock", "停止 WiFi 模拟。", obj()))
+        put(fn("rename_location", "给已保存位置改名。",
+            obj(req("location_id", "name"), "location_id" to int("位置 id（来自 list_saved_locations）"), "name" to str("新名称"))))
+        put(fn("rename_route", "给已保存路线改名。",
+            obj(req("route_id", "name"), "route_id" to int("路线 id（来自 list_saved_routes）"), "name" to str("新名称"))))
+        put(fn("read_diagnostics", "读取 App 诊断日志的最后若干行，用来解释模拟失败的原因。日志里可能有坐标，只在用户问为什么失败/不生效时调用。",
+            obj(req(), "lines" to int("读取最后多少行，默认 80，最多 300"))))
+    }
+
+    /** 执行一次工具调用；任何异常都转成 {"ok":false,"error":...}，让模型自己处理。 */
+    suspend fun execute(name: String, argumentsJson: String): String {
+        val args = runCatching { JSONObject(argumentsJson) }.getOrElse {
+            return err("arguments 不是合法 JSON: ${it.message}")
+        }
+        return try {
+            when (name) {
+                "get_status" -> getStatus()
+                "geocode" -> geocode(args)
+                "reverse_geocode" -> reverseGeocode(args)
+                "set_location" -> setLocation(args)
+                "start_route" -> startRoute(args)
+                "pause_resume_route" -> pauseResume()
+                "stop_mock" -> { app.controller.stopMock(); ok() }
+                "list_saved_locations" -> listLocations(args)
+                "list_saved_routes" -> listRoutes(args)
+                "save_location" -> saveLocation(args)
+                "set_joystick" -> setJoystick(args)
+                "set_cells_enabled" -> {
+                    app.controller.setCellsEnabled(args.getBoolean("enabled")); ok()
+                }
+                "list_wifi" -> listWifi()
+                "start_wifi_mock" -> startWifi(args)
+                "stop_wifi_mock" -> { app.controller.stopWifiMock(); ok() }
+                "plan_route" -> planRoute(args)
+                "rename_location" -> renameLocation(args)
+                "rename_route" -> renameRoute(args)
+                "read_diagnostics" -> readDiagnostics(args)
+                else -> err("未知工具: $name")
+            }
+        } catch (e: Exception) {
+            err(e.message ?: e.javaClass.simpleName)
+        }
+    }
+
+    // ---------------- 各工具实现 ----------------
+
+    private fun getStatus(): String {
+        val s = app.controller.snapshot.value
+        return JSONObject().apply {
+            put("ok", true)
+            put("run_mode", app.prefs.runMode?.prefValue ?: "unset")
+            put("mocking_location", s.isMockingLocation)
+            put("mocking_route", s.isMockingRoute)
+            put("route_paused", s.isRoutePaused)
+            put("mocking_wifi", s.isMockingWifi)
+            s.currentLocation?.let { put("current", locJson(it)) }
+            if (s.isMockingRoute) {
+                put("route_name", s.activeRouteName ?: "")
+                put("route_progress_pct", (s.routeProgress * 100).toInt())
+                put("route_total_m", s.routeTotalMeters.toInt())
+                put("route_speed_kmh", round1(s.routeSpeedMps * 3.6))
+            }
+            put("joystick", s.joystickActive)
+            put("cells_mock", s.cellsMockEnabled)
+            put("root_status", s.rootStatusSummary)
+            s.lastError?.let { put("last_error", it) }
+        }.toString()
+    }
+
+    private suspend fun geocode(args: JSONObject): String {
+        val q = args.getString("query").trim()
+        val ll = OsmHelper.forwardGeocode(context, q) ?: return err("找不到地点: $q")
+        val addr = OsmHelper.reverseGeocode(context, ll.first, ll.second)
+        return JSONObject().apply {
+            put("ok", true)
+            put("lat", round6(ll.first))
+            put("lng", round6(ll.second))
+            put("coord_system", "wgs84")
+            addr?.let { put("address", it.first); put("city", it.second); put("country", it.third) }
+        }.toString()
+    }
+
+    private suspend fun reverseGeocode(args: JSONObject): String {
+        val (lat, lng) = readWgs(args)
+        val addr = OsmHelper.reverseGeocode(context, lat, lng) ?: return err("无法解析该坐标的地址")
+        return JSONObject().apply {
+            put("ok", true)
+            put("address", addr.first); put("city", addr.second); put("country", addr.third)
+        }.toString()
+    }
+
+    private suspend fun setLocation(args: JSONObject): String {
+        val item: MockLocationItem = if (args.has("location_id")) {
+            val id = args.getLong("location_id")
+            withContext(AppDispatchers.io) { app.db.getLocationById(id) } ?: return err("没有 id=$id 的位置")
+        } else {
+            val (lat, lng) = readWgs(args)
+            val addr = OsmHelper.reverseGeocode(context, lat, lng)
+            val name = args.optString("name").trim().ifBlank { addr?.first?.takeIf { it.isNotBlank() } ?: fmt(lat, lng) }
+            val draft = MockLocationItem(
+                name = name,
+                address = addr?.first.orEmpty(),
+                city = addr?.second.orEmpty(),
+                country = addr?.third.orEmpty(),
+                latitude = lat,
+                longitude = lng,
+                accuracy = app.prefs.mockGpsAccuracy
+            )
+            val id = withContext(AppDispatchers.io) { app.db.insertLocation(draft, app.prefs.historySize) }
+            draft.copy(id = id)
+        }
+        preflight()?.let { return err(it) }
+        app.prefs.selectedLocationId = item.id
+        app.controller.startSingleLocation(item)
+        return JSONObject().apply { put("ok", true); put("started", locJson(item)) }.toString()
+    }
+
+    private suspend fun startRoute(callArgs: JSONObject): String {
+        val planId = callArgs.optString("plan_id").trim()
+        val plan = if (planId.isNotEmpty()) {
+            RoutePlanStore.get(planId) ?: return err("plan_id=$planId 已失效，请重新调用 plan_route")
+        } else null
+        // 有 plan_id 时沿用规划时的参数（交通方式、用时、到达时间），这次调用里显式给的参数优先
+        val args = if (plan != null) {
+            JSONObject(plan.argsJson).also { m -> callArgs.keys().forEach { k -> m.put(k, callArgs.get(k)) } }
+        } else callArgs
+        val repeat = if (args.has("repeat")) args.getBoolean("repeat") else app.prefs.routeRepeat
+        val profile = parseMode(args)
+        val baseSpeed = when {
+            args.has("speed_kmh") -> (args.getDouble("speed_kmh") / 3.6).toFloat().coerceIn(0.3f, 70f)
+            profile != null -> defaultSpeedMps(profile)
+            else -> app.prefs.routeSpeedMps
+        }
+        val target = targetSeconds(args)
+        var built: BuiltRoute? = null
+
+        val saved: MockRouteItem? = when {
+            plan != null && plan.routeId > 0 -> withContext(AppDispatchers.io) { app.db.getRouteById(plan.routeId) }
+            plan == null && args.has("route_id") -> {
+                val id = args.getLong("route_id")
+                withContext(AppDispatchers.io) { app.db.getRouteById(id) } ?: return err("没有 id=$id 的路线")
+            }
+            else -> null
+        }
+        val base: MockRouteItem = when {
+            saved != null -> saved
+            plan != null -> {
+                val first = plan.points.first(); val last = plan.points.last()
+                MockRouteItem(
+                    name = plan.name,
+                    startName = plan.startName, startLat = first.latitude, startLng = first.longitude,
+                    endName = plan.endName, endLat = last.latitude, endLng = last.longitude,
+                    waypoints = plan.points, speedMps = baseSpeed, repeat = repeat
+                )
+            }
+            else -> {
+                val b = buildRoute(args, profile, baseSpeed)
+                built = b
+                val (startName, endName) = endNames(b.points)
+                MockRouteItem(
+                    name = args.optString("name").trim().ifBlank { "$startName → $endName" },
+                    startName = startName, startLat = b.points.first().latitude, startLng = b.points.first().longitude,
+                    endName = endName, endLat = b.points.last().latitude, endLng = b.points.last().longitude,
+                    waypoints = b.points,
+                    speedMps = baseSpeed,
+                    repeat = repeat
+                )
+            }
+        }
+        val pts = base.allPoints()
+        val k = GeoMath.cornerWeightedLength(pts)
+        val speedMps = if (target != null) solveSpeed(k, target) else baseSpeed
+
+        var route = base.copy(speedMps = speedMps, repeat = repeat)
+        if (route.id == 0L) {
+            val id = withContext(AppDispatchers.io) { app.db.insertRoute(route) }
+            route = route.copy(id = id)
+        }
+        preflight()?.let { return err(it) }
+        app.prefs.selectedRouteId = route.id
+        app.controller.startRoute(route)
+        val out = JSONObject().apply {
+            put("ok", true)
+            put("route_id", route.id)
+            put("name", route.name)
+            put("points", pts.size)
+            put("repeat", route.repeat)
+            putTiming(this, pts, k, speedMps)
+            val source = built?.source ?: plan?.source
+            source?.let { put("source", it) }
+            (built?.roadDistanceM?.let { round1(it / 1000) } ?: plan?.roadKm)?.let { put("road_distance_km", it) }
+            if (repeat) put("eta_note", "repeat=true 时 eta 是跑完第一圈的时间")
+            (built?.note ?: plan?.note)?.let { put("note", it) }
+        }
+        val started = planOf(
+            id = plan?.id ?: RoutePlan.newId(), name = route.name,
+            startName = route.startName, endName = route.endName, points = pts,
+            args = args, timing = out, source = out.optString("source", "saved"),
+            note = out.optString("note").ifBlank { null }, routeId = route.id
+        )
+        RoutePlanStore.put(started)
+        out.put("plan_id", started.id)
+        return out.toString()
+    }
+
+    private suspend fun planRoute(args: JSONObject): String {
+        val profile = parseMode(args)
+        val speedArg = if (args.has("speed_kmh")) (args.getDouble("speed_kmh") / 3.6).toFloat().coerceIn(0.3f, 70f) else null
+        val baseSpeed = speedArg ?: profile?.let { defaultSpeedMps(it) } ?: app.prefs.routeSpeedMps
+        val target = targetSeconds(args)
+        val b = buildRoute(args, profile, baseSpeed)
+        val k = GeoMath.cornerWeightedLength(b.points)
+        val speedMps = if (target != null) solveSpeed(k, target) else baseSpeed
+        val out = JSONObject().apply {
+            put("ok", true)
+            put("started", false)
+            put("source", b.source)
+            put("points", b.points.size)
+            b.roadDistanceM?.let { put("road_distance_km", round1(it / 1000)) }
+            b.routerSec?.let { if (it > 0) put("router_estimate_hours", round2(it / 3600)) }
+            putTiming(this, b.points, k, speedMps)
+            b.note?.let { put("note", it) }
+        }
+        val (startName, endName) = endNames(b.points)
+        // 只保留启动时要用的参数，points 已经吸附到路网，不再存原始点
+        val keep = JSONObject()
+        for (key in listOf("mode", "speed_kmh", "duration_hours", "arrive_at", "repeat")) {
+            if (args.has(key)) keep.put(key, args.get(key))
+        }
+        val plan = planOf(
+            id = RoutePlan.newId(),
+            name = args.optString("name").trim().ifBlank { "$startName → $endName" },
+            startName = startName, endName = endName, points = b.points,
+            args = keep, timing = out, source = b.source, note = b.note, routeId = 0L
+        )
+        RoutePlanStore.put(plan)
+        out.put("plan_id", plan.id)
+        out.put("ui", "聊天里已显示这条路线的卡片和地图，带「确认启动」「不满意」按钮")
+        return out.toString()
+    }
+
+    private fun planOf(
+        id: String, name: String, startName: String, endName: String, points: List<RoutePoint>,
+        args: JSONObject, timing: JSONObject, source: String, note: String?, routeId: Long
+    ) = RoutePlan(
+        id = id, name = name, startName = startName, endName = endName, points = points,
+        argsJson = args.toString(),
+        distanceKm = timing.optDouble("distance_km", 0.0),
+        roadKm = if (timing.has("road_distance_km")) timing.getDouble("road_distance_km") else null,
+        speedKmh = timing.optDouble("speed_kmh", 0.0),
+        durationText = timing.optString("duration_text"),
+        eta = timing.optString("eta"),
+        source = source, note = note, routeId = routeId
+    )
+
+    private suspend fun endNames(pts: List<RoutePoint>): Pair<String, String> {
+        val first = pts.first(); val last = pts.last()
+        val s = runCatching { OsmHelper.reverseGeocode(context, first.latitude, first.longitude)?.first }.getOrNull()
+        val e = runCatching { OsmHelper.reverseGeocode(context, last.latitude, last.longitude)?.first }.getOrNull()
+        return s.orEmpty().ifBlank { fmt(first.latitude, first.longitude) } to e.orEmpty().ifBlank { fmt(last.latitude, last.longitude) }
+    }
+
+    // ---------------- 路线规划与按时长定速 ----------------
+
+    private class BuiltRoute(
+        val points: List<RoutePoint>,
+        val roadDistanceM: Double?,
+        val routerSec: Double?,
+        val source: String,
+        val note: String?
+    )
+
+    private fun parseMode(args: JSONObject): String? = when (args.optString("mode").trim().lowercase(Locale.US)) {
+        "walk", "foot", "run" -> "foot"
+        "bike", "cycle", "bicycle" -> "bike"
+        "drive", "car" -> "car"
+        else -> null
+    }
+
+    private fun defaultSpeedMps(profile: String): Float = when (profile) {
+        "foot" -> 5f / 3.6f
+        "bike" -> 15f / 3.6f
+        else -> 50f / 3.6f
+    }
+
+    private suspend fun buildRoute(args: JSONObject, profile: String?, speedMps: Float): BuiltRoute {
+        val arr = args.optJSONArray("points") ?: throw IllegalArgumentException("需要 points 或 route_id")
+        val sys = CoordSystem.fromPref(args.optString("coord_system", "wgs84"))
+        val pts = (0 until arr.length()).map { i ->
+            val p = arr.getJSONObject(i)
+            val (lat, lng) = CoordTransform.toWgs84(p.getDouble("lat"), p.getDouble("lng"), sys)
+            checkLatLng(lat, lng)
+            RoutePoint(lat, lng)
+        }
+        require(pts.size >= 2) { "路线至少需要 2 个点" }
+        if (!args.optBoolean("snap_to_roads", true)) return BuiltRoute(pts, null, null, "straight", null)
+        if (profile != null) {
+            val key = profile + "|" + pts.joinToString(";") { String.format(Locale.US, "%.5f,%.5f", it.latitude, it.longitude) }
+            cachedPlan?.let { (k, v) -> if (k == key) return v }
+            val plan = withContext(AppDispatchers.io) { OsrmRouteHelper.planRoute(pts, profile) }
+            return plan.fold(
+                onSuccess = { r ->
+                    BuiltRoute(r.points, r.distanceMeters, r.routerDurationSec, r.source, r.note).also { cachedPlan = key to it }
+                },
+                onFailure = { e -> BuiltRoute(pts, null, null, "straight", "路网规划失败，按直线行进: ${e.message}") }
+            )
+        }
+        return withContext(AppDispatchers.io) { OsrmRouteHelper.snapToRoads(pts, speedMps) }.fold(
+            onSuccess = { BuiltRoute(it, null, null, "router.project-osrm.org", null) },
+            onFailure = { e -> BuiltRoute(pts, null, null, "straight", "道路吸附失败，按直线行进: ${e.message}") }
+        )
+    }
+
+    /** duration_hours 或 arrive_at 换算成剩余秒数；都没给返回 null。 */
+    private fun targetSeconds(args: JSONObject): Double? {
+        if (args.has("duration_hours")) {
+            val h = args.getDouble("duration_hours")
+            require(h > 0) { "duration_hours 必须大于 0" }
+            return h * 3600
+        }
+        val at = args.optString("arrive_at").trim()
+        if (at.isEmpty()) return null
+        val sec = (parseArrival(at) - System.currentTimeMillis()) / 1000.0
+        require(sec > 60) { "到达时间 $at 已经过了或离现在不到 1 分钟" }
+        return sec
+    }
+
+    private fun parseArrival(s: String): Long {
+        Regex("""^(\d{1,2})[:：](\d{2})$""").matchEntire(s)?.let { m ->
+            val h = m.groupValues[1].toInt(); val min = m.groupValues[2].toInt()
+            require(h in 0..23 && min in 0..59) { "arrive_at 时间不合法: $s" }
+            val now = Calendar.getInstance()
+            val c = (now.clone() as Calendar).apply {
+                set(Calendar.HOUR_OF_DAY, h); set(Calendar.MINUTE, min)
+                set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+            }
+            if (c.timeInMillis <= now.timeInMillis) c.add(Calendar.DAY_OF_YEAR, 1)
+            return c.timeInMillis
+        }
+        for (pattern in listOf("yyyy-MM-dd HH:mm", "yyyy-MM-dd'T'HH:mm", "yyyy/MM/dd HH:mm")) {
+            val d = runCatching { SimpleDateFormat(pattern, Locale.US).apply { isLenient = false }.parse(s) }.getOrNull()
+            if (d != null) return d.time
+        }
+        throw IllegalArgumentException("arrive_at 格式应为 HH:mm 或 yyyy-MM-dd HH:mm，收到: $s")
+    }
+
+    private fun solveSpeed(weightedLength: Double, targetSec: Double): Float {
+        val v = weightedLength / targetSec
+        require(v in 0.3..70.0) { "按这个时长需要 ${round1(v * 3.6)} km/h，超出可模拟范围 1.1–252 km/h" }
+        return v.toFloat()
+    }
+
+    private fun putTiming(o: JSONObject, pts: List<RoutePoint>, weightedLength: Double, speedMps: Float) {
+        val sec = weightedLength / speedMps
+        val h = (sec / 3600).toInt(); val m = ((sec % 3600) / 60).toInt()
+        o.put("distance_km", round1(GeoMath.totalDistanceMeters(pts) / 1000))
+        o.put("speed_kmh", round1(speedMps * 3.6))
+        o.put("duration_hours", round2(sec / 3600))
+        o.put("duration_text", "${h}小时${m}分")
+        o.put("eta", SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(System.currentTimeMillis() + (sec * 1000).toLong()))
+    }
+
+    // ---------------- 重命名与诊断日志 ----------------
+
+    private suspend fun renameLocation(args: JSONObject): String {
+        val id = args.getLong("location_id")
+        val name = args.optString("name").trim()
+        if (name.isEmpty()) return err("名称不能为空")
+        val item = withContext(AppDispatchers.io) { app.db.getLocationById(id) } ?: return err("没有 id=$id 的位置")
+        withContext(AppDispatchers.io) { app.db.updateLocation(item.copy(name = name)) }
+        return JSONObject().apply { put("ok", true); put("location_id", id); put("name", name) }.toString()
+    }
+
+    private suspend fun renameRoute(args: JSONObject): String {
+        val id = args.getLong("route_id")
+        val name = args.optString("name").trim()
+        if (name.isEmpty()) return err("名称不能为空")
+        val item = withContext(AppDispatchers.io) { app.db.getRouteById(id) } ?: return err("没有 id=$id 的路线")
+        withContext(AppDispatchers.io) { app.db.updateRoute(item.copy(name = name)) }
+        return JSONObject().apply { put("ok", true); put("route_id", id); put("name", name) }.toString()
+    }
+
+    private suspend fun readDiagnostics(args: JSONObject): String {
+        val n = args.optInt("lines", 80).coerceIn(1, 300)
+        val file = DiagnosticLogger.logFile(context)
+        if (!file.exists() || file.length() == 0L) {
+            return err("没有诊断日志。请用户到 设置 里打开诊断日志，复现一次问题后再问。")
+        }
+        val text = withContext(AppDispatchers.io) {
+            RandomAccessFile(file, "r").use { raf ->
+                val len = raf.length()
+                val from = maxOf(0L, len - 64 * 1024)
+                raf.seek(from)
+                val buf = ByteArray((len - from).toInt())
+                raf.readFully(buf)
+                String(buf, Charsets.UTF_8)
+            }
+        }
+        val lines = text.lines().filter { it.isNotBlank() }.takeLast(n)
+        return JSONObject().apply {
+            put("ok", true)
+            put("lines", lines.size)
+            put("log", lines.joinToString("\n"))
+        }.toString()
+    }
+
+    private fun pauseResume(): String {
+        if (!app.controller.snapshot.value.isMockingRoute) return err("当前没有在模拟路线")
+        app.controller.toggleRoutePause()
+        return ok()
+    }
+
+    private suspend fun listLocations(args: JSONObject): String {
+        val limit = args.optInt("limit", 20).coerceIn(1, 100)
+        val items = withContext(AppDispatchers.io) { app.db.getAllLocations(args.optString("query").trim()) }
+        return JSONObject().apply {
+            put("ok", true)
+            put("total", items.size)
+            put("items", JSONArray().apply { items.take(limit).forEach { put(locJson(it)) } })
+        }.toString()
+    }
+
+    private suspend fun listRoutes(args: JSONObject): String {
+        val limit = args.optInt("limit", 20).coerceIn(1, 100)
+        val items = withContext(AppDispatchers.io) { app.db.getAllRoutes(args.optString("query").trim()) }
+        return JSONObject().apply {
+            put("ok", true)
+            put("total", items.size)
+            put("items", JSONArray().apply {
+                items.take(limit).forEach { r ->
+                    put(JSONObject().apply {
+                        put("id", r.id); put("name", r.name)
+                        put("start", r.startName); put("end", r.endName)
+                        put("points", r.allPoints().size)
+                        put("speed_kmh", round1(r.speedMps * 3.6))
+                    })
+                }
+            })
+        }.toString()
+    }
+
+    private suspend fun saveLocation(args: JSONObject): String {
+        val (lat, lng) = readWgs(args)
+        val addr = OsmHelper.reverseGeocode(context, lat, lng)
+        val item = MockLocationItem(
+            name = args.getString("name").trim().ifBlank { fmt(lat, lng) },
+            address = addr?.first.orEmpty(), city = addr?.second.orEmpty(), country = addr?.third.orEmpty(),
+            latitude = lat, longitude = lng, accuracy = app.prefs.mockGpsAccuracy
+        )
+        val id = withContext(AppDispatchers.io) { app.db.insertLocation(item, app.prefs.historySize) }
+        return JSONObject().apply { put("ok", true); put("location_id", id) }.toString()
+    }
+
+    private fun setJoystick(args: JSONObject): String {
+        val on = args.getBoolean("enabled")
+        if (on && !Settings.canDrawOverlays(context)) {
+            return err("没有悬浮窗权限，请用户在系统设置里给 LocLab 开启“显示在其他应用上层”")
+        }
+        app.controller.setJoystickActive(on)
+        return ok()
+    }
+
+    private suspend fun listWifi(): String {
+        val items = withContext(AppDispatchers.io) { app.db.getAllWifis() }
+        return JSONObject().apply {
+            put("ok", true)
+            put("items", JSONArray().apply {
+                items.forEach { w -> put(JSONObject().apply { put("id", w.id); put("ssid", w.ssid); put("bssid", w.bssid) }) }
+            })
+        }.toString()
+    }
+
+    private suspend fun startWifi(args: JSONObject): String {
+        val wifi: MockWifiItem = when {
+            args.has("wifi_id") -> {
+                val id = args.getLong("wifi_id")
+                withContext(AppDispatchers.io) { app.db.getWifiById(id) } ?: return err("没有 id=$id 的 WiFi")
+            }
+            args.optString("ssid").isNotBlank() -> {
+                val bssid = args.optString("bssid").trim().ifBlank { randomBssid() }
+                val draft = MockWifiItem(ssid = args.getString("ssid").trim(), bssid = bssid)
+                val id = withContext(AppDispatchers.io) { app.db.insertWifi(draft) }
+                draft.copy(id = id)
+            }
+            else -> return err("需要 wifi_id 或 ssid")
+        }
+        return when (val res = app.controller.startWifiMock(wifi)) {
+            is EngineResult.Ok -> JSONObject().apply { put("ok", true); put("ssid", wifi.ssid); put("bssid", wifi.bssid) }.toString()
+            is EngineResult.Error -> err(res.message)
+        }
+    }
+
+    // ---------------- 前置检查：与 MockLocationFragment 的开始流程保持一致 ----------------
+
+    /** 返回 null 表示可以开始；否则返回给模型/用户看的原因。 */
+    private suspend fun preflight(): String? {
+        val mode = app.prefs.runMode
+            ?: return "还没选择运行模式。请用户先在主界面点一次“开始”并选择 ROOT / 免 ROOT 模式。"
+        val fine = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION)
+        if (fine != PackageManager.PERMISSION_GRANTED) {
+            return "缺少定位权限。请用户先在主界面点一次“开始”并授予定位权限。"
+        }
+        if (mode == RunMode.ROOT) {
+            val env = withContext(AppDispatchers.io) { RootShell.detectEnvironment() }
+            app.controller.updateRootStatus(env.summaryLine())
+            return if (env.hasRootAccess) null else "ROOT 不可用（${env.summaryLine()}），请切换到免 ROOT 模式或检查 ROOT 授权。"
+        }
+        if (!NoRootMockEngine.isMockLocationPermitted(context)) {
+            return "LocLab 还不是系统的“模拟位置信息应用”。请用户到 开发者选项 → 选择模拟位置信息应用 → 选 LocLab。"
+        }
+        if (!app.prefs.authRememberedNoRoot && !host.confirmMockAuthorization()) {
+            return "用户取消了授权确认。"
+        }
+        return null
+    }
+
+    // ---------------- 工具函数 ----------------
+
+    private fun readWgs(args: JSONObject): Pair<Double, Double> {
+        if (!args.has("lat") || !args.has("lng")) throw IllegalArgumentException("需要 lat 和 lng")
+        val sys = CoordSystem.fromPref(args.optString("coord_system", "wgs84"))
+        val (lat, lng) = CoordTransform.toWgs84(args.getDouble("lat"), args.getDouble("lng"), sys)
+        checkLatLng(lat, lng)
+        return lat to lng
+    }
+
+    private fun checkLatLng(lat: Double, lng: Double) {
+        require(lat in -90.0..90.0 && lng in -180.0..180.0) { "坐标超出范围: $lat, $lng" }
+    }
+
+    private fun locJson(it: MockLocationItem) = JSONObject().apply {
+        put("id", it.id)
+        put("name", it.name)
+        put("lat", round6(it.latitude))
+        put("lng", round6(it.longitude))
+        if (it.address.isNotBlank()) put("address", it.address)
+    }
+
+    private fun randomBssid(): String {
+        val r = java.util.Random()
+        // 第一个字节设为本地管理的单播地址
+        val first = (r.nextInt(256) and 0xFC) or 0x02
+        val rest = (0 until 5).map { r.nextInt(256) }
+        return (listOf(first) + rest).joinToString(":") { String.format(Locale.US, "%02x", it) }
+    }
+
+    private fun fmt(lat: Double, lng: Double) = String.format(Locale.US, "%.6f, %.6f", lat, lng)
+    private fun round6(v: Double) = Math.round(v * 1e6) / 1e6
+    private fun round1(v: Double) = Math.round(v * 10) / 10.0
+    private fun round2(v: Double) = Math.round(v * 100) / 100.0
+    private fun ok() = """{"ok":true}"""
+    private fun err(msg: String) = JSONObject().apply { put("ok", false); put("error", msg) }.toString()
+
+    // ---------------- JSON Schema 小工具 ----------------
+
+    private fun fn(name: String, desc: String, params: JSONObject) = JSONObject().apply {
+        put("type", "function")
+        put("function", JSONObject().apply {
+            put("name", name)
+            put("description", desc)
+            put("parameters", params)
+        })
+    }
+
+    private fun req(vararg names: String) = names.toList()
+
+    private fun obj(required: List<String> = emptyList(), vararg props: Pair<String, JSONObject>) = JSONObject().apply {
+        put("type", "object")
+        put("properties", JSONObject().apply { props.forEach { (k, v) -> put(k, v) } })
+        if (required.isNotEmpty()) put("required", JSONArray(required))
+    }
+
+    private fun str(desc: String) = JSONObject().put("type", "string").put("description", desc)
+    private fun num(desc: String) = JSONObject().put("type", "number").put("description", desc)
+    private fun int(desc: String) = JSONObject().put("type", "integer").put("description", desc)
+    private fun bool(desc: String) = JSONObject().put("type", "boolean").put("description", desc)
+    private fun modeSchema() = JSONObject().apply {
+        put("type", "string")
+        put("enum", JSONArray(listOf("walk", "bike", "drive")))
+        put("description", "交通方式，决定走哪种路网：walk 步行道，bike 骑行道，drive 机动车道。可选")
+    }
+
+    private fun coordSys() = JSONObject().apply {
+        put("type", "string")
+        put("enum", JSONArray(listOf("wgs84", "gcj02", "bd09")))
+        put("description", "输入坐标的坐标系。geocode 返回的是 wgs84；从高德/腾讯地图复制的是 gcj02；百度地图是 bd09。默认 wgs84")
+    }
+
+    companion object {
+        /** 最近一次路网规划，plan_route 之后 start_route 同样的点和方式直接复用，不再请求一次。 */
+        @Volatile
+        private var cachedPlan: Pair<String, BuiltRoute>? = null
+    }
+}

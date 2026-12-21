@@ -38,6 +38,15 @@
         </menu>
     </item>
 
+    <item android:title="@string/menu_section_ai">
+        <menu>
+            <item
+                android:id="@+id/nav_ai_assistant"
+                android:icon="@drawable/ic_ai"
+                android:title="@string/title_ai_assistant" />
+        </menu>
+    </item>
+
     <item android:title="@string/menu_section_settings">
         <menu>
             <item

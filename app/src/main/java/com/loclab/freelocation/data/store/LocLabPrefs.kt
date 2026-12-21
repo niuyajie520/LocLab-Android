@@ -7,6 +7,8 @@ import com.loclab.freelocation.util.CoordSystem
 
 class LocLabPrefs(context: Context) {
 
+    private val appContext: Context = context.applicationContext
+
     val raw: SharedPreferences =
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
@@ -28,16 +30,32 @@ class LocLabPrefs(context: Context) {
         get() = raw.getString(KEY_THEME_MODE, "system") ?: "system"
         set(value) = raw.edit().putString(KEY_THEME_MODE, value).apply()
 
-    var defaultMap: String
+    /** 设置里选的值，可能是 "auto"（国内高德、国外谷歌）。设置页和图层选择用它。 */
+    var defaultMapSetting: String
         get() {
-            val rawVal = raw.getString(KEY_DEFAULT_MAP, null)
-            return when (rawVal) {
-                null -> "google_vec"
+            // 一次性迁移：老版本默认存的是 google_vec，改成智能默认
+            if (!raw.getBoolean(KEY_MAP_AUTO_MIGRATED, false)) {
+                val old = raw.getString(KEY_DEFAULT_MAP, null)
+                raw.edit().apply {
+                    if (old == null || old == "google_vec") putString(KEY_DEFAULT_MAP, MAP_AUTO)
+                    putBoolean(KEY_MAP_AUTO_MIGRATED, true)
+                }.apply()
+            }
+            return when (val v = raw.getString(KEY_DEFAULT_MAP, null)) {
+                null -> MAP_AUTO
                 "carto_voyager" -> "esri_sat"
-                else -> rawVal
+                else -> v
             }
         }
-        set(value) = raw.edit().putString(KEY_DEFAULT_MAP, value).apply()
+        set(value) = raw.edit().putString(KEY_DEFAULT_MAP, value).putBoolean(KEY_MAP_AUTO_MIGRATED, true).apply()
+
+    /** 实际使用的图层：auto 时中国大陆用高德矢量，其他地区用谷歌。 */
+    var defaultMap: String
+        get() {
+            val v = defaultMapSetting
+            return if (v == MAP_AUTO) (if (MapRegion.isMainlandChina(appContext)) "amap_vec" else "google_vec") else v
+        }
+        set(value) { defaultMapSetting = value }
 
     var customTileUrl: String
         get() = raw.getString(KEY_CUSTOM_TILE_URL, "") ?: ""
@@ -261,6 +279,8 @@ class LocLabPrefs(context: Context) {
         const val KEY_LANGUAGE = "default_language"
         const val KEY_THEME_MODE = "theme_mode"
         const val KEY_DEFAULT_MAP = "default_map"
+        const val KEY_MAP_AUTO_MIGRATED = "default_map_auto_migrated"
+        const val MAP_AUTO = "auto"
         const val KEY_CUSTOM_TILE_URL = "custom_tile_url"
         const val KEY_AMAP_WEB_KEY = "amap_web_key"
         const val KEY_COORD_SYSTEM = "coord_system"

@@ -71,14 +71,54 @@ object GeoMath {
         return if (diff > 180f) 360f - diff else diff
     }
 
-    fun effectiveSpeedMps(baseSpeedMps: Float, turnAngleDeg: Float, phaseRadians: Double): Float {
-        val cornerFactor = when {
-            turnAngleDeg <= 20f -> 1.0f
-            turnAngleDeg >= 100f -> 0.45f
-            else -> 1.0f - ((turnAngleDeg - 20f) / 80f) * 0.55f
+    private fun cornerFactor(turnAngleDeg: Float): Float = when {
+        turnAngleDeg <= 20f -> 1.0f
+        turnAngleDeg >= 100f -> 0.45f
+        else -> 1.0f - ((turnAngleDeg - 20f) / 80f) * 0.55f
+    }
+
+    /**
+     * 「弯道加权长度」K：路线模拟在弯道前 30 m、弯后 15 m 会按 cornerFactor 减速，
+     * 所以以基准速度 v 跑完全程约需 K / v 秒（速度的正弦波动均值为 1）。
+     * 要在 T 秒内跑完，基准速度取 K / T。区间划分与 interpolateAlongRoute 保持一致。
+     */
+    fun cornerWeightedLength(points: List<RoutePoint>): Double {
+        if (points.size < 2) return 0.0
+        var total = 0.0
+        for (i in 0 until points.lastIndex) {
+            val a = points[i]
+            val b = points[i + 1]
+            val segLen = distanceMeters(a.latitude, a.longitude, b.latitude, b.longitude)
+            if (segLen <= 0.001) continue
+            val brng = bearingDegrees(a.latitude, a.longitude, b.latitude, b.longitude)
+            val outAngle = if (i + 1 < points.lastIndex) {
+                val c = points[i + 2]
+                angularDiffDeg(brng, bearingDegrees(b.latitude, b.longitude, c.latitude, c.longitude))
+            } else null
+            val inAngle = if (i > 0) {
+                val p = points[i - 1]
+                angularDiffDeg(bearingDegrees(p.latitude, p.longitude, a.latitude, a.longitude), brng)
+            } else null
+            val inEnd = if (inAngle != null) minOf(15.0, segLen) else 0.0
+            val outStart = if (outAngle != null) maxOf(0.0, segLen - 30.0) else segLen
+            val cuts = listOf(0.0, inEnd, outStart, segLen).distinct().sorted()
+            for (k in 0 until cuts.lastIndex) {
+                val len = cuts[k + 1] - cuts[k]
+                if (len <= 0.0) continue
+                val mid = (cuts[k] + cuts[k + 1]) / 2
+                var angle = 0f
+                if (inAngle != null && mid <= inEnd) angle = maxOf(angle, inAngle)
+                if (outAngle != null && mid >= outStart) angle = maxOf(angle, outAngle)
+                total += len / cornerFactor(angle)
+            }
         }
+        return total
+    }
+
+    fun effectiveSpeedMps(baseSpeedMps: Float, turnAngleDeg: Float, phaseRadians: Double): Float {
+        val factor = cornerFactor(turnAngleDeg)
         val variance = 1.0 + 0.08 * sin(phaseRadians) + 0.04 * cos(phaseRadians * 2.3)
-        return (baseSpeedMps * cornerFactor * variance).toFloat().coerceAtLeast(0.4f)
+        return (baseSpeedMps * factor * variance).toFloat().coerceAtLeast(0.4f)
     }
 
     class CorrelatedDrift(private val rho: Double = 0.78) {

@@ -121,7 +121,7 @@ class MapPickerActivity : AppCompatActivity() {
         val entries = resources.getStringArray(R.array.map_entries)
         val values = resources.getStringArray(R.array.map_values)
         val prefs = LocLabApp.from(this).prefs
-        val currentIdx = values.indexOf(prefs.defaultMap).coerceAtLeast(0)
+        val currentIdx = values.indexOf(prefs.defaultMapSetting).coerceAtLeast(0)
         AlertDialog.Builder(this)
             .setTitle(R.string.action_map_layer)
             .setSingleChoiceItems(entries, currentIdx) { dialog, which ->

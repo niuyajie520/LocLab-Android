@@ -21,6 +21,7 @@
         <item>dark</item>
     </string-array>
     <string-array name="map_entries">
+        <item>Auto (AMap in mainland China, Google elsewhere)</item>
         <item>Google Maps</item>
         <item>Google Satellite Hybrid</item>
         <item>AMap Vector (GCJ-02)</item>
@@ -31,6 +32,7 @@
         <item>Custom Tile URL</item>
     </string-array>
     <string-array name="map_values">
+        <item>auto</item>
         <item>google_vec</item>
         <item>google_sat</item>
         <item>amap_vec</item>

@@ -1,0 +1,178 @@
+package com.loclab.freelocation.ai
+
+import com.loclab.freelocation.util.TileHttp
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.IOException
+import java.util.concurrent.TimeUnit
+
+/** 一次 tool call：id、函数名、参数 JSON 字符串（模型给的原文，可能不合法）。 */
+data class AiToolCall(val id: String, val name: String, val argumentsJson: String)
+
+/** 模型的一轮回复。[raw] 是要原样塞回对话历史的 assistant message。 */
+data class AiReply(
+    val content: String,
+    val toolCalls: List<AiToolCall>,
+    val raw: JSONObject,
+    val reasoning: String = "",
+)
+
+open class AiApiException(message: String) : IOException(message)
+
+class HttpStatusException(val code: Int, message: String) : AiApiException(message)
+
+/**
+ * OpenAI 兼容的 chat/completions 客户端（DeepSeek、通义、Kimi、智谱、OpenRouter、Ollama 等都支持）。
+ * 阻塞调用，调用方负责切到 IO 线程。
+ */
+class AiClient(
+    private val baseUrl: String,
+    private val apiKey: String,
+    private val model: String,
+    /** reasoning_effort；null 表示不发。服务商不认这个参数时自动去掉重试，之后本实例都不再发。 */
+    private var reasoningEffort: String? = null,
+) {
+
+    private val http: OkHttpClient = TileHttp.client.newBuilder()
+        .connectTimeout(15, TimeUnit.SECONDS)
+        .readTimeout(90, TimeUnit.SECONDS)
+        .callTimeout(120, TimeUnit.SECONDS)
+        .build()
+
+    fun chat(messages: JSONArray, tools: JSONArray): AiReply {
+        val effort = reasoningEffort
+        try {
+            return chatOnce(messages, tools, effort)
+        } catch (e: HttpStatusException) {
+            if (effort == null || e.code != 400) throw e
+            // 不支持 reasoning_effort 的服务商/模型：去掉再来一次
+            reasoningEffort = null
+            return chatOnce(messages, tools, null)
+        }
+    }
+
+    private fun chatOnce(messages: JSONArray, tools: JSONArray, effort: String?): AiReply {
+        val body = JSONObject().apply {
+            put("model", model)
+            put("messages", messages)
+            if (tools.length() > 0) {
+                put("tools", tools)
+                put("tool_choice", "auto")
+            }
+            // 开思考时不设 temperature：不少推理模型只接受默认值
+            if (effort != null) put("reasoning_effort", effort) else put("temperature", 0.3)
+            put("stream", false)
+        }
+        val req = Request.Builder()
+            .url(chatEndpoint(baseUrl))
+            .header("Authorization", "Bearer $apiKey")
+            .header("Content-Type", "application/json")
+            .post(body.toString().toRequestBody(JSON))
+            .build()
+
+        http.newCall(req).execute().use { resp ->
+            val text = resp.body?.string().orEmpty()
+            if (!resp.isSuccessful) {
+                throw HttpStatusException(resp.code, "HTTP ${resp.code}: ${extractError(text)}")
+            }
+            val json = runCatching { JSONObject(text) }.getOrElse {
+                throw AiApiException("Bad response: ${text.take(200)}")
+            }
+            val msg = json.optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("message")
+                ?: throw AiApiException("No choices in response: ${text.take(200)}")
+            return parseMessage(msg)
+        }
+    }
+
+    private fun parseMessage(msg: JSONObject): AiReply {
+        val content = if (msg.isNull("content")) "" else msg.optString("content")
+        val calls = mutableListOf<AiToolCall>()
+        val arr = msg.optJSONArray("tool_calls")
+        if (arr != null) {
+            for (i in 0 until arr.length()) {
+                val c = arr.optJSONObject(i) ?: continue
+                val fn = c.optJSONObject("function") ?: continue
+                calls += AiToolCall(
+                    id = c.optString("id").ifBlank { "call_$i" },
+                    name = fn.optString("name"),
+                    argumentsJson = fn.optString("arguments").ifBlank { "{}" }
+                )
+            }
+        }
+        // 带回历史：role/content/tool_calls；思考模式下 DeepSeek、Kimi 等要求工具调用轮次把
+        // reasoning_content 原样回传，否则 400。没有思考内容的服务商不会出现这个字段。
+        val reasoning = if (msg.isNull("reasoning_content")) "" else msg.optString("reasoning_content")
+        val raw = JSONObject().apply {
+            put("role", "assistant")
+            put("content", content)
+            if (reasoning.isNotEmpty()) put("reasoning_content", reasoning)
+            if (arr != null && arr.length() > 0) put("tool_calls", arr)
+        }
+        return AiReply(content, calls, raw, reasoning)
+    }
+
+    /** GET {base}/models，只留能聊天、能调工具的模型（服务商没标注的都留下）。 */
+    fun listModels(): List<AiModelInfo> {
+        val req = Request.Builder()
+            .url(modelsEndpoint(baseUrl))
+            .apply { if (apiKey.isNotBlank()) header("Authorization", "Bearer $apiKey") }
+            .get()
+            .build()
+        http.newCall(req).execute().use { resp ->
+            val text = resp.body?.string().orEmpty()
+            if (!resp.isSuccessful) throw HttpStatusException(resp.code, "HTTP ${resp.code}: ${extractError(text)}")
+            val json = runCatching { JSONObject(text) }.getOrElse {
+                throw AiApiException("Bad response: ${text.take(200)}")
+            }
+            val data = json.optJSONArray("data") ?: json.optJSONArray("models")
+                ?: throw AiApiException("No model list: ${text.take(200)}")
+            val out = ArrayList<AiModelInfo>()
+            for (i in 0 until data.length()) {
+                val m = data.optJSONObject(i) ?: continue
+                val id = m.optString("id").ifBlank { m.optString("name") }.trim()
+                if (id.isEmpty()) continue
+                val type = m.optString("type").lowercase()
+                if (type == "embedding" || type == "embeddings" || type == "decision" || type == "rerank") continue
+                val caps = m.optJSONObject("capabilities")
+                val tools = caps?.optJSONObject("tools")
+                if (tools != null && tools.has("supported") && !tools.optBoolean("supported")) continue
+                if (id.contains("embedding", ignoreCase = true)) continue
+                val effortArr = caps?.optJSONObject("reasoning")?.optJSONArray("effort")
+                val efforts = if (effortArr == null) emptyList()
+                else (0 until effortArr.length()).mapNotNull { effortArr.optString(it).takeIf { s -> s.isNotBlank() } }
+                out += AiModelInfo(id, efforts)
+            }
+            return out.distinctBy { it.id }.sortedBy { it.id.lowercase() }
+        }
+    }
+
+    private fun extractError(text: String): String {
+        val err = runCatching { JSONObject(text).optJSONObject("error")?.optString("message") }.getOrNull()
+        return err?.takeIf { it.isNotBlank() } ?: text.take(300)
+    }
+
+    companion object {
+        private val JSON = "application/json; charset=utf-8".toMediaType()
+
+        /**
+         * 把用户填的 Base URL 补成 chat/completions 地址：
+         * - `https://api.deepseek.com` → `https://api.deepseek.com/chat/completions`
+         * - `https://x.com/v1/` → `https://x.com/v1/chat/completions`
+         * - 已经是完整地址的原样返回。
+         */
+        fun chatEndpoint(baseUrl: String): String {
+            val b = baseUrl.trim().trimEnd('/')
+            return if (b.endsWith("/chat/completions")) b else "$b/chat/completions"
+        }
+
+        /** 同一个 Base URL 的模型列表地址：`…/v1` → `…/v1/models`。 */
+        fun modelsEndpoint(baseUrl: String): String {
+            val b = baseUrl.trim().trimEnd('/').removeSuffix("/chat/completions").trimEnd('/')
+            return if (b.endsWith("/models")) b else "$b/models"
+        }
+    }
+}

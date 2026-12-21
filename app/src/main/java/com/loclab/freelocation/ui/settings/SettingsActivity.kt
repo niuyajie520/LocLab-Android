@@ -116,7 +116,7 @@ class SettingsFragment : PreferenceFragmentCompat() {
         fun updateCustomTileVisibility(mapKey: String?) {
             customTilePref?.isVisible = mapKey == "custom"
         }
-        updateCustomTileVisibility(defaultMapPref?.value ?: app.prefs.defaultMap)
+        updateCustomTileVisibility(defaultMapPref?.value ?: app.prefs.defaultMapSetting)
         defaultMapPref?.setOnPreferenceChangeListener { _, newValue ->
             updateCustomTileVisibility(newValue.toString())
             true

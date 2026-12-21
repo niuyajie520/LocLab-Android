@@ -36,6 +36,7 @@ import com.loclab.freelocation.ui.wifi.MockWifiFragment
 import com.loclab.freelocation.util.AppDispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.loclab.freelocation.ui.ai.AiChatActivity
 
 interface MainFabHandler {
     fun onMainFabClick()
@@ -103,12 +104,22 @@ class MainActivity : AppCompatActivity(), NavigationView.OnNavigationItemSelecte
         }
 
         if (savedInstanceState == null) {
-            selectPage(R.id.nav_mock_location)
+            selectPage(navFromIntent(intent) ?: R.id.nav_mock_location)
         } else {
             currentNavId = savedInstanceState.getInt(STATE_NAV_ID, R.id.nav_mock_location)
             updateHeaderAndFab(currentNavId)
         }
     }
+
+    /** AI 助手的「在主界面打开」会带上要切到的页面。 */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        navFromIntent(intent)?.let { selectPage(it) }
+    }
+
+    private fun navFromIntent(intent: Intent?): Int? =
+        intent?.getIntExtra(EXTRA_NAV, 0)?.takeIf { it != 0 }
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
@@ -134,6 +145,10 @@ class MainActivity : AppCompatActivity(), NavigationView.OnNavigationItemSelecte
                 startActivity(Intent(this, SettingsActivity::class.java))
                 true
             }
+            R.id.action_ai_assistant -> {
+                startActivity(Intent(this, AiChatActivity::class.java))
+                true
+            }
             else -> super.onOptionsItemSelected(item)
         }
     }
@@ -153,6 +168,10 @@ class MainActivity : AppCompatActivity(), NavigationView.OnNavigationItemSelecte
             }
             R.id.nav_settings -> {
                 startActivity(Intent(this, SettingsActivity::class.java))
+                false
+            }
+            R.id.nav_ai_assistant -> {
+                startActivity(Intent(this, AiChatActivity::class.java))
                 false
             }
             R.id.nav_root_diagnostics -> {
@@ -292,5 +311,6 @@ class MainActivity : AppCompatActivity(), NavigationView.OnNavigationItemSelecte
 
     companion object {
         private const val STATE_NAV_ID = "nav_id"
+        const val EXTRA_NAV = "nav"
     }
 }
