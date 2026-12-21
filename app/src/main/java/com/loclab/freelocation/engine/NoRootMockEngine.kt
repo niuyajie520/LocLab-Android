@@ -133,7 +133,7 @@ class NoRootMockEngine(
             loc.time = now
             loc.elapsedRealtimeNanos = elapsedNanos
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                loc.verticalAccuracyMeters = baseAcc
+                loc.verticalAccuracyMeters = if (item.altitude != 0.0) (baseAcc * 1.5f).coerceAtLeast(2f) else baseAcc
                 loc.speedAccuracyMetersPerSecond = 0.2f
                 loc.bearingAccuracyDegrees = 1.0f
             }

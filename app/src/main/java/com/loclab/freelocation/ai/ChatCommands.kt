@@ -48,7 +48,7 @@ object ChatCommands {
 任务：规划路线，只规划不启动。
 - 从输入里分出起点、终点、途经点、交通方式、用时或到达时间。没给起点就先 get_status 用当前模拟位置；也没有就问一句起点。
 - 每个地点先 geocode，再调用一次 plan_route，points 按顺序排，name 写成「起点 → 终点」。
-- mode 必填：步行/跑步 walk，骑行 bike，开车 drive。没说交通方式时，直线距离 5 km 内用 walk，否则 drive，并在回复里说一句可以改。
+- mode 必填：步行/跑步 walk，骑行 bike，开车 drive，坐飞机 fly（points 用机场）。没说交通方式时，直线距离 5 km 内用 walk，否则 drive，并在回复里说一句可以改。
 - 「19h/19 小时」是 duration_hours=19；「19 点到/晚上 7 点到」是 arrive_at="19:00"；有歧义按用时理解并说明。
 - 不要调用 start_route。plan_route 返回 is_straight_fallback=true 时如实说路网超时回退成了直线。
 - $COORD_RULE
@@ -68,15 +68,50 @@ object ChatCommands {
 """.trim(),
         ),
         ChatCommand(
-            key = "散步", aliases = listOf("溜达", "逛逛", "walk", "sb"), icon = "🚶",
-            title = "在附近规划一条像真人的步行环线", example = "佘山 1 小时",
+            key = "散步", aliases = listOf("步行", "溜达", "逛逛", "walk", "sb"), icon = "🚶",
+            title = "步行：A 到 B，或在某地附近走一圈", example = "佘山 1 小时",
             prompt = """
-任务：在用户说的地点附近规划一条自然的步行环线，只规划不启动。
-- 没说地点就先 get_status，以当前模拟位置为起点；也没有就问一句在哪。
-- 选 3–5 个周边真实的路口、公园、商圈作途经点（不确定周边有什么就 web_search 一次），逐个 geocode。
-- plan_route(mode=walk)，points 首尾都是起点，中间是途经点，组成环线；用户给了时长就带 duration_hours。不要调用 start_route。
+任务：规划步行路线，只规划不启动，mode=walk。
+- 输入里有「A 到 B」：A、B 逐个 geocode，plan_route(points=[A,B])。没给起点就 get_status 用当前模拟位置。
+- 只有一个地点（或没给地点就 get_status 用当前位置）：选 3–5 个周边真实的路口、公园、商圈作途经点（不确定周边有什么就 web_search 一次），逐个 geocode，points 首尾都是起点，组成自然环线。
+- 给了时长就带 duration_hours，给了到达时间就带 arrive_at。不要调用 start_route。
 - $COORD_RULE
-回复 1–2 行：经过哪几处、环线距离、预计用时，请用户点「确认启动」。
+回复 1–2 行：经过哪几处、距离、预计用时，返回了 elevation 就加一句爬升/下降多少米，请用户点「确认启动」。
+""".trim(),
+        ),
+        ChatCommand(
+            key = "骑行", aliases = listOf("骑车", "单车", "bike", "qx"), icon = "🚴",
+            title = "骑行：按骑行道规划，带真实地形起伏", example = "西湖 到 千岛湖 19h",
+            prompt = """
+任务：规划骑行路线，只规划不启动，mode=bike。
+- 输入里有「A 到 B」（可带途经点）：逐个 geocode，plan_route 的 points 按顺序排，name 写「A → B」。没给起点就 get_status 用当前模拟位置；也没有就问一句。
+- 只有一个地点：在附近选 3–5 个真实途经点组成环线，首尾都是起点。
+- 「19h/19 小时」是 duration_hours=19；「19 点到」是 arrive_at="19:00"；没说就不传，按 15 km/h。不要调用 start_route。
+- $COORD_RULE
+回复 1–2 行：路网距离、速度、用时和到达时间，返回了 elevation 就写「累计爬升 X m / 下降 Y m，最高 Z m」，请用户点「确认启动」。超过 2 小时提醒保持手机不休眠。
+""".trim(),
+        ),
+        ChatCommand(
+            key = "开车", aliases = listOf("驾车", "自驾", "drive", "car", "kc"), icon = "🚗",
+            title = "开车：按机动车道规划，带真实海拔", example = "上海虹桥站 到 外滩 下午3点到",
+            prompt = """
+任务：规划驾车路线，只规划不启动，mode=drive。
+- 起点、终点、途经点逐个 geocode，plan_route 的 points 按顺序排，name 写「A → B」。没给起点就 get_status 用当前模拟位置；也没有就问一句。
+- 给了用时传 duration_hours，给了到达时间传 arrive_at，给了车速传 speed_kmh；都没给按 50 km/h。不要调用 start_route。
+- $COORD_RULE
+回复 1–2 行：路网距离、速度、用时和到达时间，返回了 elevation 就加一句海拔从多少到多少米，请用户点「确认启动」。超过 2 小时提醒保持手机不休眠。
+""".trim(),
+        ),
+        ChatCommand(
+            key = "飞行", aliases = listOf("飞机", "航班", "坐飞机", "fly", "plane", "fx"), icon = "✈️",
+            title = "飞行：机场到机场，模拟起飞爬升、巡航、下降落地", example = "上海虹桥机场 到 北京首都机场",
+            prompt = """
+任务：规划一段飞行，只规划不启动，mode=fly。
+- 出发地和目的地是城市时，换成该城市的主要民用机场（如 上海→上海虹桥国际机场），geocode 机场全名；有经停就按顺序加在中间。没给出发地就 get_status 用当前模拟位置附近的机场。
+- plan_route(mode=fly, points=[出发机场, 目的机场], name=「出发机场 → 目的机场」)。航线、起降高度和速度由工具自动生成，不要自己编航路点。
+- 用户给了航班时长或到达时间就带 duration_hours / arrive_at；说了巡航高度就带 cruise_altitude_m。不要调用 start_route。
+- $COORD_RULE
+回复 1–2 行：航程、巡航高度、平均速度、用时和到达时间，请用户点「确认启动」。提醒一句飞行途中保持手机不休眠。
 """.trim(),
         ),
         ChatCommand(

@@ -39,6 +39,13 @@ data class RoutePlan(
         put("pts", JSONArray().apply {
             points.forEach { put(Math.round(it.latitude * 1e6) / 1e6); put(Math.round(it.longitude * 1e6) / 1e6) }
         })
+        // 海拔（0.1 m）和速度倍数只在有值时存，旧卡片没有这两个字段
+        if (points.any { it.altitude != 0.0 }) {
+            put("alts", JSONArray().apply { points.forEach { put(Math.round(it.altitude * 10) / 10.0) } })
+        }
+        if (points.any { it.speedFactor != 1f }) {
+            put("spd", JSONArray().apply { points.forEach { put(Math.round(it.speedFactor * 1000) / 1000.0) } })
+        }
     }
 
     companion object {
@@ -48,7 +55,17 @@ data class RoutePlan(
             val arr = o.getJSONArray("pts")
             val pts = ArrayList<RoutePoint>(arr.length() / 2)
             var i = 0
-            while (i + 1 < arr.length()) { pts.add(RoutePoint(arr.getDouble(i), arr.getDouble(i + 1))); i += 2 }
+            val alts = o.optJSONArray("alts")
+            val spd = o.optJSONArray("spd")
+            while (i + 1 < arr.length()) {
+                val n = i / 2
+                pts.add(RoutePoint(
+                    arr.getDouble(i), arr.getDouble(i + 1),
+                    alts?.optDouble(n, 0.0) ?: 0.0,
+                    spd?.optDouble(n, 1.0)?.toFloat() ?: 1f
+                ))
+                i += 2
+            }
             return RoutePlan(
                 id = o.getString("id"),
                 name = o.optString("name"),

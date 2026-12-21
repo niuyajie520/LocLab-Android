@@ -358,6 +358,7 @@
     <string name="ai_mode_walk">Walking</string>
     <string name="ai_mode_bike">Cycling</string>
     <string name="ai_mode_drive">Driving</string>
+    <string name="ai_mode_fly">Flight</string>
     <string name="ai_mode_auto">Auto</string>
     <string name="ai_route_road_km">%1$s km by road</string>
     <string name="ai_route_line_km">%1$s km</string>

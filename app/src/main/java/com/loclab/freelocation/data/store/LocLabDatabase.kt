@@ -283,6 +283,7 @@ class LocLabDatabase(context: Context) :
         for (p in points) {
             val obj = JSONObject().put("lat", p.latitude).put("lng", p.longitude)
             if (p.altitude != 0.0) obj.put("alt", p.altitude)
+            if (p.speedFactor != 1f) obj.put("v", p.speedFactor.toDouble())
             arr.put(obj)
         }
         return arr.toString()
@@ -294,7 +295,7 @@ class LocLabDatabase(context: Context) :
             val arr = JSONArray(json)
             (0 until arr.length()).map { i ->
                 val o = arr.getJSONObject(i)
-                RoutePoint(o.getDouble("lat"), o.getDouble("lng"), o.optDouble("alt", 0.0))
+                RoutePoint(o.getDouble("lat"), o.getDouble("lng"), o.optDouble("alt", 0.0), o.optDouble("v", 1.0).toFloat())
             }
         }.getOrDefault(emptyList())
     }

@@ -45,7 +45,9 @@ data class MockLocationItem(
 data class RoutePoint(
     val latitude: Double,
     val longitude: Double,
-    val altitude: Double = 0.0
+    val altitude: Double = 0.0,
+    /** 相对路线基准速度的倍数，飞行路线用它表示起飞/巡航/降落的速度变化；普通路线恒为 1。 */
+    val speedFactor: Float = 1f
 )
 
 data class MockRouteItem(

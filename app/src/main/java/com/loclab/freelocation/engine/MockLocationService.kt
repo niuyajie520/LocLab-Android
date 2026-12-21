@@ -23,6 +23,7 @@ import com.loclab.freelocation.data.model.MockRouteItem
 import com.loclab.freelocation.data.model.RoutePoint
 import com.loclab.freelocation.ui.MainActivity
 import com.loclab.freelocation.util.DiagnosticLogger
+import com.loclab.freelocation.util.AltitudeJitter
 import com.loclab.freelocation.util.GeoMath
 import com.loclab.freelocation.util.HumanMotionModel
 import java.util.Locale
@@ -48,6 +49,10 @@ class MockLocationService : Service() {
     private var lastTickMs: Long = 0L
     private var lastNotifUpdateMs: Long = 0L
     private val motionModel = HumanMotionModel()
+    private val altJitter = AltitudeJitter()
+
+    /** 有海拔时加几米缓慢漂移，像真实 GPS 的垂直误差；海拔为 0（未知）时不动。 */
+    private fun jitterAlt(alt: Double, dtSec: Double): Double = if (alt == 0.0) 0.0 else alt + altJitter.next(dtSec)
 
     private val tickRunnable = object : Runnable {
         override fun run() {
@@ -70,7 +75,7 @@ class MockLocationService : Service() {
                     dtSec = dtSec,
                     distanceAlongMeters = routeDistanceMeters,
                     totalMeters = routeTotalMeters,
-                    baseSpeedMps = routeSpeedMps,
+                    baseSpeedMps = routeSpeedMps * peek.point.speedFactor,
                     turnAngleDeg = peek.turnAngleDeg,
                     targetBearingDeg = peek.bearingDeg
                 )
@@ -104,7 +109,7 @@ class MockLocationService : Service() {
                     name = routeName,
                     latitude = interp.point.latitude,
                     longitude = interp.point.longitude,
-                    altitude = interp.point.altitude
+                    altitude = jitterAlt(interp.point.altitude, dtSec)
                 )
                 currentTarget = item
                 engine.updateLocation(item, speedMps = step.displaySpeedMps, bearingDeg = step.smoothedBearingDeg)
@@ -133,7 +138,8 @@ class MockLocationService : Service() {
             } else {
                 val target = app.controller.liveLocation ?: currentTarget ?: return
                 currentTarget = target
-                engine.updateLocation(target, speedMps = 0f, bearingDeg = 0f)
+                val sent = if (target.altitude == 0.0) target else target.copy(altitude = jitterAlt(target.altitude, dtSec))
+                engine.updateLocation(sent, speedMps = 0f, bearingDeg = 0f)
                 app.controller.onServiceStateChanged(
                     isMockingLocation = true,
                     isMockingRoute = false,

@@ -355,7 +355,15 @@ class LocLabXposedModule : IXposedHookLoadPackage {
             bearing = cfg.bearing
             time = System.currentTimeMillis()
             elapsedRealtimeNanos = SystemClock.elapsedRealtimeNanos()
+            setVerticalAcc(this, cfg)
         }
+
+    /** 有海拔时同时给垂直精度，真实 GPS 的垂直误差一般是水平误差的 1.5 倍左右。 */
+    private fun setVerticalAcc(loc: Location, cfg: BridgeConfig) {
+        if (cfg.alt != 0.0 && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+            runCatching { loc.verticalAccuracyMeters = (cfg.accuracy * 1.5f).coerceAtLeast(2f) }
+        }
+    }
 
     private fun applyToLocation(loc: Location, cfg: BridgeConfig) {
         loc.latitude = cfg.lat
@@ -366,6 +374,7 @@ class LocLabXposedModule : IXposedHookLoadPackage {
         loc.bearing = cfg.bearing
         loc.time = System.currentTimeMillis()
         loc.elapsedRealtimeNanos = SystemClock.elapsedRealtimeNanos()
+        setVerticalAcc(loc, cfg)
     }
 
     private fun hookListenerClass(pkg: String, listener: LocationListener) {

@@ -90,6 +90,8 @@ object GeoMath {
             val b = points[i + 1]
             val segLen = distanceMeters(a.latitude, a.longitude, b.latitude, b.longitude)
             if (segLen <= 0.001) continue
+            // 飞行路线每段有速度倍数，基准速度 v 下这段实际以 v·factor 前进
+            val segFactor = ((a.speedFactor + b.speedFactor) / 2f).toDouble().coerceAtLeast(0.05)
             val brng = bearingDegrees(a.latitude, a.longitude, b.latitude, b.longitude)
             val outAngle = if (i + 1 < points.lastIndex) {
                 val c = points[i + 2]
@@ -109,7 +111,7 @@ object GeoMath {
                 var angle = 0f
                 if (inAngle != null && mid <= inEnd) angle = maxOf(angle, inAngle)
                 if (outAngle != null && mid >= outStart) angle = maxOf(angle, outAngle)
-                total += len / cornerFactor(angle)
+                total += len / cornerFactor(angle) / segFactor
             }
         }
         return total
@@ -183,6 +185,7 @@ object GeoMath {
                 val lat = a.latitude + (b.latitude - a.latitude) * frac
                 val lng = a.longitude + (b.longitude - a.longitude) * frac
                 val alt = a.altitude + (b.altitude - a.altitude) * frac
+                val sf = a.speedFactor + (b.speedFactor - a.speedFactor) * frac.toFloat()
                 var turnAngle = 0f
                 val distToNextVertex = segLen - remaining
                 if (i + 1 < points.lastIndex && distToNextVertex <= 30.0) {
@@ -195,7 +198,7 @@ object GeoMath {
                     val prevBrng = bearingDegrees(p.latitude, p.longitude, a.latitude, a.longitude)
                     turnAngle = maxOf(turnAngle, angularDiffDeg(prevBrng, brng))
                 }
-                return InterpolatedPoint(RoutePoint(lat, lng, alt), brng, false, turnAngle)
+                return InterpolatedPoint(RoutePoint(lat, lng, alt, sf), brng, false, turnAngle)
             }
             remaining -= segLen
         }

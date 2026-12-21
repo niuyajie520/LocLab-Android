@@ -18,6 +18,8 @@ import com.loclab.freelocation.util.AppDispatchers
 import com.loclab.freelocation.util.CoordSystem
 import com.loclab.freelocation.util.CoordTransform
 import com.loclab.freelocation.util.DiagnosticLogger
+import com.loclab.freelocation.util.ElevationHelper
+import com.loclab.freelocation.util.FlightProfile
 import com.loclab.freelocation.util.GeoMath
 import com.loclab.freelocation.util.OsmHelper
 import com.loclab.freelocation.util.OsrmRouteHelper
@@ -98,7 +100,8 @@ class AiTools(
                 "speed_kmh" to num("按这个速度估算用时，可选"),
                 "duration_hours" to num("希望全程用时（小时），可选"),
                 "arrive_at" to str("希望到达的时间，HH:mm（今天，已过则明天）或 yyyy-MM-dd HH:mm，可选"),
-                "alternative_index" to int("备选路线序号：0=默认推荐，1或2=尝试另一条真实道路路线，可选")
+                "alternative_index" to int("备选路线序号：0=默认推荐，1或2=尝试另一条真实道路路线，可选"),
+                "cruise_altitude_m" to num("仅 mode=fly：巡航高度（米），默认按航程自动取 4500–10700")
             )))
         put(fn("start_route", "沿路线移动模拟。优先给 plan_id（来自 plan_route，沿用规划好的路网和参数）；否则给 points（至少 2 个点，按顺序）或已保存路线的 route_id。给 duration_hours 或 arrive_at 时自动算速度，让模拟按时到达。",
             obj(
@@ -112,11 +115,12 @@ class AiTools(
                 "coord_system" to coordSys(),
                 "name" to str("路线名称，可选"),
                 "mode" to modeSchema(),
-                "speed_kmh" to num("移动速度 km/h。步行约 5，骑行约 15，开车约 40-60。默认按 mode 取典型速度，没有 mode 取设置里的速度"),
+                "speed_kmh" to num("移动速度 km/h。步行约 5，骑行约 15，开车约 40-60，飞行巡航约 850。默认按 mode 取典型速度，没有 mode 取设置里的速度"),
                 "duration_hours" to num("全程用时（小时）。给了就按它算速度，覆盖 speed_kmh"),
                 "arrive_at" to str("到达时间，HH:mm（今天，已过则明天）或 yyyy-MM-dd HH:mm。给了就按它算速度，覆盖 speed_kmh"),
                 "repeat" to bool("到终点后是否循环，默认 false"),
                 "snap_to_roads" to bool("是否用 OSRM 吸附到真实道路（需要联网），默认 true"),
+                "cruise_altitude_m" to num("仅 mode=fly：巡航高度（米），默认按航程自动取"),
                 "route_id" to int("已保存路线的 id（来自 list_saved_routes）")
             )))
         put(fn("pause_resume_route", "暂停或继续当前路线模拟（切换）。", obj()))
@@ -469,6 +473,8 @@ class AiTools(
                 country = addr?.third.orEmpty(),
                 latitude = lat,
                 longitude = lng,
+                // 地形海拔，查不到就是 0（不模拟海拔）
+                altitude = withContext(AppDispatchers.io) { ElevationHelper.pointElevation(lat, lng) }?.coerceAtLeast(0.0) ?: 0.0,
                 accuracy = app.prefs.mockGpsAccuracy
             )
             val id = withContext(AppDispatchers.io) { app.db.insertLocation(draft, app.prefs.historySize) }
@@ -502,7 +508,7 @@ class AiTools(
         val repeat = if (args.has("repeat")) args.getBoolean("repeat") else app.prefs.routeRepeat
         val profile = parseMode(args)
         val baseSpeed = when {
-            args.has("speed_kmh") -> (args.getDouble("speed_kmh") / 3.6).toFloat().coerceIn(0.3f, 70f)
+            args.has("speed_kmh") -> (args.getDouble("speed_kmh") / 3.6).toFloat().coerceIn(0.3f, maxSpeedMps(profile))
             profile != null -> defaultSpeedMps(profile)
             else -> app.prefs.routeSpeedMps
         }
@@ -547,7 +553,7 @@ class AiTools(
             return err("起点和终点距离过近（< 5m），请用 set_location 或重新确认地点坐标")
         }
         val k = GeoMath.cornerWeightedLength(pts)
-        val speedMps = if (target != null) solveSpeed(k, target) else baseSpeed
+        val speedMps = if (target != null) solveSpeed(k, target, profile) else baseSpeed
 
         var route = base.copy(speedMps = speedMps, repeat = repeat)
         if (route.id == 0L) {
@@ -579,6 +585,8 @@ class AiTools(
             (built?.roadDistanceM?.let { round1(it / 1000) } ?: plan?.roadKm)?.let { put("road_distance_km", it) }
             if (repeat) put("eta_note", "repeat=true 时 eta 是跑完第一圈的时间")
             (built?.note ?: plan?.note)?.let { put("note", it) }
+            if (built != null) putElevation(this, built)
+            else ElevationHelper.stats(pts)?.let { putElevationStats(this, it) }
         }
         val started = planOf(
             id = plan?.id ?: RoutePlan.newId(), name = route.name,
@@ -593,7 +601,7 @@ class AiTools(
 
     private suspend fun planRoute(args: JSONObject): String {
         val profile = parseMode(args)
-        val speedArg = if (args.has("speed_kmh")) (args.getDouble("speed_kmh") / 3.6).toFloat().coerceIn(0.3f, 70f) else null
+        val speedArg = if (args.has("speed_kmh")) (args.getDouble("speed_kmh") / 3.6).toFloat().coerceIn(0.3f, maxSpeedMps(profile)) else null
         val baseSpeed = speedArg ?: profile?.let { defaultSpeedMps(it) } ?: app.prefs.routeSpeedMps
         val target = targetSeconds(args)
         val b = buildRoute(args, profile, baseSpeed)
@@ -601,7 +609,7 @@ class AiTools(
             return err("起点和终点距离过近（< 5m），请用 set_location 或重新确认地点坐标")
         }
         val k = GeoMath.cornerWeightedLength(b.points)
-        val speedMps = if (target != null) solveSpeed(k, target) else baseSpeed
+        val speedMps = if (target != null) solveSpeed(k, target, profile) else baseSpeed
         val out = JSONObject().apply {
             put("ok", true)
             put("started", false)
@@ -614,12 +622,13 @@ class AiTools(
             b.roadDistanceM?.let { put("road_distance_km", round1(it / 1000)) }
             b.routerSec?.let { if (it > 0) put("router_estimate_hours", round2(it / 3600)) }
             putTiming(this, b.points, k, speedMps)
+            putElevation(this, b)
             b.note?.let { put("note", it) }
         }
         val (startName, endName) = endNames(b.points)
         // 只保留启动时要用的参数，points 已经吸附到路网，不再存原始点
         val keep = JSONObject()
-        for (key in listOf("mode", "speed_kmh", "duration_hours", "arrive_at", "repeat")) {
+        for (key in listOf("mode", "speed_kmh", "duration_hours", "arrive_at", "repeat", "cruise_altitude_m")) {
             if (args.has(key)) keep.put(key, args.get(key))
         }
         val plan = planOf(
@@ -662,23 +671,60 @@ class AiTools(
         val roadDistanceM: Double?,
         val routerSec: Double?,
         val source: String,
-        val note: String?
+        val note: String?,
+        val elevation: ElevationHelper.Stats? = null,
+        val cruiseM: Double? = null
     )
 
     private fun parseMode(args: JSONObject): String? = when (args.optString("mode").trim().lowercase(Locale.US)) {
         "walk", "foot", "run" -> "foot"
         "bike", "cycle", "bicycle" -> "bike"
         "drive", "car" -> "car"
+        "fly", "flight", "plane", "air" -> "fly"
         else -> null
     }
 
     private fun defaultSpeedMps(profile: String): Float = when (profile) {
         "foot" -> 5f / 3.6f
         "bike" -> 15f / 3.6f
+        "fly" -> (FlightProfile.DEFAULT_CRUISE_KMH / 3.6).toFloat()
         else -> 50f / 3.6f
     }
 
     private suspend fun buildRoute(args: JSONObject, profile: String?, speedMps: Float): BuiltRoute {
+        if (profile == "fly") return buildFlight(args)
+        val raw = buildGroundRoute(args, profile, speedMps)
+        if (raw.elevation != null || raw.points.any { it.altitude != 0.0 }) return raw
+        // 给路线配上真实地形海拔（Open-Meteo，免 key）；失败就保持 0，不影响模拟
+        val filled = withContext(AppDispatchers.io) { ElevationHelper.fillRoute(raw.points) }
+        val out = if (filled != null) {
+            BuiltRoute(filled, raw.roadDistanceM, raw.routerSec, raw.source, raw.note, ElevationHelper.stats(filled))
+        } else {
+            BuiltRoute(raw.points, raw.roadDistanceM, raw.routerSec, raw.source,
+                listOfNotNull(raw.note, "地形海拔服务暂不可用，本次不模拟海拔").joinToString("；"))
+        }
+        if (filled != null) cachedPlan?.let { (k, v) -> if (v === raw) cachedPlan = k to out }
+        return out
+    }
+
+    /** 飞行：points 是机场，查机场地面海拔后生成爬升-巡航-下降航迹。 */
+    private suspend fun buildFlight(args: JSONObject): BuiltRoute {
+        val airports = readRoutePoints(args)
+        val cruiseArg = if (args.has("cruise_altitude_m")) args.getDouble("cruise_altitude_m").coerceIn(300.0, 13_000.0) else null
+        val key = "fly|$cruiseArg|" + airports.joinToString(";") { String.format(Locale.US, "%.5f,%.5f", it.latitude, it.longitude) }
+        cachedPlan?.let { (k, v) -> if (k == key) return v }
+        val ground = withContext(AppDispatchers.io) { ElevationHelper.fetch(airports.map { it.latitude to it.longitude }) }
+        val withGround = airports.mapIndexed { i, p -> p.copy(altitude = ground?.getOrNull(i)?.coerceAtLeast(0.0) ?: 0.0) }
+        val flight = FlightProfile.build(withGround, cruiseArg)
+        val note = listOfNotNull(
+            "飞行航迹：大圆航线，起飞机场海拔 ${withGround.first().altitude.toInt()} m → 巡航 ${flight.legCruiseM.max().toInt()} m → 落地机场海拔 ${withGround.last().altitude.toInt()} m，起降阶段自动减速",
+            if (ground == null) "机场海拔查询失败，按 0 m 处理" else null
+        ).joinToString("；")
+        return BuiltRoute(flight.points, null, null, "flight_profile", note, ElevationHelper.stats(flight.points, 10.0), flight.legCruiseM.max())
+            .also { cachedPlan = key to it }
+    }
+
+    private fun readRoutePoints(args: JSONObject): List<RoutePoint> {
         val arr = args.optJSONArray("points") ?: throw IllegalArgumentException("需要 points 或 route_id")
         val sys = CoordSystem.fromPref(args.optString("coord_system", "wgs84"))
         val pts = (0 until arr.length()).map { i ->
@@ -695,6 +741,11 @@ class AiTools(
             RoutePoint(lat, lng)
         }
         require(pts.size >= 2) { "路线至少需要 2 个点" }
+        return pts
+    }
+
+    private suspend fun buildGroundRoute(args: JSONObject, profile: String?, speedMps: Float): BuiltRoute {
+        val pts = readRoutePoints(args)
         if (!args.optBoolean("snap_to_roads", true)) return BuiltRoute(pts, null, null, "straight", null)
         val altIdx = args.optInt("alternative_index", 0).coerceAtLeast(0)
         if (profile != null) {
@@ -748,10 +799,26 @@ class AiTools(
         throw IllegalArgumentException("arrive_at 格式应为 HH:mm 或 yyyy-MM-dd HH:mm，收到: $s")
     }
 
-    private fun solveSpeed(weightedLength: Double, targetSec: Double): Float {
+    private fun solveSpeed(weightedLength: Double, targetSec: Double, profile: String? = null): Float {
         val v = weightedLength / targetSec
-        require(v in 0.3..70.0) { "按这个时长需要 ${round1(v * 3.6)} km/h，超出可模拟范围 1.1–252 km/h" }
+        val max = maxSpeedMps(profile).toDouble()
+        require(v in 0.3..max) { "按这个时长需要 ${round1(v * 3.6)} km/h，超出可模拟范围 1.1–${(max * 3.6).toInt()} km/h" }
         return v.toFloat()
+    }
+
+    private fun maxSpeedMps(profile: String?): Float = if (profile == "fly") 300f else 70f
+
+    private fun putElevation(o: JSONObject, b: BuiltRoute) {
+        b.elevation?.let { putElevationStats(o, it) }
+        b.cruiseM?.let { o.put("cruise_altitude_m", it.toInt()) }
+    }
+
+    private fun putElevationStats(o: JSONObject, st: ElevationHelper.Stats) {
+        o.put("elevation", JSONObject().apply {
+            put("start_m", st.startM.toInt()); put("end_m", st.endM.toInt())
+            put("min_m", st.minM.toInt()); put("max_m", st.maxM.toInt())
+            put("climb_m", st.climbM.toInt()); put("descent_m", st.descentM.toInt())
+        })
     }
 
     private fun putTiming(o: JSONObject, pts: List<RoutePoint>, weightedLength: Double, speedMps: Float) {
@@ -947,6 +1014,7 @@ class AiTools(
         put("lat", round6(it.latitude))
         put("lng", round6(it.longitude))
         if (it.address.isNotBlank()) put("address", it.address)
+        if (it.altitude != 0.0) put("altitude_m", it.altitude.toInt())
     }
 
     private fun randomBssid(): String {
@@ -989,8 +1057,8 @@ class AiTools(
     private fun bool(desc: String) = JSONObject().put("type", "boolean").put("description", desc)
     private fun modeSchema() = JSONObject().apply {
         put("type", "string")
-        put("enum", JSONArray(listOf("walk", "bike", "drive")))
-        put("description", "交通方式，决定走哪种路网：walk 步行道，bike 骑行道，drive 机动车道。可选")
+        put("enum", JSONArray(listOf("walk", "bike", "drive", "fly")))
+        put("description", "交通方式：walk 步行道，bike 骑行道，drive 机动车道（都走真实路网并带真实地形海拔）；fly 飞行，points 给起飞/经停/落地机场，走大圆航线，自动模拟爬升-巡航-下降的高度和速度。可选")
     }
 
     private fun coordSys() = JSONObject().apply {

@@ -358,6 +358,7 @@
     <string name="ai_mode_walk">步行</string>
     <string name="ai_mode_bike">骑行</string>
     <string name="ai_mode_drive">驾车</string>
+    <string name="ai_mode_fly">飞行</string>
     <string name="ai_mode_auto">自动</string>
     <string name="ai_route_road_km">路网 %1$s km</string>
     <string name="ai_route_line_km">%1$s km</string>

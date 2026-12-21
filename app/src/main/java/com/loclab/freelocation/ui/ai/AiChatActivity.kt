@@ -264,6 +264,7 @@ class AiChatActivity : AppCompatActivity(), AiToolHost {
 
     private fun render(raw: List<ChatItem>, isBusy: Boolean) {
         val items = ChatItem.routeCardsLast(raw)
+        val busyChanged = busy != isBusy
         busy = isBusy
         binding.emptyState.isVisible = items.isEmpty()
         binding.progress.visibility = if (isBusy) View.VISIBLE else View.INVISIBLE
@@ -271,6 +272,12 @@ class AiChatActivity : AppCompatActivity(), AiToolHost {
         binding.btnSend.alpha = if (isBusy) 0.4f else 1f
         binding.toolbar.menu.findItem(R.id.action_ai_stop)?.isVisible = isBusy
         adapter.submitList(items) {
+            // 列表内容没变时 DiffUtil 不会重绑，路线卡片的按钮会卡在 busy 时的灰色状态
+            if (busyChanged) {
+                items.forEachIndexed { i, it ->
+                    if (it.kind == ChatItem.Kind.ROUTE) adapter.notifyItemChanged(i, PAYLOAD_BUSY)
+                }
+            }
             if (items.isNotEmpty()) binding.rvMessages.scrollToPosition(items.size - 1)
         }
     }
@@ -614,8 +621,8 @@ class AiChatActivity : AppCompatActivity(), AiToolHost {
     }
 
     private fun pickMode(item: ChatItem, plan: RoutePlan, tag: String) {
-        val labels = arrayOf(getString(R.string.ai_mode_walk), getString(R.string.ai_mode_bike), getString(R.string.ai_mode_drive))
-        val values = arrayOf("walk", "bike", "drive")
+        val labels = arrayOf(getString(R.string.ai_mode_walk), getString(R.string.ai_mode_bike), getString(R.string.ai_mode_drive), getString(R.string.ai_mode_fly))
+        val values = arrayOf("walk", "bike", "drive", "fly")
         val cur = values.indexOf(normalizeMode(plan.mode))
         AlertDialog.Builder(this)
             .setTitle(R.string.ai_reject_mode)
@@ -689,6 +696,15 @@ class AiChatActivity : AppCompatActivity(), AiToolHost {
             else TextVH(ItemChatMessageBinding.inflate(inf, parent, false))
         }
 
+        override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int, payloads: MutableList<Any>) {
+            if (holder is RouteVH && payloads.isNotEmpty() && payloads.all { it == PAYLOAD_BUSY }) {
+                holder.b.btnRouteStart.isEnabled = !busy
+                holder.b.btnRouteReject.isEnabled = !busy
+                return
+            }
+            super.onBindViewHolder(holder, position, payloads)
+        }
+
         override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
             val item = getItem(position)
             when (holder) {
@@ -741,6 +757,7 @@ class AiChatActivity : AppCompatActivity(), AiToolHost {
                 when (mode) {
                     "bike" -> R.drawable.ic_bike
                     "walk" -> R.drawable.ic_pin
+                    "fly" -> R.drawable.ic_flight
                     else -> R.drawable.ic_route
                 }
             )
@@ -750,6 +767,7 @@ class AiChatActivity : AppCompatActivity(), AiToolHost {
                     "walk" -> R.string.ai_mode_walk
                     "bike" -> R.string.ai_mode_bike
                     "drive" -> R.string.ai_mode_drive
+                    "fly" -> R.string.ai_mode_fly
                     else -> R.string.ai_mode_auto
                 }
             )
@@ -861,10 +879,13 @@ class AiChatActivity : AppCompatActivity(), AiToolHost {
         private fun fmtKm(km: Double) = String.format(Locale.US, if (km >= 100) "%.0f" else "%.1f", km)
 
         /** RoutePlan.mode 是模型原样给的参数，统一成 walk / bike / drive。 */
+        private const val PAYLOAD_BUSY = "busy"
+
         fun normalizeMode(raw: String?): String? = when (raw?.lowercase(Locale.ROOT)) {
             null, "" -> null
             "walk", "foot", "run", "walking", "running" -> "walk"
             "bike", "cycle", "bicycle", "cycling" -> "bike"
+            "fly", "flight", "plane", "air" -> "fly"
             else -> "drive"
         }
 
