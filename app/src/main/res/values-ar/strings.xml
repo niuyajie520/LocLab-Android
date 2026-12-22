@@ -398,6 +398,8 @@
     <string name="setup_apps_title">تطبيقات شائعة في النطاق</string>
     <string name="setup_apps_desc_auto">غير موجودة في النطاق بعد: %1$s. ستحتفظ بموقعها الحقيقي حتى تُضاف.</string>
     <string name="setup_apps_desc_manual">غير موجودة في النطاق بعد: %1$s. حدّدها ضمن الوحدات ← LocLab في مدير LSPosed.</string>
+    <string name="setup_untick_title">تطبيقات يجب إلغاء تحديدها</string>
+    <string name="setup_untick_desc">قد تُغلق %1$s عند التشغيل إذا كانت محددة في النطاق. ألغِ تحديدها ضمن الوحدات ← LocLab؛ وستستخدم الموقع الوهمي على مستوى النظام بدلًا من ذلك.</string>
     <string name="setup_battery_title">تحسين البطارية (اختياري)</string>
     <string name="setup_battery_desc">اسمح لـ LocLab بالعمل في الخلفية كي لا يوقف النظام المحاكاة.</string>
     <string name="setup_battery_ok">غير مقيّد</string>

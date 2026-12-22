@@ -39,6 +39,9 @@ class LocLabXposedModule : IXposedHookLoadPackage {
             return
         }
 
+        // 会自检闪退的 App：进程内什么都不装，只靠系统框架那一层
+        if (!InjectionPolicy.allowsInProcessHooks(pkg)) return
+
         guarded("loc") { LocationHooks.install(pkg, cl) }
         guarded("wifi") { WifiHooks.install(pkg, cl) }
         guarded("gnss") { GnssAndSensorHooks.installGnss(pkg, cl) }
@@ -52,8 +55,8 @@ class LocLabXposedModule : IXposedHookLoadPackage {
             }
         }
         guarded("mapsdk") {
-            ChinaMapSdkHooks.installAll(cl) {
-                val cfg = XposedConfigReader.forPackage(pkg) ?: return@installAll null
+            val state: () -> ChinaMapSdkHooks.MapSdkSpoofState? = state@{
+                val cfg = XposedConfigReader.forPackage(pkg) ?: return@state null
                 ChinaMapSdkHooks.MapSdkSpoofState(
                     active = cfg.locActive,
                     wgsLat = cfg.lat,
@@ -64,6 +67,9 @@ class LocLabXposedModule : IXposedHookLoadPackage {
                     bearingDeg = cfg.bearing
                 )
             }
+            ChinaMapSdkHooks.installAll(cl, state)
+            // 加固 App 的地图 SDK 类此时还没释放，等 Application 启动后补装
+            LateClassLoaderHook.install { late -> ChinaMapSdkHooks.installAll(late, state) }
         }
     }
 

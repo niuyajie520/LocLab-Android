@@ -5,6 +5,7 @@ import de.robv.android.xposed.XC_MethodHook
 import de.robv.android.xposed.XposedBridge
 import de.robv.android.xposed.XposedHelpers
 import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Targeted Xposed API 82 hooks for AMap, Baidu Location, and Tencent Location SDKs.
@@ -24,6 +25,13 @@ object ChinaMapSdkHooks {
         val satellites: Int = 20
     )
 
+    /** 已装过 Hook 的类。加固 App 会用后来的 ClassLoader 再装一次，同一个类只装一遍。 */
+    private val hookedClasses: MutableSet<Class<*>> = ConcurrentHashMap.newKeySet()
+
+    /** 按类名找类；找不到或已经装过时返回 null。 */
+    private fun claimClass(name: String, classLoader: ClassLoader): Class<*>? =
+        XposedHelpers.findClassIfExists(name, classLoader)?.takeIf { hookedClasses.add(it) }
+
     fun installAll(classLoader: ClassLoader, stateProvider: () -> MapSdkSpoofState?) {
         installAMap(classLoader, stateProvider)
         installBaidu(classLoader, stateProvider)
@@ -31,7 +39,7 @@ object ChinaMapSdkHooks {
     }
 
     fun installAMap(classLoader: ClassLoader, stateProvider: () -> MapSdkSpoofState?) {
-        val locCls = XposedHelpers.findClassIfExists("com.amap.api.location.AMapLocation", classLoader)
+        val locCls = claimClass("com.amap.api.location.AMapLocation", classLoader)
         if (locCls != null) {
             hookSimpleGetter(locCls, "getLatitude", stateProvider) { CoordTransform.wgs84ToGcj02(it.wgsLat, it.wgsLng).first }
             hookSimpleGetter(locCls, "getLongitude", stateProvider) { CoordTransform.wgs84ToGcj02(it.wgsLat, it.wgsLng).second }
@@ -43,7 +51,7 @@ object ChinaMapSdkHooks {
             hookSimpleGetter(locCls, "getSatellites", stateProvider) { it.satellites }
             hookSimpleGetter(locCls, "isMock", stateProvider) { false }
         }
-        val optCls = XposedHelpers.findClassIfExists("com.amap.api.location.AMapLocationClientOption", classLoader)
+        val optCls = claimClass("com.amap.api.location.AMapLocationClientOption", classLoader)
         if (optCls != null) {
             runCatching {
                 XposedBridge.hookAllMethods(optCls, "setMockEnable", object : XC_MethodHook() {
@@ -57,7 +65,7 @@ object ChinaMapSdkHooks {
     }
 
     fun installBaidu(classLoader: ClassLoader, stateProvider: () -> MapSdkSpoofState?) {
-        val cls = XposedHelpers.findClassIfExists("com.baidu.location.BDLocation", classLoader) ?: return
+        val cls = claimClass("com.baidu.location.BDLocation", classLoader) ?: return
         val coordHook: (Boolean) -> XC_MethodHook = { isLat ->
             object : XC_MethodHook() {
                 override fun afterHookedMethod(param: MethodHookParam) {
@@ -92,7 +100,7 @@ object ChinaMapSdkHooks {
             "com.tencent.tencentmap.mapsdk.map.model.TencentLocationImpl"
         )
         for (name in candidates) {
-            val cls = XposedHelpers.findClassIfExists(name, classLoader) ?: continue
+            val cls = claimClass(name, classLoader) ?: continue
             hookSimpleGetter(cls, "getLatitude", stateProvider) { CoordTransform.wgs84ToGcj02(it.wgsLat, it.wgsLng).first }
             hookSimpleGetter(cls, "getLongitude", stateProvider) { CoordTransform.wgs84ToGcj02(it.wgsLat, it.wgsLng).second }
             hookSimpleGetter(cls, "getAccuracy", stateProvider) { it.accuracy }

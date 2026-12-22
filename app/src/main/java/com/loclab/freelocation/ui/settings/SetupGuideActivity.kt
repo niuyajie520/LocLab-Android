@@ -34,6 +34,7 @@ import com.loclab.freelocation.engine.RootEnvironment
 import com.loclab.freelocation.engine.RootShell
 import com.loclab.freelocation.ui.SkinManager
 import com.loclab.freelocation.util.AppDispatchers
+import com.loclab.freelocation.xposed.InjectionPolicy
 import com.loclab.freelocation.xposed.LocLabXposedStatus
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -210,6 +211,7 @@ class SetupGuideActivity : AppCompatActivity() {
         } else {
             steps += buildScopeStep(f)
             buildAppsStep(f)?.let { steps += it }
+            buildUntickStep(f)?.let { steps += it }
         }
 
         // 5. 电池优化（可选）
@@ -270,6 +272,18 @@ class SetupGuideActivity : AppCompatActivity() {
                 getString(R.string.setup_action_open_manager)
             ) { openManager() }
         }
+    }
+
+    /** 勾进作用域会自检闪退的 App，提醒取消勾选。 */
+    private fun buildUntickStep(f: Facts): Step? {
+        val bad = InjectionPolicy.shouldUntick(f.scope)
+        if (bad.isEmpty()) return null
+        return Step(
+            getString(R.string.setup_untick_title),
+            getString(R.string.setup_untick_desc, appLabels(bad)),
+            State.TODO,
+            getString(R.string.setup_action_open_manager)
+        ) { openManager() }
     }
 
     private fun render(steps: List<Step>) {
