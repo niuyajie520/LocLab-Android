@@ -105,6 +105,10 @@
             android:key="mock_siminfo_enable"
             android:summary="@string/pref_mock_sim_root_summary"
             android:title="@string/pref_mock_sim_root" />
+        <Preference
+            android:key="cell_database"
+            android:summary="@string/pref_cell_data_summary"
+            android:title="@string/pref_cell_data" />
     </PreferenceCategory>
 
     <PreferenceCategory android:title="@string/cat_mock_sensors">

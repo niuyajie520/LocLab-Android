@@ -24,7 +24,7 @@ import com.loclab.freelocation.databinding.FragmentViewListBinding
 import com.loclab.freelocation.databinding.ItemInfoCardBinding
 import com.loclab.freelocation.ui.MainFabHandler
 import com.loclab.freelocation.ui.SkinManager
-import com.loclab.freelocation.util.CellTowerSynthesizer
+import com.loclab.freelocation.cell.CellTowerResolver
 import kotlinx.coroutines.launch
 
 class ViewCellFragment : Fragment(), MainFabHandler {
@@ -64,7 +64,7 @@ class ViewCellFragment : Fragment(), MainFabHandler {
         val snap = app.controller.snapshot.value
         val loc = snap.currentLocation
         if (snap.isAnyMocking && app.prefs.cellsEnabled && loc != null) {
-            val cluster = CellTowerSynthesizer.synthesizeCluster(
+            val cluster = CellTowerResolver.clusterFor(
                 loc.latitude,
                 loc.longitude,
                 app.prefs.chinaCellCarrier

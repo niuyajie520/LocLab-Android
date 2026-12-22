@@ -599,4 +599,24 @@
     <string name="pref_trash">سلة المحذوفات</string>
     <string name="pref_trash_summary">استعادة العناصر المحذوفة خلال 7 أيام</string>
     <string name="msg_moved_to_trash">نُقل «%1$s» إلى السلة. يمكنك استعادته خلال 7 أيام.</string>
+    <string name="title_cell_data">بيانات أبراج الاتصال</string>
+    <string name="pref_cell_data">بيانات أبراج حقيقية</string>
+    <string name="pref_cell_data_summary">استخدام أبراج حقيقية من ملف OpenCelliD دون اتصال أو من الواجهة عبر الإنترنت، مع الأبراج المُولّدة كبديل</string>
+    <string name="cell_data_intro">ترتيب اختيار الأبراج للموقع الوهمي: أبراج لقطة البيئة المطبّقة ← البيانات المستوردة دون اتصال ← OpenCelliD عبر الإنترنت (اختياري) ← أبراج مُولّدة. يتم البحث في الخلفية ولا يبطئ المحاكاة.</string>
+    <string name="cell_offline_title">قاعدة بيانات دون اتصال (OpenCelliD CSV)</string>
+    <string name="cell_offline_none">لا توجد بيانات دون اتصال</string>
+    <string name="cell_offline_count">تم استيراد %1$s برج LTE</string>
+    <string name="cell_importing">جارٍ الاستيراد… %1$s برج</string>
+    <string name="cell_import_done">تم استيراد %1$d برج</string>
+    <string name="cell_import_failed">فشل الاستيراد (%1$s)</string>
+    <string name="cell_mcc_filter">استيراد رموز MCC هذه فقط (مفصولة بفواصل، فارغ = الكل)</string>
+    <string name="cell_offline_hint">نزّل ملف الدولة من opencellid.org بعد التسجيل ثم استورده هنا. يدعم ‎.csv و‎.csv.gz. تُحفظ أبراج LTE فقط.</string>
+    <string name="cell_import">استيراد CSV</string>
+    <string name="cell_clear">مسح</string>
+    <string name="cell_clear_confirm">حذف كل الأبراج المستوردة؟</string>
+    <string name="cell_online_title">بحث OpenCelliD عبر الإنترنت</string>
+    <string name="cell_online_key">مفتاح OpenCelliD API</string>
+    <string name="cell_online_hint">يُستخدم فقط عندما لا تحتوي القاعدة دون اتصال على برج لمشغّلك بالقرب. طلب واحد لكل منطقة ‎~500 م مع تخزين مؤقت 30 دقيقة. عند انقطاع الشبكة أو انتهاء المهلة تُستخدم الأبراج المُولّدة. يُشفَّر المفتاح على هذا الجهاز.</string>
+    <string name="cell_online_ok">المفتاح يعمل: عُثر على %1$d برج بالقرب</string>
+    <string name="cell_online_failed">فشل البحث (%1$s)</string>
 </resources>

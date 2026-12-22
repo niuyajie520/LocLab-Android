@@ -1,0 +1,159 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="?attr/loclabWindowBg"
+    android:orientation="vertical">
+
+    <androidx.appcompat.widget.Toolbar
+        android:id="@+id/toolbar"
+        android:layout_width="match_parent"
+        android:layout_height="?attr/actionBarSize"
+        android:background="?attr/loclabHeaderBg"
+        app:navigationIcon="@drawable/ic_back"
+        app:title="@string/title_cell_data"
+        app:titleTextColor="?attr/loclabHeaderText" />
+
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:padding="12dp">
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="10dp"
+                android:paddingStart="4dp"
+                android:paddingEnd="4dp"
+                android:text="@string/cell_data_intro"
+                android:textColor="?attr/loclabTextSecondary"
+                android:textSize="13sp" />
+
+            <!-- 离线库 -->
+            <com.google.android.material.card.MaterialCardView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="12dp"
+                app:cardBackgroundColor="?attr/loclabCardBg"
+                app:cardCornerRadius="?attr/loclabCardRadius"
+                app:cardElevation="?attr/loclabCardElevation"
+                app:strokeWidth="0dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:padding="16dp">
+
+                    <TextView
+                        style="@style/SyncCardTitle"
+                        android:text="@string/cell_offline_title" />
+
+                    <TextView
+                        android:id="@+id/tvOfflineStatus"
+                        style="@style/SyncCardBody" />
+
+                    <com.google.android.material.textfield.TextInputLayout
+                        style="@style/SyncField"
+                        android:hint="@string/cell_mcc_filter">
+
+                        <com.google.android.material.textfield.TextInputEditText
+                            android:id="@+id/etMcc"
+                            style="@style/SyncFieldText"
+                            android:digits="0123456789, "
+                            android:inputType="number" />
+                    </com.google.android.material.textfield.TextInputLayout>
+
+                    <TextView
+                        style="@style/SyncCardHint"
+                        android:text="@string/cell_offline_hint" />
+
+                    <ProgressBar
+                        android:id="@+id/importProgress"
+                        style="?android:attr/progressBarStyleHorizontal"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:indeterminate="true"
+                        android:visibility="gone" />
+
+                    <LinearLayout style="@style/SyncActionRow">
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnImport"
+                            style="@style/TealPillButton"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/cell_import" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnClear"
+                            style="@style/SyncTextButton"
+                            android:text="@string/cell_clear" />
+                    </LinearLayout>
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
+            <!-- 在线查询 -->
+            <com.google.android.material.card.MaterialCardView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="12dp"
+                app:cardBackgroundColor="?attr/loclabCardBg"
+                app:cardCornerRadius="?attr/loclabCardRadius"
+                app:cardElevation="?attr/loclabCardElevation"
+                app:strokeWidth="0dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:padding="16dp">
+
+                    <com.google.android.material.switchmaterial.SwitchMaterial
+                        android:id="@+id/swOnline"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/cell_online_title"
+                        android:textColor="?attr/loclabTextStrong"
+                        android:textSize="15sp"
+                        android:textStyle="bold" />
+
+                    <com.google.android.material.textfield.TextInputLayout
+                        style="@style/SyncField"
+                        android:hint="@string/cell_online_key"
+                        app:endIconMode="password_toggle">
+
+                        <com.google.android.material.textfield.TextInputEditText
+                            android:id="@+id/etKey"
+                            style="@style/SyncFieldText"
+                            android:fontFamily="monospace"
+                            android:importantForAutofill="no"
+                            android:inputType="textPassword" />
+                    </com.google.android.material.textfield.TextInputLayout>
+
+                    <TextView
+                        style="@style/SyncCardHint"
+                        android:text="@string/cell_online_hint" />
+
+                    <LinearLayout style="@style/SyncActionRow">
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnSaveKey"
+                            style="@style/TealPillButton"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/sync_save_test" />
+                    </LinearLayout>
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+        </LinearLayout>
+    </ScrollView>
+</LinearLayout>

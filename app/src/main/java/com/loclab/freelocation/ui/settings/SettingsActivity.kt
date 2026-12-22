@@ -20,6 +20,7 @@ import com.loclab.freelocation.data.store.LocLabPrefs
 import com.loclab.freelocation.databinding.ActivitySettingsBinding
 import com.loclab.freelocation.engine.RootShell
 import com.loclab.freelocation.ui.SkinManager
+import com.loclab.freelocation.ui.sync.CellDataActivity
 import com.loclab.freelocation.ui.sync.CloudSyncActivity
 import com.loclab.freelocation.ui.sync.TrashActivity
 import com.loclab.freelocation.util.AppDispatchers
@@ -186,6 +187,10 @@ class SettingsFragment : PreferenceFragmentCompat() {
             }
         }
 
+        findPreference<Preference>("cell_database")?.setOnPreferenceClickListener {
+            startActivity(Intent(requireContext(), CellDataActivity::class.java))
+            true
+        }
         findPreference<Preference>("cloud_sync")?.setOnPreferenceClickListener {
             startActivity(Intent(requireContext(), CloudSyncActivity::class.java))
             true

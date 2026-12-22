@@ -10,6 +10,7 @@ import com.loclab.freelocation.data.model.MockWifiItem
 import com.loclab.freelocation.data.model.RunMode
 import com.loclab.freelocation.data.store.LocLabDatabase
 import com.loclab.freelocation.data.store.LocLabPrefs
+import com.loclab.freelocation.cell.CellTowerResolver
 import com.loclab.freelocation.env.ActiveEnvironment
 import com.loclab.freelocation.util.CellTowerSynthesizer
 import com.loclab.freelocation.util.DiagnosticLogger
@@ -53,7 +54,7 @@ object RootHookBridge {
         root.put("drift", prefs.mockGpsDrift)
 
         val cellCluster = if (currentLocation != null && prefs.cellsEnabled) {
-            CellTowerSynthesizer.synthesizeCluster(
+            CellTowerResolver.clusterFor(
                 currentLocation.latitude,
                 currentLocation.longitude,
                 prefs.chinaCellCarrier
@@ -172,7 +173,7 @@ object RootHookBridge {
                 }
                 val pkgsCsv = db.getTargetApps().joinToString(",") { it.packageName }
                 val cellCluster = if (currentLocation != null && prefs.cellsEnabled) {
-                    CellTowerSynthesizer.synthesizeCluster(
+                    CellTowerResolver.clusterFor(
                         currentLocation.latitude,
                         currentLocation.longitude,
                         prefs.chinaCellCarrier

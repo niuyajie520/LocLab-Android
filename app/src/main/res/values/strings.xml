@@ -595,4 +595,24 @@
     <string name="pref_trash">Trash</string>
     <string name="pref_trash_summary">Restore deleted items within 7 days</string>
     <string name="msg_moved_to_trash">Moved “%1$s” to Trash. You can restore it within 7 days.</string>
+    <string name="title_cell_data">Cell tower data</string>
+    <string name="pref_cell_data">Real cell tower data</string>
+    <string name="pref_cell_data_summary">Use real towers from an offline OpenCelliD file or the online API; synthesized towers are the fallback</string>
+    <string name="cell_data_intro">Order used for the mock location: towers in an applied environment snapshot → imported offline data → OpenCelliD online (optional) → synthesized towers. Lookups run in the background and never slow the mock down.</string>
+    <string name="cell_offline_title">Offline database (OpenCelliD CSV)</string>
+    <string name="cell_offline_none">No offline data</string>
+    <string name="cell_offline_count">%1$s LTE towers imported</string>
+    <string name="cell_importing">Importing… %1$s towers</string>
+    <string name="cell_import_done">Imported %1$d towers</string>
+    <string name="cell_import_failed">Import failed (%1$s)</string>
+    <string name="cell_mcc_filter">Only import these MCCs (comma separated, empty = all)</string>
+    <string name="cell_offline_hint">Download a country file (for example 460.csv.gz for mainland China) from opencellid.org after signing up, then import it here. .csv and .csv.gz both work. Only LTE towers are kept.</string>
+    <string name="cell_import">Import CSV</string>
+    <string name="cell_clear">Clear</string>
+    <string name="cell_clear_confirm">Delete all imported towers?</string>
+    <string name="cell_online_title">OpenCelliD online lookup</string>
+    <string name="cell_online_key">OpenCelliD API key</string>
+    <string name="cell_online_hint">Used only when the offline database has no tower for your carrier nearby. One request per ~500 m area, cached for 30 minutes. Offline or timeout: synthesized towers are used. The key is encrypted on this device.</string>
+    <string name="cell_online_ok">Key works: %1$d towers found nearby</string>
+    <string name="cell_online_failed">Lookup failed (%1$s)</string>
 </resources>

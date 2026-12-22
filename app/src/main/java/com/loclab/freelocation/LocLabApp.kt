@@ -4,6 +4,7 @@ import android.app.Application
 import android.content.ComponentCallbacks2
 import android.content.Context
 import androidx.appcompat.app.AppCompatDelegate
+import com.loclab.freelocation.cell.CellTowerResolver
 import com.loclab.freelocation.data.store.LocLabDatabase
 import com.loclab.freelocation.data.store.LocLabPrefs
 import com.loclab.freelocation.data.store.LocLabRepository
@@ -46,6 +47,7 @@ class LocLabApp : Application() {
         MapTileSources.ensureInitialized(this)
         TileHttp.prewarm(prefs.defaultMap)
         restoreActiveEnvironment()
+        CellTowerResolver.init(this)
         // 回收站里超过 7 天的条目彻底删除（IO 线程，不影响启动）
         AppDispatchers.appScope.launch { runCatching { repo.purgeExpiredTrash() } }
     }

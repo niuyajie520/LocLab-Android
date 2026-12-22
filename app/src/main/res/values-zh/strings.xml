@@ -594,4 +594,24 @@
     <string name="pref_trash">回收站</string>
     <string name="pref_trash_summary">7 天内可恢复删除的条目</string>
     <string name="msg_moved_to_trash">已将「%1$s」移到回收站，7 天内可恢复</string>
+    <string name="title_cell_data">基站数据</string>
+    <string name="pref_cell_data">真实基站数据</string>
+    <string name="pref_cell_data_summary">用离线 OpenCelliD 文件或在线接口里的真实基站，没有时用合成基站</string>
+    <string name="cell_data_intro">模拟位置的基站按这个顺序取：套用的环境快照里的基站 → 导入的离线数据 → OpenCelliD 在线（可选）→ 合成基站。查询在后台进行，不会拖慢模拟。</string>
+    <string name="cell_offline_title">离线基站库（OpenCelliD CSV）</string>
+    <string name="cell_offline_none">还没有离线数据</string>
+    <string name="cell_offline_count">已导入 %1$s 个 LTE 基站</string>
+    <string name="cell_importing">正在导入… %1$s 个</string>
+    <string name="cell_import_done">已导入 %1$d 个基站</string>
+    <string name="cell_import_failed">导入失败（%1$s）</string>
+    <string name="cell_mcc_filter">只导入这些 MCC（逗号分隔，留空 = 全部）</string>
+    <string name="cell_offline_hint">在 opencellid.org 注册后下载国家文件（中国大陆是 460.csv.gz），在这里导入即可，.csv 和 .csv.gz 都支持。只保留 LTE 基站。</string>
+    <string name="cell_import">导入 CSV</string>
+    <string name="cell_clear">清空</string>
+    <string name="cell_clear_confirm">删除全部已导入的基站？</string>
+    <string name="cell_online_title">OpenCelliD 在线查询</string>
+    <string name="cell_online_key">OpenCelliD API Key</string>
+    <string name="cell_online_hint">只在离线库附近没有你所选运营商的基站时使用。每约 500 米区域查一次，结果缓存 30 分钟；断网或超时就用合成基站。Key 在本机加密保存。</string>
+    <string name="cell_online_ok">Key 可用：附近找到 %1$d 个基站</string>
+    <string name="cell_online_failed">查询失败（%1$s）</string>
 </resources>

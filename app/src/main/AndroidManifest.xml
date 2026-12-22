@@ -147,6 +147,11 @@
             android:label="@string/title_cloud_sync" />
 
         <activity
+            android:name=".ui.sync.CellDataActivity"
+            android:exported="false"
+            android:label="@string/title_cell_data" />
+
+        <activity
             android:name=".ui.sync.TrashActivity"
             android:exported="false"
             android:label="@string/title_trash" />
