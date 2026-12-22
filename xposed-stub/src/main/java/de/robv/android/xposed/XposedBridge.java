@@ -20,4 +20,11 @@ public final class XposedBridge {
     ) {
         throw new UnsupportedOperationException("stub");
     }
+
+    public static Set<XC_MethodHook.Unhook> hookAllConstructors(
+            Class<?> hookClass,
+            XC_MethodHook callback
+    ) {
+        throw new UnsupportedOperationException("stub");
+    }
 }
