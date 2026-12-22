@@ -4,6 +4,8 @@ import android.location.Location
 import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
+import com.loclab.freelocation.xposed.vendor.SystemComponent
+import com.loclab.freelocation.xposed.vendor.SystemServiceHooks
 import de.robv.android.xposed.XC_MethodHook
 import de.robv.android.xposed.XposedBridge
 import de.robv.android.xposed.XposedHelpers
@@ -112,7 +114,8 @@ internal object SystemServerHooks {
      * assertion crashes; instead rewrites Location objects delivered by LMS / LocationProviderManager.
      */
     fun install(cl: ClassLoader) {
-        val lmsCls = XposedHelpers.findClassIfExists("com.android.server.location.LocationManagerService", cl)
+        val vendor = SystemServiceHooks.initializeFromBuild()
+        val lmsCls = SystemServiceHooks.findClass(SystemComponent.LOCATION_MANAGER_SERVICE, cl, vendor)
         if (lmsCls != null) {
             installSystemHookProbe(lmsCls)
             val lastLocHook = object : XC_MethodHook() {
@@ -120,7 +123,7 @@ internal object SystemServerHooks {
                     val cfg = XposedConfigReader.read()
                     if (!cfg.locActive) return
                     val callingPkg = extractCallingPkg(param.args)
-                    if (callingPkg == LocLabXposedModule.SELF_PACKAGE) return
+                    if (callingPkg != null && (callingPkg == LocLabXposedModule.SELF_PACKAGE || SystemServiceHooks.shouldExempt(callingPkg, vendor))) return
                     if (cfg.targetedPackages.isNotEmpty() && callingPkg != null && callingPkg !in cfg.targetedPackages) {
                         return
                     }
@@ -158,10 +161,7 @@ internal object SystemServerHooks {
             }
         }
 
-        val lpmCls = XposedHelpers.findClassIfExists(
-            "com.android.server.location.provider.LocationProviderManager",
-            cl
-        )
+        val lpmCls = SystemServiceHooks.findClass(SystemComponent.LOCATION_PROVIDER_MANAGER, cl, vendor)
         if (lpmCls != null) {
             runCatching { installGpsPump(lpmCls, cl) }
                 .onFailure { runCatching { XposedBridge.log("LocLab pump: ${it.message}") } }
@@ -185,6 +185,18 @@ internal object SystemServerHooks {
                     }
                 })
             }
+        }
+
+        runCatching {
+            AntiDetectionHooks.installSystemAppOps(
+                classLoader = cl,
+                isActive = { XposedConfigReader.read().locActive },
+                isTargetPkg = { pkg ->
+                    val cfg = XposedConfigReader.read()
+                    pkg != LocLabXposedModule.SELF_PACKAGE &&
+                        (cfg.targetedPackages.isEmpty() || pkg in cfg.targetedPackages)
+                }
+            )
         }
     }
 }

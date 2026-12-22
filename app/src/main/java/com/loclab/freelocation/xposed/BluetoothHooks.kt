@@ -96,9 +96,7 @@ internal object BluetoothHooks {
     private fun scanResult(s: BluetoothSample): ScanResult? = runCatching {
         val adapter = BluetoothAdapter.getDefaultAdapter() ?: return null
         val device = adapter.getRemoteDevice(s.address)
-        val name = s.name.toByteArray(Charsets.UTF_8).take(26).toByteArray()
-        val adv = byteArrayOf(2, 0x01, 0x06) +
-            (if (name.isNotEmpty()) byteArrayOf((name.size + 1).toByte(), 0x09) + name else ByteArray(0))
+        val adv = BleAdvRecordBuilder.build(deviceName = s.name)
         val record = runCatching {
             XposedHelpers.callStaticMethod(Class.forName("android.bluetooth.le.ScanRecord"), "parseFromBytes", adv)
         }.getOrNull() as? android.bluetooth.le.ScanRecord

@@ -1,4 +1,4 @@
-# LocLab (位置工坊) 2.0.0 beta — Clean Native Kotlin Rewrite
+# LocLab (位置工坊) 2.0.0-beta.3 — Clean Native Kotlin Rewrite
 
 ## 下载 / Download
 到 [Releases](https://github.com/niuyajie520/LocLab-Android/releases/latest) 下载最新稳定版 APK。
@@ -11,10 +11,18 @@ Clean, maintainable Android (Kotlin + Gradle) rewrite of **LocLab (`com.loclab.f
 
 ## Key Metrics
 - **Package**: `com.loclab.freelocation`
-- **Version**: `2.0.0` beta (`versionCode 20000`)
+- **Version**: `2.0.0-beta.3` (`versionCode 20003`)
 - **SDK**: `minSdk 24` / `compileSdk 35` / `targetSdk 35`
 - **APK Size**: ~3 MB (R8 shrunk)
 - **Signing**: release key is kept outside the repo (see *Build*)
+
+## 2.0.0-beta.3 更新亮点
+- **校园跑实时重力姿态对齐（`PoseGravityAligner`）**：基于物理重力 / 旋转四元数实时跟踪手机真实朝向，让模拟步态加速度在任意握持角度下沿真实重力轴投射，无新鲜姿态时自动回退静态 `DeviceCarryPose`。
+- **ART 安全反检测（`AntiDetectionHooks`）**：在 App 与 `system_server` 侧同时拦截 `AppOpsManager` / `AppOpsService`（`OP_MOCK_LOCATION`）和 `Settings.Secure`（`mock_location` / `allow_mock_location`），不 Hook `ClassLoader` 或 `Throwable.getStackTrace`，适配 Android 14–16。
+- **完整 NMEA-0183 实时改写（`NmeaSpoofer`）**：取代原仅屏蔽监听的做法，通过代理重写 `$GPGGA` / `$GPRMC` / `$GPGLL` / `$GPGSA` 并计算合法 XOR 校验和，同步处理 `removeNmeaListener` 防泄漏。
+- **国内地图 SDK 级直接 Hook（`ChinaMapSdkHooks`）**：覆盖高德（`AMapLocation` → GCJ-02）、百度（`BDLocation` → BD-09/GCJ-02/WGS-84 自适应）与腾讯（`TencentLocationImpl` → GCJ-02），直接复用 `CoordTransform`。
+- **多厂商 ROM 适配与系统豁免表（`VendorRegistry` / `SystemServiceHooks`）**：内置 HyperOS / MIUI、ColorOS（含 ColorOS 16 `OplusLocationProviderManager`）、OneUI、AOSP 类候选解析与系统定位/省电服务豁免。
+- **合法 OUI MAC 与标准 BLE 广播工具（`RadioSpoofHelpers`）**：Wi‑Fi 回退 BSSID 使用常见消费级 OUI 确定性生成，BLE 扫描回放包严格符合 ≤31 字节标准 AD 结构。
 
 ## 校园跑专属模式（2.0.0 beta 新增）
 - 「路线」页或「工具」页进入：选已保存路线、在地图上放一个标准 400 米跑道，或实地走一圈录下来（断电有草稿恢复）

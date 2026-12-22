@@ -3,6 +3,7 @@ package com.loclab.freelocation.xposed
 import android.hardware.Sensor
 import com.loclab.freelocation.run.GaitTemplate
 import com.loclab.freelocation.run.GaitWaveform
+import com.loclab.freelocation.run.PoseGravityAligner
 import com.loclab.freelocation.run.RunMotionSpec
 import com.loclab.freelocation.sensor.DeviceCarryPose
 import com.loclab.freelocation.util.Barometer
@@ -19,6 +20,9 @@ internal object RunSensorHooks {
 
     @Volatile private var templateSource: String? = null
     @Volatile private var templateCache: GaitTemplate? = null
+
+    /** 共享物理重力姿态跟踪器，让模拟步态沿真实握持角度投射。 */
+    val poseAligner = PoseGravityAligner()
 
     /** 本进程最近一次看到的真实计步器读数（开机以来步数），合成事件以它为基数。-1 = 还没见过。 */
     @Volatile var lastRealStepCounter: Float = -1f
@@ -73,7 +77,9 @@ internal object RunSensorHooks {
             template(run),
             DeviceCarryPose.fromOrdinal(run.pose),
             session.level.sensorNoise,
-            noiseKey
+            noiseKey,
+            poseAligner = poseAligner,
+            nowMs = nowMs
         )
     }
 

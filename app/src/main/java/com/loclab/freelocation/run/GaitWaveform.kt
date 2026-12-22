@@ -76,7 +76,9 @@ object GaitWaveform {
         template: GaitTemplate?,
         pose: DeviceCarryPose,
         noise: Double = 0.0,
-        noiseKey: Long = 0L
+        noiseKey: Long = 0L,
+        poseAligner: PoseGravityAligner? = null,
+        nowMs: Long = 0L
     ) {
         if (values.size < 3) return
         if (template != null) {
@@ -90,7 +92,8 @@ object GaitWaveform {
             val fwd = (amp * 0.35 * lookup(if (running) RUN_FORWARD else WALK_FORWARD, phase)).toFloat()
             val side = if ((stepIndex and 1L) == 0L) 1.0 else -1.0
             val lat = (amp * (0.12 * sin(PI * stepsFloat) + 0.1 * side * lookup(SIDE_IMPACT, phase))).toFloat()
-            when (pose) {
+            val aligned = poseAligner != null && poseAligner.addDynamicInto(values, lat, fwd, vert, nowMs)
+            if (!aligned) when (pose) {
                 DeviceCarryPose.HANDHELD_PORTRAIT -> {
                     values[0] += lat
                     values[1] += vert * 0.88f

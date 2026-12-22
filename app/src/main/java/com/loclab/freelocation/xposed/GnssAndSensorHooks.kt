@@ -8,6 +8,7 @@ import com.loclab.freelocation.util.Barometer
 import de.robv.android.xposed.XC_MethodHook
 import de.robv.android.xposed.XposedHelpers
 import java.util.concurrent.ConcurrentHashMap
+import kotlin.math.sqrt
 
 /** GNSS 卫星状态（GnssStatus）与传感器事件（计步器、加速度计、气压计；校园跑见 [RunSensorHooks]）。 */
 internal object GnssAndSensorHooks {
@@ -131,10 +132,27 @@ internal object GnssAndSensorHooks {
                         val values = param.args.getOrNull(1) as? FloatArray ?: return
                         if (values.isEmpty()) return
                         val type = sensorType(eventQueue, handle)
+                        val nowMs = System.currentTimeMillis()
+                        if ((wantRun || wantAccel) && values.size >= 3) {
+                            when (type) {
+                                Sensor.TYPE_GRAVITY ->
+                                    RunSensorHooks.poseAligner.observeGravity(values[0], values[1], values[2], nowMs)
+                                Sensor.TYPE_ROTATION_VECTOR, Sensor.TYPE_GAME_ROTATION_VECTOR -> {
+                                    val qw = if (values.size >= 4) {
+                                        values[3]
+                                    } else {
+                                        sqrt((1f - values[0] * values[0] - values[1] * values[1] - values[2] * values[2]).coerceAtLeast(0f))
+                                    }
+                                    RunSensorHooks.poseAligner.observeQuaternion(values[0], values[1], values[2], qw, nowMs)
+                                }
+                                Sensor.TYPE_ACCELEROMETER ->
+                                    RunSensorHooks.poseAligner.observeAccel(values[0], values[1], values[2], nowMs)
+                            }
+                        }
                         // 校园跑：计步器、加速度、气压按同一个会话相位输出
                         if (wantRun) {
                             val tsNanos = param.args.getOrNull(3) as? Long ?: 0L
-                            if (RunSensorHooks.apply(type, values, cfg, System.currentTimeMillis(), tsNanos)) return
+                            if (RunSensorHooks.apply(type, values, cfg, nowMs, tsNanos)) return
                         }
                         when (type) {
                             Sensor.TYPE_STEP_COUNTER -> if (wantSteps && values[0] >= 0f) {
@@ -142,7 +160,7 @@ internal object GnssAndSensorHooks {
                             }
                             // 气压计：按模拟海拔给 ISA 气压 + 慢漂移，和定位里的海拔一致
                             Sensor.TYPE_PRESSURE -> if (wantBaro) {
-                                values[0] = Barometer.simulatedHpa(cfg.alt, System.currentTimeMillis())
+                                values[0] = Barometer.simulatedHpa(cfg.alt, nowMs)
                             }
                             // 加速度计：移动时叠加步态，静止不改；真实朝向保留
                             Sensor.TYPE_ACCELEROMETER, Sensor.TYPE_LINEAR_ACCELERATION -> if (wantAccel) {

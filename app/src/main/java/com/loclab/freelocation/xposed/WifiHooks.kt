@@ -15,11 +15,14 @@ internal object WifiHooks {
      * - 套用了环境快照：快照里采到的整片热点；
      * - 都没有：空列表，防止高德/百度/钉钉用真实热点反查出真实位置。
      */
+    private fun effectiveBssid(cfg: BridgeConfig): String =
+        cfg.wifiBssid.ifBlank { OuiMacGenerator.generate(cfg.wifiSsid.hashCode().toLong(), 0) }
+
     private fun mockScanResults(cfg: BridgeConfig, real: Any?): List<ScanResult> {
         val out = ArrayList<ScanResult>()
-        val connectedBssid = cfg.wifiBssid.lowercase()
+        val connectedBssid = if (cfg.wifiActive && cfg.wifiSsid.isNotBlank()) effectiveBssid(cfg).lowercase() else cfg.wifiBssid.lowercase()
         if (cfg.wifiActive && cfg.wifiSsid.isNotBlank()) {
-            val sample = WifiSample(cfg.wifiSsid, cfg.wifiBssid, cfg.wifiLevel, cfg.wifiFreq, "[WPA2-PSK-CCMP][ESS]")
+            val sample = WifiSample(cfg.wifiSsid, effectiveBssid(cfg), cfg.wifiLevel, cfg.wifiFreq, "[WPA2-PSK-CCMP][ESS]")
             val sr = HookObjects.scanResult(sample) ?: reuseFirst(real, cfg)
             if (sr != null) out += sr
         }
@@ -57,7 +60,9 @@ internal object WifiHooks {
         XposedHelpers.findAndHookMethod(wifiCls, cl, "getBSSID", object : XC_MethodHook() {
             override fun afterHookedMethod(param: MethodHookParam) {
                 val cfg = XposedConfigReader.forPackage(pkg) ?: return
-                if (cfg.wifiActive && cfg.wifiBssid.isNotBlank()) {
+                if (cfg.wifiActive && cfg.wifiSsid.isNotBlank()) {
+                    param.setResult(effectiveBssid(cfg))
+                } else if (cfg.wifiActive && cfg.wifiBssid.isNotBlank()) {
                     param.setResult(cfg.wifiBssid)
                 } else if (cfg.locActive) {
                     param.setResult("02:00:00:00:00:00")

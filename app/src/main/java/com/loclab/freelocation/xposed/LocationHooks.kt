@@ -1,6 +1,5 @@
 package com.loclab.freelocation.xposed
 
-import android.content.ContentResolver
 import android.location.Location
 import android.location.LocationListener
 import android.os.Build
@@ -248,13 +247,17 @@ internal object LocationHooks {
                 )
             }
             runCatching {
-                // Suppress real hardware NMEA sentences so AMap/navigation apps don't cross-check against real GPS.
-                XposedBridge.hookAllMethods(lmCls, "addNmeaListener", object : XC_MethodHook() {
-                    override fun beforeHookedMethod(param: MethodHookParam) {
-                        val cfg = XposedConfigReader.forPackage(pkg) ?: return
-                        if (cfg.locActive) param.setResult(true)
-                    }
-                })
+                NmeaSpoofer.installLocationManagerNmeaHooks(cl) {
+                    val cfg = XposedConfigReader.forPackage(pkg) ?: return@installLocationManagerNmeaHooks null
+                    NmeaSpoofer.NmeaState(
+                        active = cfg.locActive,
+                        lat = cfg.lat,
+                        lng = cfg.lng,
+                        altitudeM = cfg.alt,
+                        speedMps = cfg.speed.toDouble(),
+                        bearingDeg = cfg.bearing
+                    )
+                }
             }
         }
 
@@ -335,24 +338,6 @@ internal object LocationHooks {
                     }
                 })
             }
-        }
-        runCatching {
-            XposedHelpers.findAndHookMethod(
-                "android.provider.Settings\$Secure",
-                cl,
-                "getString",
-                ContentResolver::class.java,
-                String::class.java,
-                object : XC_MethodHook() {
-                    override fun afterHookedMethod(param: MethodHookParam) {
-                        val key = param.args.getOrNull(1) as? String ?: return
-                        if (key == "mock_location") {
-                            val cfg = XposedConfigReader.forPackage(pkg) ?: return
-                            if (cfg.locActive) param.setResult("0")
-                        }
-                    }
-                }
-            )
         }
     }
 }

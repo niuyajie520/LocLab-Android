@@ -46,6 +46,25 @@ class LocLabXposedModule : IXposedHookLoadPackage {
         guarded("step") { GnssAndSensorHooks.installSensors(pkg, cl) }
         guarded("pump") { StepEventPump.install(pkg, cl) }
         guarded("bt") { BluetoothHooks.install(pkg, cl) }
+        guarded("antidetect") {
+            AntiDetectionHooks.installAppLevel(cl) {
+                XposedConfigReader.forPackage(pkg)?.locActive == true
+            }
+        }
+        guarded("mapsdk") {
+            ChinaMapSdkHooks.installAll(cl) {
+                val cfg = XposedConfigReader.forPackage(pkg) ?: return@installAll null
+                ChinaMapSdkHooks.MapSdkSpoofState(
+                    active = cfg.locActive,
+                    wgsLat = cfg.lat,
+                    wgsLng = cfg.lng,
+                    altitude = cfg.alt,
+                    accuracy = cfg.accuracy,
+                    speedMps = cfg.speed,
+                    bearingDeg = cfg.bearing
+                )
+            }
+        }
     }
 
     private inline fun guarded(tag: String, block: () -> Unit) {
