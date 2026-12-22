@@ -64,11 +64,12 @@ class SettingsFragment : PreferenceFragmentCompat() {
         registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
             if (uri == null) return@registerForActivityResult
             val app = LocLabApp.from(requireContext())
+            val resolver = requireContext().applicationContext.contentResolver
             lifecycleScope.launch {
                 val res = withContext(AppDispatchers.io) {
                     runCatching {
-                        val json = app.db.exportAllToJson()
-                        requireContext().contentResolver.openOutputStream(uri)?.use {
+                        val json = app.repo.exportJson()
+                        resolver.openOutputStream(uri)?.use {
                             it.write(json.toByteArray(Charsets.UTF_8))
                         }
                     }
@@ -86,18 +87,22 @@ class SettingsFragment : PreferenceFragmentCompat() {
         registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
             if (uri == null) return@registerForActivityResult
             val app = LocLabApp.from(requireContext())
+            val resolver = requireContext().applicationContext.contentResolver
             lifecycleScope.launch {
                 val res = withContext(AppDispatchers.io) {
                     runCatching {
-                        val text = requireContext().contentResolver.openInputStream(uri)
-                            ?.bufferedReader()?.readText().orEmpty()
-                        app.db.importAllFromJson(text, app.prefs.historySize)
+                        val text = resolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }.orEmpty()
+                        app.repo.importJson(text)
                     }
                 }
                 if (!isAdded) return@launch
-                res.onSuccess { count ->
+                res.onSuccess { r ->
                     app.controller.refreshTargetedCount()
-                    Toast.makeText(requireContext(), getString(R.string.msg_import_backup_ok, count), Toast.LENGTH_SHORT).show()
+                    Toast.makeText(
+                        requireContext(),
+                        getString(R.string.msg_import_backup_result, r.added, r.skipped),
+                        Toast.LENGTH_SHORT
+                    ).show()
                 }.onFailure {
                     Toast.makeText(requireContext(), it.message ?: "Import failed", Toast.LENGTH_SHORT).show()
                 }
@@ -111,9 +116,13 @@ class SettingsFragment : PreferenceFragmentCompat() {
 
         val app = LocLabApp.from(requireContext())
 
-        findPreference<ListPreference>(LocLabPrefs.KEY_LANGUAGE)?.setOnPreferenceChangeListener { _, newValue ->
-            app.applyLanguage(newValue.toString())
-            true
+        findPreference<ListPreference>(LocLabPrefs.KEY_LANGUAGE)?.apply {
+            // 用户可能在系统「应用语言」里改过，以实际生效的为准
+            value = app.currentLanguage()
+            setOnPreferenceChangeListener { _, newValue ->
+                app.applyLanguage(newValue.toString())
+                true
+            }
         }
 
         findPreference<ListPreference>(LocLabPrefs.KEY_THEME_MODE)?.setOnPreferenceChangeListener { _, newValue ->
@@ -182,7 +191,7 @@ class SettingsFragment : PreferenceFragmentCompat() {
         fun refreshCacheSummary() {
             val ctx = context ?: return
             lifecycleScope.launch {
-                val stats = withContext(AppDispatchers.io) { CacheManager.measure(ctx) }
+                val stats = CacheManager.measure(ctx)
                 if (!isAdded) return@launch
                 clearCachePref?.summary = getString(
                     R.string.pref_clear_cache_summary_fmt,
@@ -196,7 +205,7 @@ class SettingsFragment : PreferenceFragmentCompat() {
         clearCachePref?.setOnPreferenceClickListener {
             val ctx = requireContext()
             lifecycleScope.launch {
-                val stats = withContext(AppDispatchers.io) { CacheManager.measure(ctx) }
+                val stats = CacheManager.measure(ctx)
                 if (!isAdded) return@launch
                 val categories = arrayOf(
                     CacheCategory.MAP_TILES,
@@ -224,7 +233,7 @@ class SettingsFragment : PreferenceFragmentCompat() {
                             return@setPositiveButton
                         }
                         lifecycleScope.launch {
-                            val count = withContext(AppDispatchers.io) { CacheManager.clear(ctx, selected) }
+                            val count = CacheManager.clear(ctx, selected)
                             if (!isAdded) return@launch
                             Toast.makeText(ctx, getString(R.string.msg_cache_cleared, count), Toast.LENGTH_SHORT).show()
                             refreshCacheSummary()

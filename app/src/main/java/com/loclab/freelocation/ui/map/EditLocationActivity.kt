@@ -14,7 +14,7 @@ import com.loclab.freelocation.data.parser.CoordinateParser
 import com.loclab.freelocation.databinding.ActivityEditLocationBinding
 import com.loclab.freelocation.ui.SkinManager
 import com.loclab.freelocation.util.AppDispatchers
-import com.loclab.freelocation.util.OsmHelper
+import com.loclab.freelocation.util.MapTileSources
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -40,19 +40,19 @@ class EditLocationActivity : AppCompatActivity() {
         appliedSkin = SkinManager.applyToActivity(this)
         super.onCreate(savedInstanceState)
         app = LocLabApp.from(this)
-        OsmHelper.ensureInitialized(this)
+        MapTileSources.ensureInitialized(this)
         binding = ActivityEditLocationBinding.inflate(layoutInflater)
         setContentView(binding.root)
         SkinManager.applySystemBarAppearance(this, appliedSkin)
 
         binding.toolbar.setNavigationOnClickListener { finish() }
         SkinManager.styleToolbar(binding.toolbar)
-        lastMapKey = OsmHelper.resolveEffectiveMapKey(this)
-        OsmHelper.configureMap(this, binding.mapViewEdit)
+        lastMapKey = MapTileSources.resolveEffectiveMapKey(this)
+        MapTileSources.configureMap(this, binding.mapViewEdit)
 
         val id = intent.getLongExtra(EXTRA_LOCATION_ID, -1L)
         lifecycleScope.launch {
-            val item = withContext(AppDispatchers.io) { app.db.getLocationById(id) } ?: run {
+            val item = app.repo.location(id) ?: run {
                 finish()
                 return@launch
             }
@@ -65,11 +65,11 @@ class EditLocationActivity : AppCompatActivity() {
             binding.etAltitude.setText(String.format(Locale.US, "%.1f", item.altitude))
             suppressTextWatch = false
 
-            val gp = OsmHelper.wgs84ToMapGeoPoint(this@EditLocationActivity, item.latitude, item.longitude)
-            val desiredKey = OsmHelper.resolveEffectiveMapKey(this@EditLocationActivity, item.latitude, item.longitude)
+            val gp = MapTileSources.wgs84ToMapGeoPoint(this@EditLocationActivity, item.latitude, item.longitude)
+            val desiredKey = MapTileSources.resolveEffectiveMapKey(this@EditLocationActivity, item.latitude, item.longitude)
             if (desiredKey != lastMapKey) {
                 lastMapKey = desiredKey
-                OsmHelper.configureMap(this@EditLocationActivity, binding.mapViewEdit, item.latitude, item.longitude)
+                MapTileSources.configureMap(this@EditLocationActivity, binding.mapViewEdit, item.latitude, item.longitude)
             }
             binding.mapViewEdit.controller.setCenter(gp)
             setMarker(gp)
@@ -85,7 +85,7 @@ class EditLocationActivity : AppCompatActivity() {
                     val lat = binding.etLatitude.text?.toString()?.toDoubleOrNull() ?: return@launch
                     val lng = binding.etLongitude.text?.toString()?.toDoubleOrNull() ?: return@launch
                     if (CoordinateParser.isValid(lat, lng)) {
-                        val gp = OsmHelper.wgs84ToMapGeoPoint(this@EditLocationActivity, lat, lng)
+                        val gp = MapTileSources.wgs84ToMapGeoPoint(this@EditLocationActivity, lat, lng)
                         binding.mapViewEdit.controller.animateTo(gp)
                         setMarker(gp)
                     }
@@ -98,7 +98,7 @@ class EditLocationActivity : AppCompatActivity() {
 
         binding.mapViewEdit.overlays.add(0, MapEventsOverlay(object : MapEventsReceiver {
             override fun singleTapConfirmedHelper(p: GeoPoint): Boolean {
-                val (wLat, wLng) = OsmHelper.mapGeoPointToWgs84(this@EditLocationActivity, p)
+                val (wLat, wLng) = MapTileSources.mapGeoPointToWgs84(this@EditLocationActivity, p)
                 suppressTextWatch = true
                 binding.etLatitude.setText(String.format(Locale.US, "%.6f", wLat))
                 binding.etLongitude.setText(String.format(Locale.US, "%.6f", wLng))
@@ -139,9 +139,7 @@ class EditLocationActivity : AppCompatActivity() {
             .ifBlank { String.format(Locale.US, "%.6f, %.6f", lat, lng) }
         val addr = binding.etAddress.text?.toString()?.trim().orEmpty()
         lifecycleScope.launch {
-            withContext(AppDispatchers.io) {
-                app.db.updateLocation(orig.copy(name = name, address = addr, latitude = lat, longitude = lng, altitude = alt))
-            }
+            app.repo.updateLocation(orig.copy(name = name, address = addr, latitude = lat, longitude = lng, altitude = alt))
             Toast.makeText(this@EditLocationActivity, R.string.msg_saved, Toast.LENGTH_SHORT).show()
             finish()
         }

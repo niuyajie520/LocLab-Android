@@ -14,6 +14,20 @@ data class ShellResult(
     val isSuccess: Boolean get() = exitCode == 0
 }
 
+/** su 的两种调用写法。 */
+enum class SuStyle {
+    /** Magisk / KernelSU / SuperSU：`su -c CMD` */
+    DASH_C,
+
+    /** toybox su（AOSP userdebug、模拟器）：`su 0 sh -c CMD` */
+    UID_SHELL;
+
+    fun argv(su: String, command: String): Array<String> = when (this) {
+        DASH_C -> arrayOf(su, "-c", command)
+        UID_SHELL -> arrayOf(su, "0", "sh", "-c", command)
+    }
+}
+
 data class RootEnvironment(
     val suBinary: String?,
     val hasRootAccess: Boolean,
@@ -79,9 +93,32 @@ object RootShell {
         return found
     }
 
-    fun execRoot(command: String, timeoutSec: Long = 8): ShellResult {
+    @Volatile
+    private var suStyle: SuStyle? = null
+
+    /**
+     * 以 root 执行一条 shell 命令。Magisk / KernelSU / SuperSU 用 `su -c CMD`；
+     * AOSP / 模拟器自带的 toybox su 不认 `-c`，要写成 `su 0 sh -c CMD`。
+     * 第一次调用时各试一次 `id`，记住能拿到 uid=0 的写法，之后都用它。
+     */
+    fun execRoot(command: String, timeoutSec: Long = 8): ShellResult = exec(rootArgv(command), timeoutSec)
+
+    /** 给需要自己管理进程（喂 stdin、流式读输出）的调用方：以 root 执行 [command] 的完整命令行。 */
+    fun rootArgv(command: String): Array<String> {
         val su = findSuBinary() ?: "su"
-        return exec(arrayOf(su, "-c", command), timeoutSec)
+        val style = suStyle ?: probeSuStyle(su)
+        return style.argv(su, command)
+    }
+
+    @Synchronized
+    private fun probeSuStyle(su: String): SuStyle {
+        suStyle?.let { return it }
+        val detected = SuStyle.entries.firstOrNull { style ->
+            exec(style.argv(su, "id"), timeoutSec = 5).let { it.isSuccess && it.stdout.contains("uid=0") }
+        }
+        // 都不行（没 root 或被拒绝）时不缓存，下次授权后还能重新探测
+        if (detected != null) suStyle = detected
+        return detected ?: SuStyle.DASH_C
     }
 
     fun execShell(command: String, timeoutSec: Long = 6): ShellResult {

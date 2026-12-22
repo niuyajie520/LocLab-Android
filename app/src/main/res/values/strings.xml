@@ -271,7 +271,7 @@
     <string name="msg_copied">Copied</string>
     <string name="msg_env_cleaned">Environment reset</string>
     <string name="msg_export_ok">Exported</string>
-    <string name="msg_import_backup_ok">Restored %1$d items</string>
+    <string name="msg_import_backup_result">Added %1$d, skipped %2$d already present</string>
     <string name="msg_deleted">Deleted</string>
     <string name="msg_select_target_first">Select a location first</string>
     <string name="msg_mode_switched">Mode: %1$s</string>

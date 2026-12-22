@@ -84,8 +84,8 @@ class MockWifiFragment : Fragment(), MainFabHandler {
         binding.tvWifiNotice.visibility = if (app.prefs.runMode == RunMode.ROOT) View.GONE else View.VISIBLE
         viewLifecycleOwner.lifecycleScope.launch {
             val (list, sel) = withContext(AppDispatchers.io) {
-                val all = app.db.getAllWifis()
-                val cur = app.db.getWifiById(app.prefs.selectedWifiId) ?: all.firstOrNull()
+                val all = app.repo.wifis()
+                val cur = app.repo.wifi(app.prefs.selectedWifiId) ?: all.firstOrNull()
                 all to cur
             }
             val b = _binding ?: return@launch
@@ -187,10 +187,10 @@ class MockWifiFragment : Fragment(), MainFabHandler {
         viewLifecycleOwner.lifecycleScope.launch {
             val saved = withContext(AppDispatchers.io) {
                 if (editing == null) {
-                    val id = app.db.insertWifi(item)
+                    val id = app.repo.addWifi(item)
                     item.copy(id = id)
                 } else {
-                    app.db.updateWifi(item)
+                    app.repo.updateWifi(item)
                     item
                 }
             }
@@ -221,12 +221,12 @@ class MockWifiFragment : Fragment(), MainFabHandler {
         popup.setOnMenuItemClickListener {
             when (it.itemId) {
                 1 -> viewLifecycleOwner.lifecycleScope.launch {
-                    withContext(AppDispatchers.io) { app.db.setWifiPinned(w.id, !w.pinned) }
+                    app.repo.setWifiPinned(w.id, !w.pinned)
                     reload()
                 }
                 2 -> showManualDialog(w)
                 3 -> viewLifecycleOwner.lifecycleScope.launch {
-                    withContext(AppDispatchers.io) { app.db.deleteWifi(w.id) }
+                    app.repo.deleteWifi(w.id)
                     reload()
                 }
             }
@@ -237,7 +237,7 @@ class MockWifiFragment : Fragment(), MainFabHandler {
 
     private fun reload() {
         viewLifecycleOwner.lifecycleScope.launch {
-            val list = withContext(AppDispatchers.io) { app.db.getAllWifis() }
+            val list = app.repo.wifis()
             if (isAdded) adapter.submitList(list)
         }
     }

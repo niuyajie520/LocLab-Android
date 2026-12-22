@@ -201,8 +201,8 @@ class MockLocationFragment : Fragment(), MainFabHandler {
         val q = binding.etSearch.text?.toString().orEmpty()
         viewLifecycleOwner.lifecycleScope.launch {
             val (list, target) = withContext(AppDispatchers.io) {
-                val all = app.db.getAllLocations(q)
-                val sel = app.db.getLocationById(app.prefs.selectedLocationId) ?: all.firstOrNull()
+                val all = app.repo.locations(q)
+                val sel = app.repo.location(app.prefs.selectedLocationId) ?: all.firstOrNull()
                 all to sel
             }
             val b = _binding ?: return@launch
@@ -254,7 +254,7 @@ class MockLocationFragment : Fragment(), MainFabHandler {
     private fun saveAndSelect(item: MockLocationItem) {
         viewLifecycleOwner.lifecycleScope.launch {
             val saved = withContext(AppDispatchers.io) {
-                val id = app.db.insertLocation(item, app.prefs.historySize)
+                val id = app.repo.addLocation(item)
                 item.copy(id = id)
             }
             if (!isAdded) return@launch
@@ -307,7 +307,7 @@ class MockLocationFragment : Fragment(), MainFabHandler {
 
     private fun reloadHistory(query: String) {
         viewLifecycleOwner.lifecycleScope.launch {
-            val list = withContext(AppDispatchers.io) { app.db.getAllLocations(query) }
+            val list = app.repo.locations(query)
             val b = _binding ?: return@launch
             adapter.submitList(list)
             b.emptyState.visibility = if (list.isEmpty()) View.VISIBLE else View.GONE
@@ -323,7 +323,7 @@ class MockLocationFragment : Fragment(), MainFabHandler {
         popup.setOnMenuItemClickListener { menuItem ->
             when (menuItem.itemId) {
                 1 -> viewLifecycleOwner.lifecycleScope.launch {
-                    withContext(AppDispatchers.io) { app.db.setLocationPinned(item.id, !item.pinned) }
+                    app.repo.setLocationPinned(item.id, !item.pinned)
                     reloadHistory(binding.etSearch.text?.toString().orEmpty())
                 }
                 2 -> startActivity(
@@ -332,8 +332,8 @@ class MockLocationFragment : Fragment(), MainFabHandler {
                 )
                 3 -> viewLifecycleOwner.lifecycleScope.launch {
                     val next = withContext(AppDispatchers.io) {
-                        app.db.deleteLocation(item.id)
-                        if (selectedTarget?.id == item.id) app.db.getAllLocations().firstOrNull() else selectedTarget
+                        app.repo.deleteLocation(item.id)
+                        if (selectedTarget?.id == item.id) app.repo.locations().firstOrNull() else selectedTarget
                     }
                     if (!isAdded) return@launch
                     if (selectedTarget?.id == item.id) {

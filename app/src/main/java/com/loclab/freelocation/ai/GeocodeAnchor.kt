@@ -1,7 +1,7 @@
 package com.loclab.freelocation.ai
 
 import com.loclab.freelocation.util.GeoMath
-import com.loclab.freelocation.util.OsmHelper
+import com.loclab.freelocation.util.GeocoderService
 
 /**
  * 门牌号地址的坐标多是地图服务沿道路「插值」估出来的：同一条路的 16 号可能被放到几公里外。
@@ -31,13 +31,13 @@ object GeocodeAnchor {
 
     /** 抽出「路名+门牌号」并去掉空格，用来比较两个地址是不是同一个门牌。 */
     fun streetNumberKey(s: String): String? {
-        val stripped = OsmHelper.extractChineseRegionPrefix(s)?.let { s.trim().removePrefix(it) } ?: s
+        val stripped = GeocoderService.extractChineseRegionPrefix(s)?.let { s.trim().removePrefix(it) } ?: s
         return STREET_NUMBER.find(stripped)?.value?.replace(Regex("""\s+"""), "")?.replace(Regex("""[－—]"""), "-")
     }
 
     /** 门牌所在道路的核心两个字："示范路16号"、"示范西路16号" → "示范"。 */
     fun roadCore(q: String): String? {
-        val stripped = OsmHelper.extractChineseRegionPrefix(q)?.let { q.trim().removePrefix(it) } ?: q.trim()
+        val stripped = GeocoderService.extractChineseRegionPrefix(q)?.let { q.trim().removePrefix(it) } ?: q.trim()
         val m = ROAD.find(stripped) ?: return null
         val name = m.groupValues[1]
         val core = if (name.length >= 2) name else name + m.groupValues[2]
@@ -54,7 +54,7 @@ object GeocodeAnchor {
             .filter { it.isNotEmpty() && !isAdminToken(it) }
         if (tokens.isEmpty()) return null
         val picked = tokens.firstOrNull { POI_WORD.containsMatchIn(it) } ?: tokens.maxByOrNull { it.length }!!
-        val stripped = OsmHelper.extractChineseRegionPrefix(picked)?.let { picked.removePrefix(it) } ?: picked
+        val stripped = GeocoderService.extractChineseRegionPrefix(picked)?.let { picked.removePrefix(it) } ?: picked
         val subject = stripped.trim()
         if (subject.length < 2 || isHouseNumberAddress(subject)) return null
         return subject
@@ -66,7 +66,7 @@ object GeocodeAnchor {
 
     /** "示例花园小区" → "示例花园"：比较候选名称时只看主体字样。 */
     fun subjectCore(subject: String): String {
-        val noRegion = OsmHelper.extractChineseRegionPrefix(subject)?.let { subject.removePrefix(it) } ?: subject
+        val noRegion = GeocoderService.extractChineseRegionPrefix(subject)?.let { subject.removePrefix(it) } ?: subject
         val core = noRegion.replace(POI_SUFFIX, "").trim()
         return if (core.length >= 2) core else noRegion.trim()
     }

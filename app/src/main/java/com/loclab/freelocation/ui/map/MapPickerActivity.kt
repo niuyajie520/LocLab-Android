@@ -13,7 +13,8 @@ import com.loclab.freelocation.R
 import com.loclab.freelocation.data.parser.CoordinateParser
 import com.loclab.freelocation.databinding.ActivityMapPickerBinding
 import com.loclab.freelocation.ui.SkinManager
-import com.loclab.freelocation.util.OsmHelper
+import com.loclab.freelocation.util.MapTileSources
+import com.loclab.freelocation.util.GeocoderService
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -35,7 +36,7 @@ class MapPickerActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         appliedSkin = SkinManager.applyToActivity(this)
         super.onCreate(savedInstanceState)
-        OsmHelper.ensureInitialized(this)
+        MapTileSources.ensureInitialized(this)
         binding = ActivityMapPickerBinding.inflate(layoutInflater)
         setContentView(binding.root)
         SkinManager.applySystemBarAppearance(this, appliedSkin)
@@ -52,14 +53,14 @@ class MapPickerActivity : AppCompatActivity() {
             currentLng = initLng
         }
 
-        OsmHelper.configureMap(this, binding.mapViewPicker, currentLat, currentLng)
-        binding.mapViewPicker.controller.setCenter(OsmHelper.wgs84ToMapGeoPoint(this, currentLat, currentLng))
+        MapTileSources.configureMap(this, binding.mapViewPicker, currentLat, currentLng)
+        binding.mapViewPicker.controller.setCenter(MapTileSources.wgs84ToMapGeoPoint(this, currentLat, currentLng))
         updateCoordsText()
 
         binding.mapViewPicker.addMapListener(object : MapListener {
             override fun onScroll(event: ScrollEvent?): Boolean {
                 if (suppressMapEvents) return true
-                val (wLat, wLng) = OsmHelper.mapGeoPointToWgs84(this@MapPickerActivity, binding.mapViewPicker.mapCenter)
+                val (wLat, wLng) = MapTileSources.mapGeoPointToWgs84(this@MapPickerActivity, binding.mapViewPicker.mapCenter)
                 currentLat = wLat
                 currentLng = wLng
                 updateCoordsText()
@@ -99,7 +100,7 @@ class MapPickerActivity : AppCompatActivity() {
             return
         }
         lifecycleScope.launch {
-            val found = OsmHelper.forwardGeocode(this@MapPickerActivity, q)
+            val found = GeocoderService.forwardGeocode(this@MapPickerActivity, q)
             if (found != null) moveMapTo(found.first, found.second)
             else Toast.makeText(this@MapPickerActivity, R.string.msg_import_parse_failed, Toast.LENGTH_SHORT).show()
         }
@@ -136,10 +137,10 @@ class MapPickerActivity : AppCompatActivity() {
                 val savedZoom = binding.mapViewPicker.zoomLevelDouble
                 suppressMapEvents = true
                 prefs.defaultMap = nextKey
-                OsmHelper.configureMap(this, binding.mapViewPicker, savedLat, savedLng)
+                MapTileSources.configureMap(this, binding.mapViewPicker, savedLat, savedLng)
                 binding.mapViewPicker.controller.setZoom(savedZoom)
                 binding.mapViewPicker.controller.setCenter(
-                    OsmHelper.wgs84ToMapGeoPoint(this, savedLat, savedLng)
+                    MapTileSources.wgs84ToMapGeoPoint(this, savedLat, savedLng)
                 )
                 currentLat = savedLat
                 currentLng = savedLng
@@ -152,19 +153,19 @@ class MapPickerActivity : AppCompatActivity() {
     }
 
     private fun moveMapTo(lat: Double, lng: Double) {
-        val prevKey = OsmHelper.resolveEffectiveMapKey(this, currentLat, currentLng)
-        val nextKey = OsmHelper.resolveEffectiveMapKey(this, lat, lng)
+        val prevKey = MapTileSources.resolveEffectiveMapKey(this, currentLat, currentLng)
+        val nextKey = MapTileSources.resolveEffectiveMapKey(this, lat, lng)
         currentLat = lat
         currentLng = lng
         if (nextKey != prevKey) {
             suppressMapEvents = true
             val savedZoom = binding.mapViewPicker.zoomLevelDouble
-            OsmHelper.configureMap(this, binding.mapViewPicker, lat, lng)
+            MapTileSources.configureMap(this, binding.mapViewPicker, lat, lng)
             binding.mapViewPicker.controller.setZoom(savedZoom)
-            binding.mapViewPicker.controller.setCenter(OsmHelper.wgs84ToMapGeoPoint(this, lat, lng))
+            binding.mapViewPicker.controller.setCenter(MapTileSources.wgs84ToMapGeoPoint(this, lat, lng))
             binding.mapViewPicker.post { suppressMapEvents = false }
         } else {
-            binding.mapViewPicker.controller.animateTo(OsmHelper.wgs84ToMapGeoPoint(this, lat, lng))
+            binding.mapViewPicker.controller.animateTo(MapTileSources.wgs84ToMapGeoPoint(this, lat, lng))
         }
         updateCoordsText()
         scheduleReverseGeocode()
@@ -180,7 +181,7 @@ class MapPickerActivity : AppCompatActivity() {
         val lng = currentLng
         geocodeJob = lifecycleScope.launch {
             delay(500L)
-            val res = OsmHelper.reverseGeocode(this@MapPickerActivity, lat, lng)
+            val res = GeocoderService.reverseGeocode(this@MapPickerActivity, lat, lng)
             if (res != null && !isDestroyed) {
                 currentAddress = res.first
                 binding.tvPickedAddress.text = res.first

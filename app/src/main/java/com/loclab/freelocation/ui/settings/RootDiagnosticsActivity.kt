@@ -58,7 +58,7 @@ class RootDiagnosticsActivity : AppCompatActivity() {
         lifecycleScope.launch {
             val (env, targetCount, grantStatus) = withContext(AppDispatchers.io) {
                 val e = RootShell.detectEnvironment()
-                val count = app.db.getTargetApps().size
+                val count = app.repo.targetApps().size
                 val grant = if (testGrant && e.hasRootAccess) {
                     val res = RootShell.grantAllAppOpsViaRoot(packageName)
                     if (res.isSuccess) "OK" else "Failed (${res.exitCode})"

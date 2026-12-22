@@ -11,7 +11,7 @@ import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import com.loclab.freelocation.R
 import com.loclab.freelocation.data.model.MockLocationItem
-import com.loclab.freelocation.util.OsmHelper
+import com.loclab.freelocation.util.GeocoderService
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import java.util.Locale
@@ -117,7 +117,7 @@ object CaptureLocationDialog {
             accuracy = loc.accuracy.takeIf { it > 0f } ?: 1.2f
         )
         scope.launch {
-            val geo = OsmHelper.reverseGeocode(context, loc.latitude, loc.longitude)
+            val geo = GeocoderService.reverseGeocode(context, loc.latitude, loc.longitude)
             val finalItem = if (geo != null) {
                 item.copy(
                     name = geo.first.ifBlank { fallbackName },

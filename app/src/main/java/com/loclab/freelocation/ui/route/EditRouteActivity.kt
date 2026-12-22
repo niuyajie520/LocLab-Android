@@ -17,7 +17,7 @@ import com.loclab.freelocation.databinding.ActivityEditRouteBinding
 import com.loclab.freelocation.ui.SkinManager
 import com.loclab.freelocation.ui.map.MapPickerActivity
 import com.loclab.freelocation.util.AppDispatchers
-import com.loclab.freelocation.util.OsmHelper
+import com.loclab.freelocation.util.MapTileSources
 import com.loclab.freelocation.util.OsrmRouteHelper
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -53,18 +53,18 @@ class EditRouteActivity : AppCompatActivity() {
         appliedSkin = SkinManager.applyToActivity(this)
         super.onCreate(savedInstanceState)
         app = LocLabApp.from(this)
-        OsmHelper.ensureInitialized(this)
+        MapTileSources.ensureInitialized(this)
         binding = ActivityEditRouteBinding.inflate(layoutInflater)
         setContentView(binding.root)
         SkinManager.applySystemBarAppearance(this, appliedSkin)
         binding.toolbar.setNavigationOnClickListener { finish() }
         SkinManager.styleToolbar(binding.toolbar)
 
-        OsmHelper.configureMap(this, binding.mapViewRoute)
+        MapTileSources.configureMap(this, binding.mapViewRoute)
 
         val routeId = intent.getLongExtra(EXTRA_ROUTE_ID, -1L)
         lifecycleScope.launch {
-            val route = withContext(AppDispatchers.io) { app.db.getRouteById(routeId) }
+            val route = app.repo.route(routeId)
             if (route == null) {
                 finish()
                 return@launch
@@ -76,7 +76,7 @@ class EditRouteActivity : AppCompatActivity() {
             binding.etSpeed.setText(String.format(Locale.US, "%.1f", route.speedMps))
             val first = waypoints.firstOrNull()
             if (first != null) {
-                OsmHelper.configureMap(this@EditRouteActivity, binding.mapViewRoute, first.latitude, first.longitude)
+                MapTileSources.configureMap(this@EditRouteActivity, binding.mapViewRoute, first.latitude, first.longitude)
             }
             renderRoute()
         }
@@ -148,7 +148,7 @@ class EditRouteActivity : AppCompatActivity() {
         markers.clear()
 
         if (waypoints.isEmpty()) return
-        val geoPoints = waypoints.map { OsmHelper.wgs84ToMapGeoPoint(this, it.latitude, it.longitude) }
+        val geoPoints = waypoints.map { MapTileSources.wgs84ToMapGeoPoint(this, it.latitude, it.longitude) }
         val line = Polyline(map).apply {
             setPoints(geoPoints)
             outlinePaint.color = SkinManager.resolveColor(this@EditRouteActivity, R.attr.loclabPrimary, R.color.colorPrimary)
@@ -197,7 +197,7 @@ class EditRouteActivity : AppCompatActivity() {
             waypoints = waypoints.toList()
         )
         lifecycleScope.launch {
-            withContext(AppDispatchers.io) { app.db.updateRoute(updated) }
+            app.repo.updateRoute(updated)
             Toast.makeText(this@EditRouteActivity, R.string.msg_saved, Toast.LENGTH_SHORT).show()
             finish()
         }

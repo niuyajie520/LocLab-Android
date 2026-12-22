@@ -150,8 +150,8 @@ class MockRouteFragment : Fragment(), MainFabHandler {
         val q = binding.etSearch.text?.toString().orEmpty()
         viewLifecycleOwner.lifecycleScope.launch {
             val (list, saved) = withContext(AppDispatchers.io) {
-                val all = app.db.getAllRoutes(q)
-                val sel = app.db.getRouteById(app.prefs.selectedRouteId) ?: all.firstOrNull()
+                val all = app.repo.routes(q)
+                val sel = app.repo.route(app.prefs.selectedRouteId) ?: all.firstOrNull()
                 all to sel
             }
             val b = _binding ?: return@launch
@@ -195,7 +195,7 @@ class MockRouteFragment : Fragment(), MainFabHandler {
 
     private fun saveAndSelectRoute(route: MockRouteItem) {
         viewLifecycleOwner.lifecycleScope.launch {
-            val id = withContext(AppDispatchers.io) { app.db.insertRoute(route) }
+            val id = app.repo.addRoute(route)
             if (!isAdded) return@launch
             selectRoute(route.copy(id = id))
             reloadRoutes(binding.etSearch.text?.toString().orEmpty())
@@ -355,7 +355,7 @@ class MockRouteFragment : Fragment(), MainFabHandler {
         popup.setOnMenuItemClickListener {
             when (it.itemId) {
                 1 -> viewLifecycleOwner.lifecycleScope.launch {
-                    withContext(AppDispatchers.io) { app.db.setRoutePinned(item.id, !item.pinned) }
+                    app.repo.setRoutePinned(item.id, !item.pinned)
                     reloadRoutes(binding.etSearch.text?.toString().orEmpty())
                 }
                 2 -> startActivity(
@@ -374,7 +374,7 @@ class MockRouteFragment : Fragment(), MainFabHandler {
                     }, getString(R.string.action_share)))
                 }
                 4 -> viewLifecycleOwner.lifecycleScope.launch {
-                    withContext(AppDispatchers.io) { app.db.deleteRoute(item.id) }
+                    app.repo.deleteRoute(item.id)
                     if (!isAdded) return@launch
                     if (selectedRoute?.id == item.id) selectedRoute = null
                     reloadRoutes(binding.etSearch.text?.toString().orEmpty())
@@ -388,7 +388,7 @@ class MockRouteFragment : Fragment(), MainFabHandler {
 
     private fun reloadRoutes(query: String) {
         viewLifecycleOwner.lifecycleScope.launch {
-            val list = withContext(AppDispatchers.io) { app.db.getAllRoutes(query) }
+            val list = app.repo.routes(query)
             val b = _binding ?: return@launch
             adapter.submitList(list)
             b.emptyRoutes.visibility = if (list.isEmpty()) View.VISIBLE else View.GONE

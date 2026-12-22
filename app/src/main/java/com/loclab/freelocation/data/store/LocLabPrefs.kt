@@ -26,6 +26,11 @@ class LocLabPrefs(context: Context) {
         get() = raw.getString(KEY_LANGUAGE, "auto") ?: "auto"
         set(value) = raw.edit().putString(KEY_LANGUAGE, value).apply()
 
+    /** 语言已交给 AppCompat 保存（2.0 迁移标记）。 */
+    var languageMigrated: Boolean
+        get() = raw.getBoolean(KEY_LANGUAGE_MIGRATED, false)
+        set(value) = raw.edit().putBoolean(KEY_LANGUAGE_MIGRATED, value).apply()
+
     var themeMode: String
         get() = raw.getString(KEY_THEME_MODE, "system") ?: "system"
         set(value) = raw.edit().putString(KEY_THEME_MODE, value).apply()
@@ -310,6 +315,7 @@ class LocLabPrefs(context: Context) {
         const val KEY_RUN_MODE = "run_mode"
         const val KEY_AUTH_REMEMBERED_NOROOT = "is_remember_auth_mock_loc_noroot"
         const val KEY_LANGUAGE = "default_language"
+        const val KEY_LANGUAGE_MIGRATED = "language_migrated_v2"
         const val KEY_THEME_MODE = "theme_mode"
         const val KEY_APP_SKIN = "app_skin"
         const val SKIN_CLASSIC = "classic"

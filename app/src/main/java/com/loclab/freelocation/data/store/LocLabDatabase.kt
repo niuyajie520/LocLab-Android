@@ -7,10 +7,7 @@ import android.database.sqlite.SQLiteOpenHelper
 import com.loclab.freelocation.data.model.MockLocationItem
 import com.loclab.freelocation.data.model.MockRouteItem
 import com.loclab.freelocation.data.model.MockWifiItem
-import com.loclab.freelocation.data.model.RoutePoint
 import com.loclab.freelocation.data.model.TargetAppItem
-import org.json.JSONArray
-import org.json.JSONObject
 
 class LocLabDatabase(context: Context) :
     SQLiteOpenHelper(context.applicationContext, DB_NAME, null, DB_VERSION) {
@@ -202,7 +199,7 @@ class LocLabDatabase(context: Context) :
             put("end_name", item.endName)
             put("end_lat", item.endLat)
             put("end_lng", item.endLng)
-            put("waypoints_json", encodeWaypoints(item.waypoints))
+            put("waypoints_json", BackupJsonCodec.encodeWaypoints(item.waypoints))
             put("speed_mps", item.speedMps)
             put("repeat_flag", if (item.repeat) 1 else 0)
             put("pinned", if (item.pinned) 1 else 0)
@@ -220,7 +217,7 @@ class LocLabDatabase(context: Context) :
             put("end_name", item.endName)
             put("end_lat", item.endLat)
             put("end_lng", item.endLng)
-            put("waypoints_json", encodeWaypoints(item.waypoints))
+            put("waypoints_json", BackupJsonCodec.encodeWaypoints(item.waypoints))
             put("speed_mps", item.speedMps)
             put("repeat_flag", if (item.repeat) 1 else 0)
             put("pinned", if (item.pinned) 1 else 0)
@@ -271,34 +268,12 @@ class LocLabDatabase(context: Context) :
         endName = c.getString(c.getColumnIndexOrThrow("end_name")),
         endLat = c.getDouble(c.getColumnIndexOrThrow("end_lat")),
         endLng = c.getDouble(c.getColumnIndexOrThrow("end_lng")),
-        waypoints = decodeWaypoints(c.getString(c.getColumnIndexOrThrow("waypoints_json"))),
+        waypoints = BackupJsonCodec.decodeWaypoints(c.getString(c.getColumnIndexOrThrow("waypoints_json"))),
         speedMps = c.getFloat(c.getColumnIndexOrThrow("speed_mps")),
         repeat = c.getInt(c.getColumnIndexOrThrow("repeat_flag")) == 1,
         pinned = c.getInt(c.getColumnIndexOrThrow("pinned")) == 1,
         createdAt = c.getLong(c.getColumnIndexOrThrow("created_at"))
     )
-
-    private fun encodeWaypoints(points: List<RoutePoint>): String {
-        val arr = JSONArray()
-        for (p in points) {
-            val obj = JSONObject().put("lat", p.latitude).put("lng", p.longitude)
-            if (p.altitude != 0.0) obj.put("alt", p.altitude)
-            if (p.speedFactor != 1f) obj.put("v", p.speedFactor.toDouble())
-            arr.put(obj)
-        }
-        return arr.toString()
-    }
-
-    private fun decodeWaypoints(json: String?): List<RoutePoint> {
-        if (json.isNullOrBlank()) return emptyList()
-        return runCatching {
-            val arr = JSONArray(json)
-            (0 until arr.length()).map { i ->
-                val o = arr.getJSONObject(i)
-                RoutePoint(o.getDouble("lat"), o.getDouble("lng"), o.optDouble("alt", 0.0), o.optDouble("v", 1.0).toFloat())
-            }
-        }.getOrDefault(emptyList())
-    }
 
     // ---- WiFi ----
 
@@ -438,145 +413,44 @@ class LocLabDatabase(context: Context) :
             if (c.moveToFirst()) c.getInt(0) else 0
         }
 
-    // ---- Backup Export / Import ----
+    // ---- Backup ----
 
-    fun exportAllToJson(): String {
-        val root = JSONObject()
-        root.put("format", "loclab-backup-v1")
-        root.put("exportedAt", System.currentTimeMillis())
-
-        val locs = JSONArray()
-        getAllLocations().forEach { l ->
-            locs.put(
-                JSONObject()
-                    .put("name", l.name)
-                    .put("address", l.address)
-                    .put("city", l.city)
-                    .put("country", l.country)
-                    .put("lat", l.latitude)
-                    .put("lng", l.longitude)
-                    .put("alt", l.altitude)
-                    .put("accuracy", l.accuracy.toDouble())
-                    .put("pinned", l.pinned)
-            )
+    /** 备份用：一次读出全部用户数据（同一个读事务里，保证前后一致）。 */
+    fun readBackupBundle(): BackupBundle {
+        val db = readableDatabase
+        db.beginTransactionNonExclusive()
+        try {
+            return BackupBundle(
+                locations = getAllLocations(),
+                routes = getAllRoutes(),
+                wifis = getAllWifis(),
+                targetApps = getTargetApps()
+            ).also { db.setTransactionSuccessful() }
+        } finally {
+            db.endTransaction()
         }
-        root.put("locations", locs)
-
-        val routes = JSONArray()
-        getAllRoutes().forEach { r ->
-            routes.put(
-                JSONObject()
-                    .put("name", r.name)
-                    .put("startName", r.startName)
-                    .put("startLat", r.startLat)
-                    .put("startLng", r.startLng)
-                    .put("endName", r.endName)
-                    .put("endLat", r.endLat)
-                    .put("endLng", r.endLng)
-                    .put("speedMps", r.speedMps.toDouble())
-                    .put("repeat", r.repeat)
-                    .put("pinned", r.pinned)
-                    .put("waypoints", JSONArray(encodeWaypoints(r.waypoints)))
-            )
-        }
-        root.put("routes", routes)
-
-        val wifis = JSONArray()
-        getAllWifis().forEach { w ->
-            wifis.put(
-                JSONObject()
-                    .put("ssid", w.ssid)
-                    .put("bssid", w.bssid)
-                    .put("frequency", w.frequency)
-                    .put("level", w.level)
-                    .put("capabilities", w.capabilities)
-                    .put("pinned", w.pinned)
-            )
-        }
-        root.put("wifis", wifis)
-
-        val apps = JSONArray()
-        getTargetApps().forEach { a ->
-            apps.put(JSONObject().put("packageName", a.packageName).put("appName", a.appName))
-        }
-        root.put("targetApps", apps)
-
-        return root.toString(2)
     }
 
-    fun importAllFromJson(json: String, maxHistory: Int = 100): Int {
-        val root = JSONObject(json)
-        var count = 0
-        root.optJSONArray("locations")?.let { arr ->
-            for (i in 0 until arr.length()) {
-                val o = arr.getJSONObject(i)
-                insertLocation(
-                    MockLocationItem(
-                        name = o.optString("name", "Imported"),
-                        address = o.optString("address", ""),
-                        city = o.optString("city", ""),
-                        country = o.optString("country", ""),
-                        latitude = o.getDouble("lat"),
-                        longitude = o.getDouble("lng"),
-                        altitude = o.optDouble("alt", 0.0),
-                        accuracy = o.optDouble("accuracy", 1.2).toFloat(),
-                        pinned = o.optBoolean("pinned", false)
-                    ),
-                    maxHistory
-                )
-                count++
+    /** 把（已去重的）备份写进数据库，单个事务，返回写入条数。目标 App 是追加，不会清掉已有的。 */
+    fun insertBundle(bundle: BackupBundle, maxHistory: Int): Int {
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            bundle.locations.forEach { insertLocation(it, maxHistory) }
+            bundle.routes.forEach { insertRoute(it) }
+            bundle.wifis.forEach { insertWifi(it) }
+            bundle.targetApps.forEach { app ->
+                val cv = ContentValues().apply {
+                    put("package_name", app.packageName)
+                    put("app_name", app.appName)
+                }
+                db.insertWithOnConflict(TBL_TARGET_APPS, null, cv, SQLiteDatabase.CONFLICT_IGNORE)
             }
+            db.setTransactionSuccessful()
+            return bundle.size
+        } finally {
+            db.endTransaction()
         }
-        root.optJSONArray("routes")?.let { arr ->
-            for (i in 0 until arr.length()) {
-                val o = arr.getJSONObject(i)
-                insertRoute(
-                    MockRouteItem(
-                        name = o.optString("name", "Imported Route"),
-                        startName = o.optString("startName", "Start"),
-                        startLat = o.getDouble("startLat"),
-                        startLng = o.getDouble("startLng"),
-                        endName = o.optString("endName", "End"),
-                        endLat = o.getDouble("endLat"),
-                        endLng = o.getDouble("endLng"),
-                        waypoints = decodeWaypoints(o.optJSONArray("waypoints")?.toString()),
-                        speedMps = o.optDouble("speedMps", 5.0).toFloat(),
-                        repeat = o.optBoolean("repeat", false),
-                        pinned = o.optBoolean("pinned", false)
-                    )
-                )
-                count++
-            }
-        }
-        root.optJSONArray("wifis")?.let { arr ->
-            for (i in 0 until arr.length()) {
-                val o = arr.getJSONObject(i)
-                insertWifi(
-                    MockWifiItem(
-                        ssid = o.getString("ssid"),
-                        bssid = o.getString("bssid"),
-                        frequency = o.optInt("frequency", 2437),
-                        level = o.optInt("level", -55),
-                        capabilities = o.optString("capabilities", "[WPA2-PSK-CCMP][ESS]"),
-                        pinned = o.optBoolean("pinned", false)
-                    )
-                )
-                count++
-            }
-        }
-        root.optJSONArray("targetApps")?.let { arr ->
-            val list = mutableListOf<TargetAppItem>()
-            for (i in 0 until arr.length()) {
-                val o = arr.getJSONObject(i)
-                list += TargetAppItem(
-                    packageName = o.getString("packageName"),
-                    appName = o.optString("appName", o.getString("packageName"))
-                )
-                count++
-            }
-            if (list.isNotEmpty()) replaceTargetApps(list)
-        }
-        return count
     }
 
     companion object {

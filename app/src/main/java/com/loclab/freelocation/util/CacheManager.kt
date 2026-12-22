@@ -3,6 +3,7 @@ package com.loclab.freelocation.util
 import android.content.Context
 import com.loclab.freelocation.LocLabApp
 import com.loclab.freelocation.xposed.LocLabXposedStatus
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.Locale
 
@@ -25,8 +26,9 @@ object CacheManager {
     private const val OSM_DIR_NAME = "osmdroid"
     private const val LOGS_DIR_NAME = "logs"
 
+    /** 统计各类缓存占用（遍历目录、查数据库），在 IO 线程执行。 */
     @Suppress("DEPRECATION")
-    fun measure(context: Context): CacheStats {
+    suspend fun measure(context: Context): CacheStats = withContext(AppDispatchers.io) {
         val appCtx = context.applicationContext
         val app = LocLabApp.from(appCtx)
         val osmDir = File(appCtx.cacheDir, OSM_DIR_NAME)
@@ -39,8 +41,8 @@ object CacheManager {
         }
         appCtx.externalCacheDir?.let { ext -> otherCacheBytes += dirSize(ext) }
 
-        val historyCount = runCatching { app.db.countHistoryItems() }.getOrDefault(0)
-        var traceCount = runCatching { app.db.countTargetApps() }.getOrDefault(0)
+        val historyCount = runCatching { app.repo.countHistoryItems() }.getOrDefault(0)
+        var traceCount = runCatching { app.repo.countTargetApps() }.getOrDefault(0)
         if (!app.prefs.lastActiveKind.isNullOrBlank()) traceCount++
         if (app.prefs.dailyStepsCount > 0L) traceCount++
         val bridgeHasData = runCatching {
@@ -53,7 +55,7 @@ object CacheManager {
         }.getOrDefault(false)
         if (bridgeHasData) traceCount++
 
-        return CacheStats(
+        CacheStats(
             mapTilesBytes = mapBytes,
             logsAndTempBytes = logsBytes + otherCacheBytes,
             historyCount = historyCount,
@@ -61,13 +63,14 @@ object CacheManager {
         )
     }
 
-    fun clear(context: Context, categories: Set<CacheCategory>): Int {
+    /** 按勾选的类别清理，返回清理了几类；在 IO 线程执行。 */
+    suspend fun clear(context: Context, categories: Set<CacheCategory>): Int = withContext(AppDispatchers.io) {
         val appCtx = context.applicationContext
         val app = LocLabApp.from(appCtx)
         var cleared = 0
 
         if (CacheCategory.MAP_TILES in categories) {
-            OsmHelper.trimMemory()
+            MapTileSources.trimMemory()
             runCatching {
                 val osmDir = File(appCtx.cacheDir, OSM_DIR_NAME)
                 if (osmDir.exists()) osmDir.deleteRecursively()
@@ -88,7 +91,7 @@ object CacheManager {
         }
 
         if (CacheCategory.SAVED_HISTORY in categories) {
-            runCatching { app.db.clearHistoryAll() }
+            runCatching { app.repo.clearHistory() }
             app.prefs.clearSelectionIds()
             cleared++
         }
@@ -98,7 +101,7 @@ object CacheManager {
             cleared++
         }
 
-        return cleared
+        cleared
     }
 
     fun dirSize(file: File): Long {

@@ -271,7 +271,7 @@
     <string name="msg_copied">已复制</string>
     <string name="msg_env_cleaned">已重置</string>
     <string name="msg_export_ok">已导出</string>
-    <string name="msg_import_backup_ok">已恢复 %1$d 项</string>
+    <string name="msg_import_backup_result">新增 %1$d 项，已存在跳过 %2$d 项</string>
     <string name="msg_deleted">已删除</string>
     <string name="msg_select_target_first">请先选择位置</string>
     <string name="msg_mode_switched">模式：%1$s</string>

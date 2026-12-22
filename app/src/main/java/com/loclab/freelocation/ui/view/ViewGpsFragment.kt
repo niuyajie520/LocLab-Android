@@ -15,7 +15,7 @@ import com.loclab.freelocation.R
 import com.loclab.freelocation.databinding.FragmentViewGpsBinding
 import com.loclab.freelocation.ui.MainFabHandler
 import com.loclab.freelocation.ui.SkinManager
-import com.loclab.freelocation.util.OsmHelper
+import com.loclab.freelocation.util.MapTileSources
 import org.osmdroid.views.overlay.Marker
 import java.util.Locale
 
@@ -27,14 +27,14 @@ class ViewGpsFragment : Fragment(), MainFabHandler {
     private var lastMapKey: String? = null
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
-        OsmHelper.ensureInitialized(requireContext())
+        MapTileSources.ensureInitialized(requireContext())
         _binding = FragmentViewGpsBinding.inflate(inflater, container, false)
         return binding.root
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
-        lastMapKey = OsmHelper.resolveEffectiveMapKey(requireContext())
-        OsmHelper.configureMap(requireContext(), binding.mapViewGps)
+        lastMapKey = MapTileSources.resolveEffectiveMapKey(requireContext())
+        MapTileSources.configureMap(requireContext(), binding.mapViewGps)
         refreshGps()
     }
 
@@ -72,11 +72,11 @@ class ViewGpsFragment : Fragment(), MainFabHandler {
         b.tvSpeed.text = String.format(Locale.US, "%.1f", speed)
         b.tvBearing.text = String.format(Locale.US, "%.1f", bearing)
 
-        val gp = OsmHelper.wgs84ToMapGeoPoint(requireContext(), lat, lng)
-        val desiredKey = OsmHelper.resolveEffectiveMapKey(requireContext(), lat, lng)
+        val gp = MapTileSources.wgs84ToMapGeoPoint(requireContext(), lat, lng)
+        val desiredKey = MapTileSources.resolveEffectiveMapKey(requireContext(), lat, lng)
         if (desiredKey != lastMapKey) {
             lastMapKey = desiredKey
-            OsmHelper.configureMap(requireContext(), b.mapViewGps, lat, lng)
+            MapTileSources.configureMap(requireContext(), b.mapViewGps, lat, lng)
         }
         b.mapViewGps.controller.setCenter(gp)
         val m = marker ?: Marker(b.mapViewGps).also {

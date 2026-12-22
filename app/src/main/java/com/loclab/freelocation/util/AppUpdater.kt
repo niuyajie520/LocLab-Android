@@ -220,7 +220,7 @@ object AppUpdater {
      * 返回 true 表示已交给 root 安装（成功后本进程会被系统结束）。
      */
     fun installWithRoot(context: Context, apk: File): Boolean {
-        val su = RootShell.findSuBinary() ?: return false
+        if (RootShell.findSuBinary() == null) return false
         val pkg = context.packageName
         // 覆盖安装会杀掉本进程，su 的管道随之断开：结果先写文件，成功后先重开 App，最后才回传输出，
         // 避免 root shell 往断开的管道写字被 SIGPIPE 结束、导致「装完自动重开」没执行。
@@ -228,7 +228,7 @@ object AppUpdater {
         val cmd = "pm install -r -S ${apk.length()} >$log 2>&1; " +
             "if grep -q Success $log; then am start -n $pkg/.ui.MainActivity >/dev/null 2>&1; fi; " +
             "cat $log; rm -f $log"
-        val process = ProcessBuilder(su, "-c", cmd).redirectErrorStream(true).start()
+        val process = ProcessBuilder(*RootShell.rootArgv(cmd)).redirectErrorStream(true).start()
         return try {
             process.outputStream.use { os -> apk.inputStream().use { it.copyTo(os) } }
             val finished = process.waitFor(90, TimeUnit.SECONDS)

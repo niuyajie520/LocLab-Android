@@ -57,7 +57,7 @@ class MainActivity : AppCompatActivity(), NavigationView.OnNavigationItemSelecte
             lifecycleScope.launch {
                 val res = withContext(AppDispatchers.io) {
                     runCatching {
-                        val json = app.db.exportAllToJson()
+                        val json = app.repo.exportJson()
                         contentResolver.openOutputStream(uri)?.use { it.write(json.toByteArray(Charsets.UTF_8)) }
                     }
                 }
