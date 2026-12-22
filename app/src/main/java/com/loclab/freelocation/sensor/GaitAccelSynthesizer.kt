@@ -1,7 +1,6 @@
 package com.loclab.freelocation.sensor
 
-import kotlin.math.PI
-import kotlin.math.sin
+import com.loclab.freelocation.run.GaitWaveform
 
 /** 手机怎么拿：决定步态的上下/前后/左右分量落在哪几个轴上。 */
 enum class DeviceCarryPose(val id: String) {
@@ -35,7 +34,6 @@ object GaitAccelSynthesizer {
 
     const val GRAVITY = 9.80665f
     const val STATIONARY_THRESHOLD_MPS = 0.25f
-    private const val TWO_PI = (2.0 * PI).toFloat()
 
     /** 速度（m/s）→ 步频（Hz），静止返回 0。 */
     fun stepCadenceHz(speedMps: Float): Float {
@@ -47,49 +45,17 @@ object GaitAccelSynthesizer {
         }
     }
 
-    private fun intensity(speedMps: Float): Float = when {
-        speedMps <= 1.8f -> 0.85f + (speedMps - 0.25f) * 0.7f // ~0.85..1.95 m/s²
-        speedMps <= 3.5f -> 1.95f + (speedMps - 1.8f) * 1.4f // ~1.95..4.35 m/s²
-        else -> (4.35f + (speedMps - 3.5f) * 0.8f).coerceAtMost(7.5f) // ~4.35..7.5 m/s²
-    }
-
-    private fun phaseOf(cadence: Float, timestampMs: Long): Float {
-        // 取 2^20 ms（约 17 分钟）的余数保证 Float 精度，跨界时相位跳一次，人感觉不到
-        val tSec = ((timestampMs and 0xFFFFFL) / 1000.0).toFloat()
-        return TWO_PI * cadence * tSec
-    }
-
     /**
      * 把步态的线性加速度叠加到 [values]（至少 3 个元素）上。静止或参数不对时不改，返回 false。
-     * 零分配，供 SensorEvent Hook 使用。
+     * 波形来自 [GaitWaveform]（和校园跑同一套内置步行 / 跑步曲线）；这里没有会话，
+     * 相位按时间戳 × 步频推，取 2^20 ms（约 17 分钟）的余数保证精度。零分配。
      */
     fun addGaitInto(values: FloatArray, speedMps: Float, timestampMs: Long, pose: DeviceCarryPose): Boolean {
         if (values.size < 3) return false
         val cadence = stepCadenceHz(speedMps)
         if (cadence <= 0f) return false
-        val phase = phaseOf(cadence, timestampMs)
-        val k = intensity(speedMps)
-        // 脚跟着地：基频 + 二次谐波的上下颠簸；前后的制动/推进；半步频的左右摆
-        val vert = k * (sin(phase) + 0.35f * sin(2f * phase + 0.6f))
-        val fwd = k * 0.42f * sin(phase + 1.15f)
-        val lat = k * 0.28f * sin(0.5f * phase + 0.2f)
-        when (pose) {
-            DeviceCarryPose.HANDHELD_PORTRAIT -> {
-                values[0] += lat
-                values[1] += vert * 0.88f
-                values[2] += fwd * 0.78f + vert * 0.28f
-            }
-            DeviceCarryPose.POCKET_VERTICAL -> {
-                values[0] += lat * 1.1f
-                values[1] -= vert
-                values[2] += fwd * 0.9f
-            }
-            DeviceCarryPose.FLAT_TABLE -> {
-                values[0] += lat
-                values[1] += fwd
-                values[2] += vert
-            }
-        }
+        val stepsFloat = ((timestampMs and 0xFFFFFL) / 1000.0) * cadence
+        GaitWaveform.addInto(values, stepsFloat, speedMps.toDouble(), 1.0, null, pose)
         return true
     }
 
