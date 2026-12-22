@@ -28,6 +28,7 @@ import com.loclab.freelocation.ui.home.MockLocationFragment
 import com.loclab.freelocation.ui.route.MockRouteFragment
 import com.loclab.freelocation.ui.settings.RootDiagnosticsActivity
 import com.loclab.freelocation.ui.settings.SettingsActivity
+import com.loclab.freelocation.ui.settings.SetupGuideActivity
 import com.loclab.freelocation.ui.targeted.MockTargetedFragment
 import com.loclab.freelocation.ui.view.ViewCellFragment
 import com.loclab.freelocation.ui.view.ViewGpsFragment
@@ -108,6 +109,8 @@ class MainActivity : AppCompatActivity(), NavigationView.OnNavigationItemSelecte
 
         if (savedInstanceState == null) {
             selectPage(navFromIntent(intent) ?: R.id.nav_mock_location)
+            // 第一次打开：先走一遍设置向导，把权限、模拟位置、LSPosed 作用域一次配好
+            if (!app.prefs.setupGuideDone) SetupGuideActivity.open(this)
         } else {
             currentNavId = savedInstanceState.getInt(STATE_NAV_ID, R.id.nav_mock_location)
             updateHeaderAndFab(currentNavId)
@@ -150,6 +153,10 @@ class MainActivity : AppCompatActivity(), NavigationView.OnNavigationItemSelecte
             }
             R.id.action_root_diagnostics -> {
                 startActivity(Intent(this, RootDiagnosticsActivity::class.java))
+                true
+            }
+            R.id.action_setup_guide -> {
+                SetupGuideActivity.open(this)
                 true
             }
             R.id.action_settings -> {

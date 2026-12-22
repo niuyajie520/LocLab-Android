@@ -182,6 +182,11 @@ class LocLabPrefs(context: Context) {
         get() = raw.getBoolean(KEY_USAGE_ACCESS_ASKED, false)
         set(value) = raw.edit().putBoolean(KEY_USAGE_ACCESS_ASKED, value).apply()
 
+    /** 设置向导是否看过（首次启动自动弹一次）。 */
+    var setupGuideDone: Boolean
+        get() = raw.getBoolean(KEY_SETUP_GUIDE_DONE, false)
+        set(value) = raw.edit().putBoolean(KEY_SETUP_GUIDE_DONE, value).apply()
+
     var batteryTipShown: Boolean
         get() = raw.getBoolean(KEY_BATTERY_TIP_SHOWN, false)
         set(value) = raw.edit().putBoolean(KEY_BATTERY_TIP_SHOWN, value).apply()
@@ -327,5 +332,6 @@ class LocLabPrefs(context: Context) {
         const val KEY_LAST_ACTIVE_ROUTE_ID = "last_active_route_id"
         const val KEY_DAILY_STEPS_COUNT = "daily_steps_count"
         const val KEY_DAILY_STEPS_DAY = "daily_steps_day"
+        const val KEY_SETUP_GUIDE_DONE = "setup_guide_done"
     }
 }

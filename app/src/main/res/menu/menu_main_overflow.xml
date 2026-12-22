@@ -11,6 +11,10 @@
         android:title="@string/title_ai_assistant"
         app:showAsAction="ifRoom" />
     <item
+        android:id="@+id/action_setup_guide"
+        android:title="@string/title_setup_guide"
+        app:showAsAction="never" />
+    <item
         android:id="@+id/action_root_diagnostics"
         android:title="@string/menu_root_diagnostics"
         app:showAsAction="never" />

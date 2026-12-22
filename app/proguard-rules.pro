@@ -15,6 +15,8 @@
 -keep class com.loclab.freelocation.engine.MockLocationService { *; }
 -keep class com.loclab.freelocation.engine.JoystickOverlayService { *; }
 -keep class com.loclab.freelocation.engine.LocLabTileService { *; }
+# Root 下经 app_process 按类名启动，写 LSPosed 作用域
+-keep class com.loclab.freelocation.engine.ScopeDbWriter { public static void main(java.lang.String[]); }
 -keep class com.loclab.freelocation.ui.settings.SettingsFragment { *; }
 
 # osmdroid reflection safety

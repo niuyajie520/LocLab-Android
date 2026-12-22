@@ -3,6 +3,8 @@ package com.loclab.freelocation.engine
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteException
+import android.os.Process
+import com.loclab.freelocation.R
 import java.io.File
 import java.util.concurrent.TimeUnit
 
@@ -22,13 +24,20 @@ object LsposedScope {
      * Returns the hooked app packages for [context]'s module, or null when the scope cannot be
      * read (no root, no LSPosed database, unexpected schema).
      */
-    fun readHookedApps(context: Context): Set<String>? {
+    fun readHookedApps(context: Context): Set<String>? =
+        readScope(context)?.let { it - IGNORED - context.packageName }
+
+    /**
+     * 原样读出本模块的作用域（含 "system" 即系统框架、含自身）。读不到（无 root、没装 LSPosed、表结构不同）返回 null；
+     * 模块没登记或作用域为空时返回空集合。
+     */
+    fun readScope(context: Context): Set<String>? {
         val selfPkg = context.packageName
         val copy = File(context.cacheDir, "lspd_scope_${System.nanoTime()}.db")
         return try {
             if (!copyDatabaseViaRoot(copy)) return null
             val db = SQLiteDatabase.openDatabase(copy.path, null, SQLiteDatabase.OPEN_READONLY)
-            val apps = db.use {
+            db.use {
                 val sqlEnabled = "SELECT s.app_pkg_name FROM scope s JOIN modules m ON m.mid = s.mid " +
                     "WHERE m.module_pkg_name = ? AND m.enabled = 1"
                 val sqlAll = "SELECT s.app_pkg_name FROM scope s JOIN modules m ON m.mid = s.mid " +
@@ -42,7 +51,6 @@ object LsposedScope {
                     buildSet { while (c.moveToNext()) c.getString(0)?.let(::add) }
                 }
             }
-            apps - IGNORED - selfPkg
         } catch (_: Exception) {
             null
         } finally {
@@ -52,6 +60,74 @@ object LsposedScope {
             File(copy.path + "-shm").delete()
         }
     }
+
+    /** Vector 自带的命令行（LSPosed 部分分支也放在 /data/adb/lspd/cli）。需要 root，找不到返回 null。 */
+    fun findCli(): String? {
+        val candidates = listOf(CLI_VECTOR, CLI_LSPD)
+        val res = RootShell.execRoot(
+            candidates.joinToString("; ") { "test -f $it && echo $it" } + "; true",
+            timeoutSec = 5
+        )
+        if (!res.isSuccess) return null
+        return res.stdout.lineSequence().map { it.trim() }.firstOrNull { it in candidates }
+    }
+
+    /**
+     * 推荐作用域：manifest 里 xposedscope 列出的 App 中本机已安装的，加上系统框架和 LocLab 自己。
+     * LSPosed 数据库里系统框架记作 "system"，manifest 里写的是 "android"。
+     */
+    fun recommendedScope(context: Context): List<String> {
+        val pm = context.packageManager
+        val declared = context.resources.getStringArray(R.array.xposed_scope).toList()
+        val apps = declared.filter { it != "android" }.filter { pkg ->
+            runCatching { pm.getPackageInfo(pkg, 0) }.isSuccess
+        }
+        return listOf(SYSTEM_SCOPE, context.packageName) + apps
+    }
+
+    /** [needsReboot]：LSPosed 直写数据库的路径守护进程有缓存，连普通 App 的作用域也要重启才生效。 */
+    data class SetupResult(val ok: Boolean, val added: List<String>, val viaCli: Boolean, val message: String) {
+        val needsReboot: Boolean get() = !viaCli
+    }
+
+    /** LSPosed/Vector 的数据库在不在（需要 root）。 */
+    fun hasConfigDb(): Boolean =
+        RootShell.execRoot("test -f $CONFIG_DB && echo yes || echo no", timeoutSec = 5).stdout.trim() == "yes"
+
+    /**
+     * 用 root 启用模块并把推荐作用域追加进去（已有的作用域保留不动）：
+     * - Vector 等带命令行的：走官方命令行，守护进程立即生效（系统框架仍需重启）；
+     * - 官方 LSPosed 等没有命令行的：以 root 经 app_process 跑 [ScopeDbWriter]，在线数据库上用 SQLite 事务追加，重启后生效。
+     */
+    fun applyRecommended(context: Context): SetupResult {
+        val user = Process.myUid() / 100000
+        val pkg = context.packageName
+        val scope = recommendedScope(context)
+        val cli = findCli()
+        val res = if (cli != null) {
+            val args = scope.joinToString(" ") { "'$it/$user'" }
+            RootShell.execRoot("'$cli' modules enable '$pkg' 2>&1; '$cli' scope add '$pkg' $args 2>&1", timeoutSec = 30)
+        } else {
+            val apk = context.applicationInfo.sourceDir
+            val args = scope.joinToString(" ") { "'$it'" }
+            RootShell.execRoot(
+                "CLASSPATH='$apk' app_process /system/bin ${ScopeDbWriter::class.java.name} " +
+                    "'$CONFIG_DB' '$pkg' '$apk' $user $args 2>&1",
+                timeoutSec = 30
+            )
+        }
+        val after = readScope(context)
+        val ok = after != null && SYSTEM_SCOPE in after
+        val msg = (res.stdout + "\n" + res.stderr).trim()
+        return SetupResult(ok, scope, cli != null, msg)
+    }
+
+    /** 重启手机让系统框架作用域生效。 */
+    fun rebootViaRoot(): ShellResult = RootShell.execRoot("svc power reboot || reboot", timeoutSec = 10)
+
+    const val SYSTEM_SCOPE = "system"
+    private const val CLI_VECTOR = "/data/adb/modules/zygisk_vector/cli"
+    private const val CLI_LSPD = "/data/adb/lspd/cli"
 
     /** Streams the database (and optional WAL/SHM sidecars) through `su -c cat` so our process owns the copy. */
     private fun copyDatabaseViaRoot(dest: File): Boolean {

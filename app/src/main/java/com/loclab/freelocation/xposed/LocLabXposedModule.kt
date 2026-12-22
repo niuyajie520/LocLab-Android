@@ -149,6 +149,20 @@ class LocLabXposedModule : IXposedHookLoadPackage {
         }
     }
 
+    /**
+     * 让 App 能知道系统框架有没有被注入：App 查询一个不存在的定位源 [LocLabXposedStatus.PROBE_PROVIDER]，
+     * 原生 system_server 一定回 false，只有装上了本钩子才回 true。其他 App 不会查这个名字，不影响它们。
+     */
+    private fun installSystemHookProbe(lmsCls: Class<*>) {
+        val probe = object : XC_MethodHook() {
+            override fun beforeHookedMethod(param: MethodHookParam) {
+                if (param.args.firstOrNull() == LocLabXposedStatus.PROBE_PROVIDER) param.setResult(true)
+            }
+        }
+        runCatching { XposedBridge.hookAllMethods(lmsCls, "isProviderEnabledForUser", probe) }
+        runCatching { XposedBridge.hookAllMethods(lmsCls, "isProviderEnabled", probe) }
+    }
+
     private fun extractCallingPkg(args: Array<Any?>?): String? {
         args ?: return null
         for (arg in args) {
@@ -171,6 +185,7 @@ class LocLabXposedModule : IXposedHookLoadPackage {
     private fun installSystemServerHooks(cl: ClassLoader) {
         val lmsCls = XposedHelpers.findClassIfExists("com.android.server.location.LocationManagerService", cl)
         if (lmsCls != null) {
+            installSystemHookProbe(lmsCls)
             val lastLocHook = object : XC_MethodHook() {
                 override fun afterHookedMethod(param: MethodHookParam) {
                     val cfg = readRawConfig()

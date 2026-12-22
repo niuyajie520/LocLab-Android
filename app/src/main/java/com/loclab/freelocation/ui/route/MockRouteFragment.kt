@@ -22,6 +22,7 @@ import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 import com.loclab.freelocation.LocLabApp
 import com.loclab.freelocation.R
+import com.loclab.freelocation.ui.settings.SetupGuideActivity
 import com.loclab.freelocation.data.model.MockRouteItem
 import com.loclab.freelocation.data.model.RunMode
 import com.loclab.freelocation.data.parser.CoordinateParser
@@ -309,12 +310,15 @@ class MockRouteFragment : Fragment(), MainFabHandler {
         selectedRoute = selectedRoute?.copy(speedMps = clamped)
     }
 
-    private fun startCurrentRoute() {
+    private fun startCurrentRoute(hookChecked: Boolean = false) {
         val sl = startLat; val sg = startLng; val el = endLat; val eg = endLng
         if (sl == null || sg == null || el == null || eg == null) {
             Toast.makeText(requireContext(), R.string.msg_route_pick_both, Toast.LENGTH_SHORT).show()
             return
         }
+        if (!hookChecked &&
+            SetupGuideActivity.warnIfSystemHookMissing(requireActivity()) { startCurrentRoute(hookChecked = true) }
+        ) return
         val mode = app.prefs.runMode ?: RunMode.NOROOT
         if (mode == RunMode.NOROOT && !NoRootMockEngine.isMockLocationPermitted(requireContext())) {
             AlertDialog.Builder(requireContext())

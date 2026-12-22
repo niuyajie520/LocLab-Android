@@ -27,6 +27,7 @@ import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.loclab.freelocation.LocLabApp
 import com.loclab.freelocation.R
+import com.loclab.freelocation.ui.settings.SetupGuideActivity
 import com.loclab.freelocation.data.model.MockLocationItem
 import com.loclab.freelocation.data.model.RunMode
 import com.loclab.freelocation.data.parser.CoordinateParser
@@ -266,6 +267,12 @@ class MockLocationFragment : Fragment(), MainFabHandler {
         selectedTarget = item
         app.prefs.selectedLocationId = item.id
         renderTarget(item)
+        // 正在模拟单点时换地点：直接热切换过去，不用先停止再开始（停掉的空档里高德等会先拿到真实位置）
+        val snap = app.controller.snapshot.value
+        if (snap.isMockingLocation && !snap.isMockingRoute) {
+            app.controller.startSingleLocation(item)
+            Toast.makeText(requireContext(), getString(R.string.msg_switched_to, item.name), Toast.LENGTH_SHORT).show()
+        }
     }
 
     private fun renderTarget(item: MockLocationItem?) {
@@ -363,9 +370,14 @@ class MockLocationFragment : Fragment(), MainFabHandler {
         continueStartFlow()
     }
 
-    private fun continueStartFlow() {
+    private fun continueStartFlow(hookChecked: Boolean = false) {
         val target = selectedTarget ?: return
         val mode = app.prefs.runMode ?: RunMode.NOROOT
+
+        // LSPosed/Vector 认到了模块但系统框架没注入（作用域被清空等）：高德这类 App 会继续显示真实位置，先提醒
+        if (!hookChecked &&
+            SetupGuideActivity.warnIfSystemHookMissing(requireActivity()) { continueStartFlow(hookChecked = true) }
+        ) return
 
         if (!hasLocationPermission()) {
             pendingStartAfterPerm = true

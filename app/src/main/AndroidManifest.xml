@@ -103,6 +103,11 @@
             android:label="@string/menu_settings" />
 
         <activity
+            android:name=".ui.settings.SetupGuideActivity"
+            android:exported="false"
+            android:label="@string/title_setup_guide" />
+
+        <activity
             android:name=".ui.settings.RootDiagnosticsActivity"
             android:exported="false"
             android:label="@string/title_root_diagnostics" />
