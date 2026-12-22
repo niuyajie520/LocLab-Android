@@ -20,6 +20,27 @@
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:orientation="vertical">
+
+        <!-- 地图预览：首帧之后才创建 MapView，点按进入选点 -->
+        <FrameLayout
+            android:id="@+id/mapPreviewHost"
+            android:layout_width="match_parent"
+            android:layout_height="150dp"
+            android:background="?attr/loclabSurfaceMuted">
+
+            <View
+                android:id="@+id/mapPreviewTouch"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:background="?attr/selectableItemBackground"
+                android:contentDescription="@string/map_preview_desc"
+                android:focusable="true" />
+        </FrameLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
             android:orientation="vertical"
             android:padding="16dp">
 
@@ -34,6 +55,7 @@
 
             <TextView
                 android:id="@+id/tvTargetTitle"
+                android:textDirection="firstStrongLtr"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
@@ -46,6 +68,7 @@
 
             <TextView
                 android:id="@+id/tvTargetSubtitle"
+                android:textDirection="firstStrongLtr"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="3dp"
@@ -73,6 +96,7 @@
 
                 <TextView
                     android:id="@+id/tvTargetCoords"
+                    android:textDirection="firstStrongLtr"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="6dp"
@@ -142,6 +166,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginStart="4dp" />
             </LinearLayout>
+        </LinearLayout>
         </LinearLayout>
     </com.google.android.material.card.MaterialCardView>
 

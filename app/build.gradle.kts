@@ -13,8 +13,8 @@ android {
         applicationId = "com.loclab.freelocation"
         minSdk = 24
         targetSdk = 35
-        versionCode = 1810
-        versionName = "1.6.1"
+        versionCode = 20000
+        versionName = "2.0.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -86,6 +86,7 @@ dependencies {
     implementation("androidx.cardview:cardview:1.0.0")
     implementation("androidx.fragment:fragment-ktx:1.8.4")
     implementation("androidx.preference:preference-ktx:1.2.1")
+    implementation("androidx.documentfile:documentfile:1.0.1")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.6")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
     implementation("org.osmdroid:osmdroid-android:6.1.20")
@@ -96,4 +97,6 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
     // Android 的 org.json 在本地 JVM 单测里是空桩，测 JSON 解析需要真实实现
     testImplementation("org.json:json:20240303")
+    // 用真 SQLite 跑一遍 1.x → 2.0 的数据库迁移（只在单测里用，不进 APK）
+    testImplementation("org.xerial:sqlite-jdbc:3.46.1.3")
 }

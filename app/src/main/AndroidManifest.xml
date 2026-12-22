@@ -8,7 +8,7 @@
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission
         android:name="android.permission.ACCESS_MOCK_LOCATION"
-        tools:ignore="MockLocation" />
+        tools:ignore="MockLocation,ProtectedPermissions" />
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
@@ -18,6 +18,17 @@
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
     <uses-permission android:name="android.permission.READ_PHONE_STATE" />
+    <!-- 环境快照采集周边蓝牙：Android 12+ 用 SCAN/CONNECT，之前用旧权限 + 定位 -->
+    <uses-permission
+        android:name="android.permission.BLUETOOTH"
+        android:maxSdkVersion="30" />
+    <uses-permission
+        android:name="android.permission.BLUETOOTH_ADMIN"
+        android:maxSdkVersion="30" />
+    <uses-permission
+        android:name="android.permission.BLUETOOTH_SCAN"
+        tools:targetApi="s" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
     <uses-permission
         android:name="android.permission.PACKAGE_USAGE_STATS"
         tools:ignore="ProtectedPermissions" />
@@ -36,12 +47,19 @@
     <uses-feature
         android:name="android.hardware.wifi"
         android:required="false" />
+    <uses-feature
+        android:name="android.hardware.bluetooth"
+        android:required="false" />
+    <uses-feature
+        android:name="android.hardware.bluetooth_le"
+        android:required="false" />
 
     <application
         android:name=".LocLabApp"
         android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
+        android:localeConfig="@xml/locales_config"
         android:roundIcon="@mipmap/ic_launcher"
         android:supportsRtl="true"
         android:theme="@style/Theme.LocLab"
@@ -51,6 +69,16 @@
         <meta-data
             android:name="xposedmodule"
             android:value="true" />
+
+        <!-- Android 12 及以下由 AppCompat 自己保存应用内语言，并在第一个 Activity 之前恢复 -->
+        <service
+            android:name="androidx.appcompat.app.AppLocalesMetadataHolderService"
+            android:enabled="false"
+            android:exported="false">
+            <meta-data
+                android:name="autoStoreLocales"
+                android:value="true" />
+        </service>
         <meta-data
             android:name="xposeddescription"
             android:value="LocLab location, WiFi, GNSS, SIM and per-app scoping module" />
@@ -114,6 +142,34 @@
             android:label="@string/title_root_diagnostics" />
 
         <activity
+            android:name=".ui.sync.CloudSyncActivity"
+            android:exported="false"
+            android:label="@string/title_cloud_sync" />
+
+        <activity
+            android:name=".ui.sync.CellDataActivity"
+            android:exported="false"
+            android:label="@string/title_cell_data" />
+
+        <activity
+            android:name=".ui.run.CampusRunActivity"
+            android:exported="false"
+            android:label="@string/title_campus_run"
+            android:windowSoftInputMode="adjustResize" />
+
+        <activity
+            android:name=".ui.run.GaitRecordActivity"
+            android:exported="false"
+            android:label="@string/title_gait_record"
+            android:screenOrientation="portrait"
+            tools:ignore="LockedOrientationActivity" />
+
+        <activity
+            android:name=".ui.sync.TrashActivity"
+            android:exported="false"
+            android:label="@string/title_trash" />
+
+        <activity
             android:name=".ui.ai.AiChatActivity"
             android:exported="false"
             android:label="@string/title_ai_assistant"
@@ -121,6 +177,12 @@
 
         <service
             android:name=".engine.MockLocationService"
+            android:enabled="true"
+            android:exported="false"
+            android:foregroundServiceType="location" />
+
+        <service
+            android:name=".engine.RouteRecordingService"
             android:enabled="true"
             android:exported="false"
             android:foregroundServiceType="location" />

@@ -60,7 +60,7 @@ import com.loclab.freelocation.ui.MainActivity
 import com.loclab.freelocation.ui.SkinManager
 import com.loclab.freelocation.ui.route.EditRouteActivity
 import com.loclab.freelocation.util.AppDispatchers
-import com.loclab.freelocation.util.OsmHelper
+import com.loclab.freelocation.util.MapTileSources
 import kotlinx.coroutines.CancellableContinuation
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
@@ -101,7 +101,7 @@ class AiChatActivity : AppCompatActivity(), AiToolHost {
     override fun onCreate(savedInstanceState: Bundle?) {
         appliedSkin = SkinManager.applyToActivity(this)
         super.onCreate(savedInstanceState)
-        OsmHelper.ensureInitialized(this)
+        MapTileSources.ensureInitialized(this)
         binding = ActivityAiChatBinding.inflate(layoutInflater)
         setContentView(binding.root)
         SkinManager.applySystemBarAppearance(this, appliedSkin)
@@ -426,8 +426,8 @@ class AiChatActivity : AppCompatActivity(), AiToolHost {
 
     private fun setupMap() {
         val map = binding.mapView
-        lastMapKey = OsmHelper.resolveEffectiveMapKey(this)
-        OsmHelper.configureMap(this, map)
+        lastMapKey = MapTileSources.resolveEffectiveMapKey(this)
+        MapTileSources.configureMap(this, map)
         map.zoomController.setVisibility(CustomZoomButtonsController.Visibility.NEVER)
         map.setMultiTouchControls(true)
         binding.btnMapHide.setOnClickListener { mapHidden = true; updateMapPanel() }
@@ -464,15 +464,15 @@ class AiChatActivity : AppCompatActivity(), AiToolHost {
             is MapFocus.Point -> f.lat to f.lng
         }
         if (targetLat != null && targetLng != null) {
-            val desiredKey = OsmHelper.resolveEffectiveMapKey(this, targetLat, targetLng)
+            val desiredKey = MapTileSources.resolveEffectiveMapKey(this, targetLat, targetLng)
             if (desiredKey != lastMapKey) {
                 lastMapKey = desiredKey
-                OsmHelper.configureMap(this, map, targetLat, targetLng)
+                MapTileSources.configureMap(this, map, targetLat, targetLng)
             }
         }
         when (f) {
             is MapFocus.Route -> {
-                val pts = f.plan.points.map { OsmHelper.wgs84ToMapGeoPoint(this, it.latitude, it.longitude) }
+                val pts = f.plan.points.map { MapTileSources.wgs84ToMapGeoPoint(this, it.latitude, it.longitude) }
                 if (pts.isEmpty()) return
                 val color = SkinManager.resolveColor(
                     this,
@@ -494,7 +494,7 @@ class AiChatActivity : AppCompatActivity(), AiToolHost {
                 binding.tvMapCaption.text = "${f.plan.name} · ${fmtKm(km)} km · $state"
             }
             is MapFocus.Point -> {
-                val gp = OsmHelper.wgs84ToMapGeoPoint(this, f.lat, f.lng)
+                val gp = MapTileSources.wgs84ToMapGeoPoint(this, f.lat, f.lng)
                 addPinColor(gp, f.name, SkinManager.resolveColor(this, R.attr.loclabPrimary, R.color.colorPrimary))
                 mapPoints = listOf(gp)
                 binding.tvMapCaption.text = f.name.ifBlank { String.format(Locale.US, "%.5f, %.5f", f.lat, f.lng) }
@@ -570,7 +570,7 @@ class AiChatActivity : AppCompatActivity(), AiToolHost {
                 waypoints = plan.points,
                 speedMps = (plan.speedKmh / 3.6).toFloat().coerceAtLeast(0.1f),
             )
-            val id = runCatching { withContext(AppDispatchers.io) { app.db.insertRoute(route) } }.getOrDefault(-1L)
+            val id = runCatching { app.repo.addRoute(route) }.getOrDefault(-1L)
             if (id <= 0) {
                 Toast.makeText(this@AiChatActivity, R.string.ai_route_save_failed, Toast.LENGTH_SHORT).show()
                 return@launch

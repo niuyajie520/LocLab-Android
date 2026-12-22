@@ -5,8 +5,8 @@ import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteException
 import android.os.Process
 import com.loclab.freelocation.R
+import com.loclab.freelocation.util.ProcessCompat
 import java.io.File
-import java.util.concurrent.TimeUnit
 
 /**
  * Reads which apps this module is scoped to in LSPosed (and forks such as Vector that keep the
@@ -129,21 +129,21 @@ object LsposedScope {
     private const val CLI_VECTOR = "/data/adb/modules/zygisk_vector/cli"
     private const val CLI_LSPD = "/data/adb/lspd/cli"
 
-    /** Streams the database (and optional WAL/SHM sidecars) through `su -c cat` so our process owns the copy. */
+    /** Streams the database (and optional WAL/SHM sidecars) through a root `cat` so our process owns the copy. */
     private fun copyDatabaseViaRoot(dest: File): Boolean {
-        val su = RootShell.findSuBinary() ?: return false
-        if (!streamRootFile(su, CONFIG_DB, dest)) return false
+        if (RootShell.findSuBinary() == null) return false
+        if (!streamRootFile(CONFIG_DB, dest)) return false
         // Best-effort copy of SQLite WAL sidecars so recent LSPosed/Vector Manager toggles are visible.
-        streamRootFile(su, "$CONFIG_DB-wal", File(dest.path + "-wal"))
-        streamRootFile(su, "$CONFIG_DB-shm", File(dest.path + "-shm"))
+        streamRootFile("$CONFIG_DB-wal", File(dest.path + "-wal"))
+        streamRootFile("$CONFIG_DB-shm", File(dest.path + "-shm"))
         return true
     }
 
-    private fun streamRootFile(su: String, srcPath: String, dest: File): Boolean {
-        val process = ProcessBuilder(su, "-c", "cat '$srcPath' 2>/dev/null").start()
+    private fun streamRootFile(srcPath: String, dest: File): Boolean {
+        val process = ProcessBuilder(*RootShell.rootArgv("cat '$srcPath' 2>/dev/null")).start()
         return try {
             process.inputStream.use { input -> dest.outputStream().use { input.copyTo(it) } }
-            val ok = process.waitFor(5, TimeUnit.SECONDS) && process.exitValue() == 0 && dest.length() > 0
+            val ok = ProcessCompat.waitFor(process, 5_000L) && process.exitValue() == 0 && dest.length() > 0
             if (!ok) dest.delete()
             ok
         } catch (_: Exception) {

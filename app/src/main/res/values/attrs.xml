@@ -26,6 +26,4 @@
     <attr name="loclabItemCardRadius" format="dimension" />
     <attr name="loclabItemCardElevation" format="dimension" />
     <attr name="loclabButtonAllCaps" format="boolean" />
-    <attr name="loclabDrawerHeaderBg" format="reference" />
-    <attr name="loclabDrawerItemBg" format="reference" />
 </resources>

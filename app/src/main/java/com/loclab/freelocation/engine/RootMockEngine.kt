@@ -5,11 +5,14 @@ import android.os.Handler
 import android.os.Looper
 import android.widget.Toast
 import com.loclab.freelocation.R
+import com.loclab.freelocation.cell.CellTowerResolver
 import com.loclab.freelocation.data.model.MockLocationItem
 import com.loclab.freelocation.data.model.MockWifiItem
 import com.loclab.freelocation.data.model.RunMode
 import com.loclab.freelocation.data.store.LocLabDatabase
 import com.loclab.freelocation.data.store.LocLabPrefs
+import com.loclab.freelocation.env.ActiveEnvironment
+import com.loclab.freelocation.run.CampusRunSession
 import com.loclab.freelocation.util.CellTowerSynthesizer
 import com.loclab.freelocation.util.DiagnosticLogger
 import com.loclab.freelocation.util.GeoMath
@@ -40,6 +43,10 @@ object RootHookBridge {
         root.put("x86AbiRoot", prefs.x86AbiRoot)
         root.put("mockGpsSignal", prefs.mockGpsSignalRoot)
         root.put("mockSim", prefs.mockSimRoot)
+        root.put("mockBarometer", prefs.mockBarometer)
+        root.put("mockAccel", prefs.mockAccel)
+        root.put("accelPose", prefs.accelPose)
+        root.put("mockBluetooth", prefs.mockBluetooth)
         root.put("stepsDailyReset", prefs.stepsDailyReset)
         root.put("stepsActive", stepsActive)
         root.put("mockSteps", prefs.dailyStepsCount)
@@ -50,7 +57,7 @@ object RootHookBridge {
         root.put("drift", prefs.mockGpsDrift)
 
         val cellCluster = if (currentLocation != null && prefs.cellsEnabled) {
-            CellTowerSynthesizer.synthesizeCluster(
+            CellTowerResolver.clusterFor(
                 currentLocation.latitude,
                 currentLocation.longitude,
                 prefs.chinaCellCarrier
@@ -79,6 +86,9 @@ object RootHookBridge {
             root.put("cell", cellObj)
         }
 
+        val run = CampusRunSession.spec
+        if (run.active) root.put("run", run.toJson())
+
         val locObj = JSONObject()
         locObj.put("active", locationMocking)
         if (currentLocation != null) {
@@ -105,6 +115,18 @@ object RootHookBridge {
         val pkgs = JSONArray()
         db.getTargetApps().forEach { pkgs.put(it.packageName) }
         root.put("targetedPackages", pkgs)
+
+        val env = currentLocation?.let { ActiveEnvironment.payloadFor(it.latitude, it.longitude) }
+        if (env != null) {
+            root.put(
+                "environment",
+                JSONObject()
+                    .put("id", env.id)
+                    .put("wifi", JSONArray(env.wifiJson))
+                    .put("cells", JSONArray(env.cellJson))
+                    .put("bluetooth", JSONArray(env.btJson))
+            )
+        }
 
         return root.toString(2)
     }
@@ -157,7 +179,7 @@ object RootHookBridge {
                 }
                 val pkgsCsv = db.getTargetApps().joinToString(",") { it.packageName }
                 val cellCluster = if (currentLocation != null && prefs.cellsEnabled) {
-                    CellTowerSynthesizer.synthesizeCluster(
+                    CellTowerResolver.clusterFor(
                         currentLocation.latitude,
                         currentLocation.longitude,
                         prefs.chinaCellCarrier
@@ -166,6 +188,7 @@ object RootHookBridge {
                     emptyList()
                 }
                 val serving = cellCluster.firstOrNull()
+                val env = currentLocation?.let { ActiveEnvironment.payloadFor(it.latitude, it.longitude) }
                 val editor = sp.edit()
                     .putBoolean("loc_active", locationMocking)
                     .putString("lat", (currentLocation?.latitude ?: 0.0).toString())
@@ -181,10 +204,19 @@ object RootHookBridge {
                     .putInt("wifi_level", mockWifi?.level ?: -55)
                     .putBoolean("mock_gps_signal", prefs.mockGpsSignalRoot)
                     .putBoolean("mock_sim", prefs.mockSimRoot)
+                    .putBoolean("mock_baro", prefs.mockBarometer)
+                    .putBoolean("mock_accel", prefs.mockAccel)
+                    .putString("accel_pose", prefs.accelPose)
+                    .putBoolean("mock_bt", prefs.mockBluetooth)
                     .putBoolean("cells_enabled", prefs.cellsEnabled)
                     .putBoolean("steps_active", stepsActive)
                     .putLong("mock_steps", prefs.dailyStepsCount)
                     .putString("targeted_packages", pkgsCsv)
+                    .putLong("env_id", env?.id ?: -1L)
+                    .putString("env_wifi", env?.wifiJson.orEmpty())
+                    .putString("env_cells", env?.cellJson.orEmpty())
+                    .putString("env_bt", env?.btJson.orEmpty())
+                    .putString("run_spec", CampusRunSession.spec.takeIf { it.active }?.toJson()?.toString().orEmpty())
                 if (serving != null) {
                     editor.putInt("cell_mcc", serving.mcc)
                         .putInt("cell_mnc", serving.mnc)

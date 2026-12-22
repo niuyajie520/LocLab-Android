@@ -58,6 +58,7 @@ class MockLocationFragment : Fragment(), MainFabHandler {
     private lateinit var app: LocLabApp
     private lateinit var adapter: LocationHistoryAdapter
     private var selectedTarget: MockLocationItem? = null
+    private var mapPreview: MapPreview? = null
     private var pendingStartAfterPerm = false
     private var searchJob: Job? = null
 
@@ -118,6 +119,8 @@ class MockLocationFragment : Fragment(), MainFabHandler {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         app = LocLabApp.from(requireContext())
+        mapPreview = MapPreview(binding.mapPreviewHost).also { it.attach() }
+        binding.mapPreviewTouch.setOnClickListener { openMapPicker() }
         adapter = LocationHistoryAdapter(
             onClick = { selectTarget(it) },
             onLongClick = { anchor, item -> showItemMenu(anchor, item) }
@@ -198,11 +201,12 @@ class MockLocationFragment : Fragment(), MainFabHandler {
 
     override fun onResume() {
         super.onResume()
+        mapPreview?.onResume()
         val q = binding.etSearch.text?.toString().orEmpty()
         viewLifecycleOwner.lifecycleScope.launch {
             val (list, target) = withContext(AppDispatchers.io) {
-                val all = app.db.getAllLocations(q)
-                val sel = app.db.getLocationById(app.prefs.selectedLocationId) ?: all.firstOrNull()
+                val all = app.repo.locations(q)
+                val sel = app.repo.location(app.prefs.selectedLocationId) ?: all.firstOrNull()
                 all to sel
             }
             val b = _binding ?: return@launch
@@ -210,6 +214,10 @@ class MockLocationFragment : Fragment(), MainFabHandler {
             b.emptyState.visibility = if (list.isEmpty()) View.VISIBLE else View.GONE
             selectedTarget = target
             renderTarget(target)
+            if (arguments?.getBoolean(ARG_AUTO_START) == true) {
+                arguments?.remove(ARG_AUTO_START)
+                if (target != null && !app.controller.snapshot.value.isMockingLocation) beginStartFlow()
+            }
         }
     }
 
@@ -218,13 +226,7 @@ class MockLocationFragment : Fragment(), MainFabHandler {
         val sheetBinding = DialogFabChooserBinding.inflate(layoutInflater)
         sheetBinding.optSelectMap.setOnClickListener {
             sheet.dismiss()
-            val intent = Intent(requireContext(), MapPickerActivity::class.java).apply {
-                selectedTarget?.let {
-                    putExtra(MapPickerActivity.EXTRA_LAT, it.latitude)
-                    putExtra(MapPickerActivity.EXTRA_LNG, it.longitude)
-                }
-            }
-            mapPickerLauncher.launch(intent)
+            openMapPicker()
         }
         sheetBinding.optCapture.setOnClickListener {
             sheet.dismiss()
@@ -251,10 +253,20 @@ class MockLocationFragment : Fragment(), MainFabHandler {
         sheet.show()
     }
 
+    private fun openMapPicker() {
+        val intent = Intent(requireContext(), MapPickerActivity::class.java).apply {
+            selectedTarget?.let {
+                putExtra(MapPickerActivity.EXTRA_LAT, it.latitude)
+                putExtra(MapPickerActivity.EXTRA_LNG, it.longitude)
+            }
+        }
+        mapPickerLauncher.launch(intent)
+    }
+
     private fun saveAndSelect(item: MockLocationItem) {
         viewLifecycleOwner.lifecycleScope.launch {
             val saved = withContext(AppDispatchers.io) {
-                val id = app.db.insertLocation(item, app.prefs.historySize)
+                val id = app.repo.addLocation(item)
                 item.copy(id = id)
             }
             if (!isAdded) return@launch
@@ -277,6 +289,7 @@ class MockLocationFragment : Fragment(), MainFabHandler {
 
     private fun renderTarget(item: MockLocationItem?) {
         val b = _binding ?: return
+        mapPreview?.show(item?.latitude, item?.longitude)
         if (item == null) {
             b.tvTargetTitle.setText(R.string.hint_no_target_selected)
             b.tvTargetSubtitle.visibility = View.GONE
@@ -307,7 +320,7 @@ class MockLocationFragment : Fragment(), MainFabHandler {
 
     private fun reloadHistory(query: String) {
         viewLifecycleOwner.lifecycleScope.launch {
-            val list = withContext(AppDispatchers.io) { app.db.getAllLocations(query) }
+            val list = app.repo.locations(query)
             val b = _binding ?: return@launch
             adapter.submitList(list)
             b.emptyState.visibility = if (list.isEmpty()) View.VISIBLE else View.GONE
@@ -323,7 +336,7 @@ class MockLocationFragment : Fragment(), MainFabHandler {
         popup.setOnMenuItemClickListener { menuItem ->
             when (menuItem.itemId) {
                 1 -> viewLifecycleOwner.lifecycleScope.launch {
-                    withContext(AppDispatchers.io) { app.db.setLocationPinned(item.id, !item.pinned) }
+                    app.repo.setLocationPinned(item.id, !item.pinned)
                     reloadHistory(binding.etSearch.text?.toString().orEmpty())
                 }
                 2 -> startActivity(
@@ -332,8 +345,8 @@ class MockLocationFragment : Fragment(), MainFabHandler {
                 )
                 3 -> viewLifecycleOwner.lifecycleScope.launch {
                     val next = withContext(AppDispatchers.io) {
-                        app.db.deleteLocation(item.id)
-                        if (selectedTarget?.id == item.id) app.db.getAllLocations().firstOrNull() else selectedTarget
+                        app.repo.deleteLocation(item.id)
+                        if (selectedTarget?.id == item.id) app.repo.locations().firstOrNull() else selectedTarget
                     }
                     if (!isAdded) return@launch
                     if (selectedTarget?.id == item.id) {
@@ -342,7 +355,7 @@ class MockLocationFragment : Fragment(), MainFabHandler {
                         renderTarget(next)
                     }
                     reloadHistory(binding.etSearch.text?.toString().orEmpty())
-                    Toast.makeText(requireContext(), R.string.msg_deleted, Toast.LENGTH_SHORT).show()
+                    Toast.makeText(requireContext(), getString(R.string.msg_moved_to_trash, item.name), Toast.LENGTH_SHORT).show()
                 }
                 4 -> {
                     val scode = CoordinateParser.encodeSCode(item)
@@ -482,7 +495,23 @@ class MockLocationFragment : Fragment(), MainFabHandler {
             ContextCompat.checkSelfPermission(ctx, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
     }
 
+    companion object {
+        private const val ARG_AUTO_START = "auto_start"
+
+        /** [autoStart]：显示出来后立刻开始模拟当前选中的位置（环境快照「一键套用」用）。 */
+        fun newInstance(autoStart: Boolean = false) = MockLocationFragment().apply {
+            if (autoStart) arguments = Bundle().apply { putBoolean(ARG_AUTO_START, true) }
+        }
+    }
+
+    override fun onPause() {
+        mapPreview?.onPause()
+        super.onPause()
+    }
+
     override fun onDestroyView() {
+        mapPreview?.onDestroyView()
+        mapPreview = null
         searchJob?.cancel()
         super.onDestroyView()
         _binding = null

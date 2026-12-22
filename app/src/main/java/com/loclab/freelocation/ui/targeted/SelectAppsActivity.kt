@@ -72,7 +72,7 @@ class SelectAppsActivity : AppCompatActivity() {
         binding.fabDoneApps.setOnClickListener {
             val chosen = allApps.filter { it.packageName in selectedPackages }
             lifecycleScope.launch {
-                withContext(AppDispatchers.io) { app.db.replaceTargetApps(chosen) }
+                app.repo.replaceTargetApps(chosen)
                 app.controller.refreshTargetedCount()
                 finish()
             }
@@ -108,7 +108,7 @@ class SelectAppsActivity : AppCompatActivity() {
     private fun loadApps() {
         lifecycleScope.launch {
             val (existing, loaded) = withContext(AppDispatchers.io) {
-                val sel = app.db.getTargetApps().map { it.packageName }.toSet()
+                val sel = app.repo.targetApps().map { it.packageName }.toSet()
                 val pm = packageManager
                 val apps = pm.getInstalledApplications(0)
                     .filter {

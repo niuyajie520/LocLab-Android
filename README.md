@@ -1,7 +1,9 @@
-# LocLab (位置工坊) 1.5.7 — Clean Native Kotlin Rewrite
+# LocLab (位置工坊) 2.0.0 beta — Clean Native Kotlin Rewrite
 
 ## 下载 / Download
-到 [Releases](https://github.com/niuyajie520/LocLab-Android/releases/latest) 下载最新版 APK。
+到 [Releases](https://github.com/niuyajie520/LocLab-Android/releases/latest) 下载最新稳定版 APK。
+
+> **2.0.0 是 beta 版**，在 [Releases](https://github.com/niuyajie520/LocLab-Android/releases) 页标为「预发布」，不推荐日常使用；App 内的自动更新只会提示稳定版。可以直接覆盖安装在 1.6.0 上，数据会自动迁移。
 
 > 从 1.5.5 起换了新的签名证书。手机上装过旧版（1.5.4 及以前）的，需要先卸载旧版再安装。
 
@@ -9,10 +11,25 @@ Clean, maintainable Android (Kotlin + Gradle) rewrite of **LocLab (`com.loclab.f
 
 ## Key Metrics
 - **Package**: `com.loclab.freelocation`
-- **Version**: `1.5.7` (`versionCode 1707`)
+- **Version**: `2.0.0` beta (`versionCode 20000`)
 - **SDK**: `minSdk 24` / `compileSdk 35` / `targetSdk 35`
 - **APK Size**: ~3 MB (R8 shrunk)
 - **Signing**: release key is kept outside the repo (see *Build*)
+
+## 校园跑专属模式（2.0.0 beta 新增）
+- 「路线」页或「工具」页进入：选已保存路线、在地图上放一个标准 400 米跑道，或实地走一圈录下来（断电有草稿恢复）
+- 配速 / m/s 双向换算 + 步行、慢跑、校园标准、体测四档预设；按里程（2/3/5 km）或圈数，到达后缓行或直接停
+- 自动识别闭环 / 往返；每圈 ±1.5–1.8 m 左右漂移；暂停后可用摇杆走开，继续时先走回暂停点
+- 里程、计步器、加速度计、气压计共用一个运动模型（按开始时间做种子，各进程算出的值一致）；可录 20 秒个人步态模板
+- 计步器 / 加速度计 / 气压计联动需要 ROOT + LSPosed，且跑步 App 在模块作用域内
+
+## 2.0.0 beta 更新亮点
+- **底部 4 个标签**：定位 / 路线 / 环境与工具 / 我的，取代左侧抽屉；定位卡片顶部直接显示目标点地图，点一下进入选点。
+- **环境快照**：在真实地点一键记录周围的 Wi‑Fi、基站和蓝牙，之后连同位置一起回放（ROOT / LSPosed，模拟位置在记录点 3 km 内才回放）。备份文件格式升级到 v2，旧备份照常导入。
+- **气压计与蓝牙**（ROOT / LSPosed，设置里单独开关）：气压按模拟海拔的标准大气换算并带缓慢起伏；模拟期间屏蔽真实蓝牙信标，套用快照时回放快照里的蓝牙设备。
+- **录制真实轨迹**：路线页 + → 录制，按距离抽稀、过滤漂移点，存为普通路线；路线可导出标准 GPX 1.1 文件。
+- **阿拉伯语**与从右到左布局；坐标、编号在 RTL 下不再被打乱。
+- **Android 7.x 兼容修复**：去掉几处只在 Android 8/9 才有的 API 调用。
 
 ## 1.5.7 更新亮点
 - **AI 定位/路线实时热切换**：服务运行中由 AI 或界面更新坐标/路线时不再需要手动「停止模拟 → 开始模拟」，立即热更新并同步桥接配置，杜绝重复循环。
@@ -33,37 +50,32 @@ Clean, maintainable Android (Kotlin + Gradle) rewrite of **LocLab (`com.loclab.f
 ## Architecture
 ```text
 app/src/main/java/com/loclab/freelocation/
-├── LocLabApp.kt                        # App init, locale, osmdroid cache
+├── LocLabApp.kt                        # App init, locale, active environment restore
+├── ai/                                 # AI chat session, OpenAI-compatible client, tools, route planning
 ├── data/
-│   ├── model/Models.kt                 # Domain models (RunMode, Location, Route, WiFi, TargetApp, Snapshot)
-│   ├── store/LocLabPrefs.kt            # SharedPreferences wrapper
-│   ├── store/LocLabDatabase.kt         # SQLite CRUD + JSON backup export/import
-│   └── parser/CoordinateParser.kt      # WGS84 lat,lng, S-Code, geo:/Google Maps URLs, GPX
-├── util/
-│   ├── GeoMath.kt                      # Haversine distance, bearing, route interpolation, joystick step
-│   └── OsmHelper.kt                    # Keyless OpenStreetMap config & Geocoder helpers
+│   ├── model/                          # Domain models (locations, routes, Wi-Fi, apps, environment snapshots)
+│   ├── parser/CoordinateParser.kt      # WGS84 lat,lng, S-Code, geo:/Google Maps URLs, GPX
+│   └── store/                          # Prefs, SQLite (LocLabSchema migrations), repository, backup/snapshot codecs
+├── env/                                # Environment capture (Wi-Fi/cell/BLE scan), active snapshot, real fix
 ├── engine/
-│   ├── MockEngine.kt                   # Engine interface & EngineResult
-│   ├── NoRootMockEngine.kt             # LocationManager test providers (gps/network/fused, API 31+ aware)
-│   ├── RootShell.kt                    # su/suu runner, Magisk/KernelSU/LSPosed/Vector & SELinux control
+│   ├── NoRootMockEngine.kt             # LocationManager test providers
 │   ├── RootMockEngine.kt               # ROOT engine + RootHookBridge (XSharedPreferences + JSON bridge)
 │   ├── MockEngineController.kt         # StateFlow orchestrator
-│   ├── MockLocationService.kt          # Foreground location service (single + route simulation)
-│   ├── JoystickOverlayService.kt       # 360° floating joystick overlay
-│   └── ExternalApiReceiver.kt          # ADB/external broadcast API (opt-in via Settings)
-├── xposed/
-│   ├── LocLabXposedStatus.kt           # Pure Kotlin active-check target (zero Xposed deps)
-│   └── LocLabXposedModule.kt           # LSPosed/Vector/Xposed hooks (Location, WiFi, GNSS, SIM, Targeted)
+│   ├── MockLocationService.kt          # Foreground mock service (single + route)
+│   ├── RouteRecordingService.kt        # Foreground real-track recorder
+│   ├── RootShell.kt / LsposedScope.kt  # su runner, LSPosed/Vector scope management
+│   └── JoystickOverlayService.kt …     # Joystick, quick tile, boot restore, external ADB API
+├── xposed/                             # LSPosed/Vector module: location, GNSS + sensors, Wi-Fi, cell/SIM,
+│                                       # Bluetooth, system_server hooks; config reader; object builders
+├── util/                               # Geo math, map tiles, geocoder, barometer, GPX, route thinning, …
 └── ui/
-    ├── MainActivity.kt                 # Drawer + extended teal header + overlapping FAB
-    ├── home/MockLocationFragment.kt    # Target card, history, search, RunMode/Auth flow
-    ├── route/MockRouteFragment.kt      # Route stepper, live progress, speed/repeat, history
-    ├── wifi/MockWifiFragment.kt        # Mock WiFi profiles (ROOT bridge)
-    ├── targeted/                       # Per-app targeted scoping & app picker
-    ├── view/                           # Live GPS (OSM), Nearby Cell, Nearby WIFI
-    ├── map/                            # MapPickerActivity & EditLocationActivity (OSM)
-    ├── dialogs/                        # ImportLocationDialog & CaptureLocationDialog
-    └── settings/                       # SettingsActivity & RootDiagnosticsActivity
+    ├── MainActivity.kt                 # Bottom 4-tab navigation + extended header + FAB
+    ├── home/                           # Location tab: map preview, target card, history
+    ├── route/                          # Route tab: stepper, recording, GPX export
+    ├── nav/                            # Tools and Me tabs
+    ├── env/ wifi/ targeted/ view/      # Tool pages
+    ├── ai/ map/ dialogs/ settings/     # AI chat, map picker, dialogs, settings, setup guide, updates
+    └── SkinManager.kt                  # Classic teal / Pixel skins
 
 xposed-stub/                            # compileOnly Xposed API stubs (not bundled in APK)
 ```
@@ -103,3 +115,7 @@ Without it, builds fall back to the standard Android debug key.
 adb shell am broadcast -a com.loclab.freelocation.ACTION_MOCK_START --ed lat 31.2304 --ed lng 121.4737
 adb shell am broadcast -a com.loclab.freelocation.ACTION_MOCK_STOP
 ```
+
+## License
+LocLab is released under the [GNU General Public License v3.0 or later](LICENSE).
+The campus-run motion model, gait template and step-event code are adapted from LocationSpoofer 3.0.1 (GPL-3.0); see [NOTICE](NOTICE).

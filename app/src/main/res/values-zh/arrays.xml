@@ -4,11 +4,13 @@
         <item>跟随系统</item>
         <item>English</item>
         <item>中文</item>
+        <item>العربية</item>
     </string-array>
     <string-array name="language_values">
         <item>auto</item>
         <item>en</item>
         <item>zh</item>
+        <item>ar</item>
     </string-array>
     <string-array name="theme_entries">
         <item>跟随系统</item>
@@ -71,5 +73,10 @@
         <item>cmcc</item>
         <item>cucc</item>
         <item>ctcc</item>
+    </string-array>
+    <string-array name="accel_pose_entries">
+        <item>拿在手上</item>
+        <item>放在口袋里</item>
+        <item>平放在支架或桌上</item>
     </string-array>
 </resources>

@@ -95,8 +95,8 @@ class NoRootMockEngine(
                 provider,
                 false, false, false, false,
                 true, true, true,
-                android.location.Criteria.POWER_LOW,
-                android.location.Criteria.ACCURACY_FINE
+                android.location.provider.ProviderProperties.POWER_USAGE_LOW,
+                android.location.provider.ProviderProperties.ACCURACY_FINE
             )
         }
     }
@@ -212,7 +212,7 @@ class NoRootMockEngine(
                 } else {
                     lm.addTestProvider(
                         probe, false, false, false, false, false, false, false,
-                        android.location.Criteria.POWER_LOW, android.location.Criteria.ACCURACY_COARSE
+                        android.location.provider.ProviderProperties.POWER_USAGE_LOW, android.location.provider.ProviderProperties.ACCURACY_COARSE
                     )
                 }
                 lm.removeTestProvider(probe)

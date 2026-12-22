@@ -8,6 +8,8 @@ import com.loclab.freelocation.data.model.MockWifiItem
 import com.loclab.freelocation.data.model.RunMode
 import com.loclab.freelocation.data.store.LocLabDatabase
 import com.loclab.freelocation.data.store.LocLabPrefs
+import com.loclab.freelocation.run.CampusRunEngine
+import com.loclab.freelocation.run.CampusRunSession
 import com.loclab.freelocation.util.AppDispatchers
 import com.loclab.freelocation.util.DiagnosticLogger
 import kotlinx.coroutines.CompletableDeferred
@@ -164,6 +166,20 @@ class MockEngineController(
             }
     }
 
+    /** 校园跑：请求已由 CampusRunSession 放好，这里只记状态并启动服务 */
+    fun startCampusRun(route: MockRouteItem) {
+        liveRoute = route
+        // 校园跑不在进程重启后自动恢复（中途恢复会让里程和步数对不上），停掉即可
+        prefs.lastActiveKind = null
+        runCatching { MockLocationService.startCampusRun(context) }
+            .onFailure { e ->
+                val msg = e.message ?: e.javaClass.simpleName
+                DiagnosticLogger.log("Controller", "startCampusRun failed: $msg")
+                _snapshot.update { it.copy(isMockingLocation = false, isMockingRoute = false, lastError = msg) }
+                completePendingStart(EngineResult.Error("SERVICE_START_FAILED", msg))
+            }
+    }
+
     fun toggleRoutePause() {
         MockLocationService.togglePause(context)
     }
@@ -186,6 +202,8 @@ class MockEngineController(
     }
 
     fun updateLiveLocationFromJoystick(newLat: Double, newLng: Double, speedMps: Float, bearingDeg: Float) {
+        // 校园跑只在暂停时让摇杆接管，跑步中位置由跑步引擎决定
+        if (CampusRunSession.isActive && CampusRunSession.live.value?.frame?.phase != CampusRunEngine.Phase.PAUSED) return
         val base = liveLocation ?: _snapshot.value.currentLocation ?: return
         val updated = base.copy(latitude = newLat, longitude = newLng)
         liveLocation = updated

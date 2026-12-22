@@ -2,28 +2,8 @@
 <menu xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto">
     <item
-        android:id="@+id/action_run_mode"
-        android:title="@string/menu_run_mode"
-        app:showAsAction="never" />
-    <item
         android:id="@+id/action_ai_assistant"
         android:icon="@drawable/ic_ai"
         android:title="@string/title_ai_assistant"
-        app:showAsAction="ifRoom" />
-    <item
-        android:id="@+id/action_setup_guide"
-        android:title="@string/title_setup_guide"
-        app:showAsAction="never" />
-    <item
-        android:id="@+id/action_check_update"
-        android:title="@string/update_check"
-        app:showAsAction="never" />
-    <item
-        android:id="@+id/action_root_diagnostics"
-        android:title="@string/menu_root_diagnostics"
-        app:showAsAction="never" />
-    <item
-        android:id="@+id/action_settings"
-        android:title="@string/menu_settings"
-        app:showAsAction="never" />
+        app:showAsAction="always" />
 </menu>

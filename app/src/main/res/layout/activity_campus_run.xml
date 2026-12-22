@@ -1,0 +1,570 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="?attr/loclabWindowBg"
+    android:orientation="vertical">
+
+    <androidx.appcompat.widget.Toolbar
+        android:id="@+id/toolbar"
+        android:layout_width="match_parent"
+        android:layout_height="?attr/actionBarSize"
+        android:background="?attr/loclabHeaderBg"
+        app:navigationIcon="@drawable/ic_back"
+        app:title="@string/title_campus_run"
+        app:titleTextColor="?attr/loclabHeaderText" />
+
+    <ScrollView
+        android:id="@+id/scroll"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:padding="12dp">
+
+            <!-- 仪表盘（跑步中显示） -->
+            <com.google.android.material.card.MaterialCardView
+                android:id="@+id/cardDashboard"
+                style="@style/RunCard"
+                android:visibility="gone"
+                tools:visibility="visible">
+
+                <LinearLayout style="@style/RunCardBody">
+
+                    <TextView
+                        android:id="@+id/tvPhase"
+                        style="@style/SyncCardHint"
+                        android:layout_marginTop="0dp"
+                        android:textColor="?attr/loclabPrimary"
+                        android:textStyle="bold"
+                        tools:text="Running · lap 2 / 5" />
+
+                    <TextView
+                        android:id="@+id/tvDistance"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:textColor="?attr/loclabTextStrong"
+                        android:textDirection="ltr"
+                        android:textSize="36sp"
+                        android:textStyle="bold"
+                        tools:text="1.24 / 2.00 km" />
+
+                    <com.google.android.material.progressindicator.LinearProgressIndicator
+                        android:id="@+id/progressRun"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:max="1000"
+                        app:indicatorColor="?attr/loclabPrimary"
+                        app:trackCornerRadius="3dp"
+                        app:trackThickness="6dp" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:baselineAligned="false"
+                        android:orientation="horizontal">
+
+                        <LinearLayout style="@style/RunStatCell">
+                            <TextView android:id="@+id/tvPaceNow" style="@style/RunStatValue" tools:text="6'05&quot;" />
+                            <TextView style="@style/RunStatLabel" android:text="@string/run_stat_pace_now" />
+                        </LinearLayout>
+
+                        <LinearLayout style="@style/RunStatCell">
+                            <TextView android:id="@+id/tvPaceAvg" style="@style/RunStatValue" tools:text="6'11&quot;" />
+                            <TextView style="@style/RunStatLabel" android:text="@string/run_stat_pace_avg" />
+                        </LinearLayout>
+
+                        <LinearLayout style="@style/RunStatCell">
+                            <TextView android:id="@+id/tvCadence" style="@style/RunStatValue" tools:text="162" />
+                            <TextView style="@style/RunStatLabel" android:text="@string/run_stat_cadence" />
+                        </LinearLayout>
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:baselineAligned="false"
+                        android:orientation="horizontal">
+
+                        <LinearLayout style="@style/RunStatCell">
+                            <TextView android:id="@+id/tvSteps" style="@style/RunStatValue" tools:text="1530" />
+                            <TextView style="@style/RunStatLabel" android:text="@string/run_stat_steps" />
+                        </LinearLayout>
+
+                        <LinearLayout style="@style/RunStatCell">
+                            <TextView android:id="@+id/tvElapsed" style="@style/RunStatValue" tools:text="07:32" />
+                            <TextView style="@style/RunStatLabel" android:text="@string/run_stat_elapsed" />
+                        </LinearLayout>
+
+                        <LinearLayout style="@style/RunStatCell">
+                            <TextView android:id="@+id/tvRemaining" style="@style/RunStatValue" tools:text="04:40" />
+                            <TextView style="@style/RunStatLabel" android:text="@string/run_stat_remaining" />
+                        </LinearLayout>
+                    </LinearLayout>
+
+                    <TextView
+                        android:id="@+id/tvDashHint"
+                        style="@style/SyncCardHint"
+                        android:layout_marginTop="10dp"
+                        tools:text="@string/run_pause_hint" />
+
+                    <LinearLayout style="@style/SyncActionRow">
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnPause"
+                            style="@style/SyncOutlinedButton"
+                            android:text="@string/action_pause" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnJoystick"
+                            style="@style/SyncTextButton"
+                            android:text="@string/run_joystick" />
+
+                        <View
+                            android:layout_width="0dp"
+                            android:layout_height="1dp"
+                            android:layout_weight="1" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnStop"
+                            style="@style/SyncTextButton"
+                            android:text="@string/action_stop_mock" />
+                    </LinearLayout>
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
+            <TextView
+                android:id="@+id/tvIntro"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="10dp"
+                android:paddingStart="4dp"
+                android:paddingEnd="4dp"
+                android:text="@string/run_intro"
+                android:textColor="?attr/loclabTextSecondary"
+                android:textSize="13sp" />
+
+            <!-- 1. 操场路线 -->
+            <com.google.android.material.card.MaterialCardView
+                android:id="@+id/cardRoute"
+                style="@style/RunCard">
+
+                <LinearLayout style="@style/RunCardBody">
+
+                    <TextView style="@style/SyncCardTitle" android:text="@string/run_section_route" />
+
+                    <TextView
+                        android:id="@+id/tvRouteName"
+                        style="@style/SyncCardBody"
+                        android:textDirection="firstStrongLtr"
+                        tools:text="Playground loop" />
+
+                    <TextView
+                        android:id="@+id/tvRouteInfo"
+                        style="@style/SyncCardHint"
+                        tools:text="Loop · 400 m per lap" />
+
+                    <com.google.android.material.button.MaterialButtonToggleGroup
+                        android:id="@+id/groupTrackMode"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        app:selectionRequired="true"
+                        app:singleSelection="true">
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnModeAuto"
+                            style="@style/RunToggleButton"
+                            android:text="@string/run_mode_auto" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnModeLoop"
+                            style="@style/RunToggleButton"
+                            android:text="@string/run_mode_loop" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnModeBack"
+                            style="@style/RunToggleButton"
+                            android:text="@string/run_mode_back" />
+                    </com.google.android.material.button.MaterialButtonToggleGroup>
+
+                    <com.google.android.material.chip.ChipGroup
+                        android:id="@+id/rowRouteActions"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp">
+
+                        <com.google.android.material.chip.Chip
+                            android:id="@+id/btnPickRoute"
+                            style="@style/RunActionChip"
+                            android:text="@string/run_pick_route"
+                            app:chipIcon="@drawable/ic_route" />
+
+                        <com.google.android.material.chip.Chip
+                            android:id="@+id/btnDrawRoute"
+                            style="@style/RunActionChip"
+                            android:text="@string/run_draw_route"
+                            app:chipIcon="@drawable/ic_map" />
+
+                        <com.google.android.material.chip.Chip
+                            android:id="@+id/btnRecordRoute"
+                            style="@style/RunActionChip"
+                            android:text="@string/run_record_route"
+                            app:chipIcon="@drawable/ic_my_location" />
+                    </com.google.android.material.chip.ChipGroup>
+
+                    <TextView
+                        android:id="@+id/tvDraft"
+                        style="@style/SyncCardHint"
+                        android:background="?attr/selectableItemBackground"
+                        android:paddingTop="6dp"
+                        android:paddingBottom="6dp"
+                        android:textColor="?attr/loclabPrimary"
+                        android:visibility="gone"
+                        tools:text="Unsaved recording found"
+                        tools:visibility="visible" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
+            <!-- 2. 配速 -->
+            <com.google.android.material.card.MaterialCardView style="@style/RunCard">
+
+                <LinearLayout style="@style/RunCardBody">
+
+                    <TextView style="@style/SyncCardTitle" android:text="@string/run_section_pace" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:baselineAligned="false"
+                        android:orientation="horizontal">
+
+                        <com.google.android.material.textfield.TextInputLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginEnd="8dp"
+                            android:layout_weight="1"
+                            android:hint="@string/run_pace_hint">
+
+                            <com.google.android.material.textfield.TextInputEditText
+                                android:id="@+id/etPace"
+                                style="@style/SyncFieldText"
+                                android:imeOptions="actionDone"
+                                android:inputType="text"
+                                android:textDirection="ltr"
+                                tools:text="6'30&quot;" />
+                        </com.google.android.material.textfield.TextInputLayout>
+
+                        <com.google.android.material.textfield.TextInputLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:hint="@string/run_speed_hint">
+
+                            <com.google.android.material.textfield.TextInputEditText
+                                android:id="@+id/etSpeed"
+                                style="@style/SyncFieldText"
+                                android:imeOptions="actionDone"
+                                android:inputType="numberDecimal"
+                                android:textDirection="ltr"
+                                tools:text="2.56" />
+                        </com.google.android.material.textfield.TextInputLayout>
+                    </LinearLayout>
+
+                    <com.google.android.material.slider.Slider
+                        android:id="@+id/sliderPace"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:stepSize="5"
+                        android:valueFrom="240"
+                        android:valueTo="720"
+                        app:labelBehavior="gone" />
+
+                    <TextView
+                        android:id="@+id/tvPaceInfo"
+                        style="@style/SyncCardHint"
+                        android:layout_marginTop="0dp"
+                        tools:text="9.2 km/h · cadence ≈ 158 SPM" />
+
+                    <com.google.android.material.chip.ChipGroup
+                        android:id="@+id/chipsPace"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        app:singleSelection="true">
+
+                        <com.google.android.material.chip.Chip android:id="@+id/chipWalk" style="@style/RunChip" android:text="@string/run_preset_walk" />
+                        <com.google.android.material.chip.Chip android:id="@+id/chipJog" style="@style/RunChip" android:text="@string/run_preset_jog" />
+                        <com.google.android.material.chip.Chip android:id="@+id/chipCampus" style="@style/RunChip" android:text="@string/run_preset_campus" />
+                        <com.google.android.material.chip.Chip android:id="@+id/chipTest" style="@style/RunChip" android:text="@string/run_preset_test" />
+                    </com.google.android.material.chip.ChipGroup>
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
+            <!-- 3. 目标 -->
+            <com.google.android.material.card.MaterialCardView style="@style/RunCard">
+
+                <LinearLayout style="@style/RunCardBody">
+
+                    <TextView style="@style/SyncCardTitle" android:text="@string/run_section_target" />
+
+                    <com.google.android.material.button.MaterialButtonToggleGroup
+                        android:id="@+id/groupTarget"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        app:selectionRequired="true"
+                        app:singleSelection="true">
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnTargetDistance"
+                            style="@style/RunToggleButton"
+                            android:text="@string/run_target_distance" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnTargetLaps"
+                            style="@style/RunToggleButton"
+                            android:text="@string/run_target_laps" />
+                    </com.google.android.material.button.MaterialButtonToggleGroup>
+
+                    <com.google.android.material.chip.ChipGroup
+                        android:id="@+id/chipsDistance"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        app:singleSelection="true">
+
+                        <com.google.android.material.chip.Chip android:id="@+id/chip2k" style="@style/RunChip" android:text="@string/run_km_2" />
+                        <com.google.android.material.chip.Chip android:id="@+id/chip3k" style="@style/RunChip" android:text="@string/run_km_3" />
+                        <com.google.android.material.chip.Chip android:id="@+id/chip5k" style="@style/RunChip" android:text="@string/run_km_5" />
+                    </com.google.android.material.chip.ChipGroup>
+
+                    <com.google.android.material.textfield.TextInputLayout
+                        android:id="@+id/tilTarget"
+                        style="@style/SyncField">
+
+                        <com.google.android.material.textfield.TextInputEditText
+                            android:id="@+id/etTarget"
+                            style="@style/SyncFieldText"
+                            android:imeOptions="actionDone"
+                            android:inputType="number"
+                            android:textDirection="ltr" />
+                    </com.google.android.material.textfield.TextInputLayout>
+
+                    <TextView
+                        android:id="@+id/tvTargetInfo"
+                        style="@style/SyncCardHint"
+                        tools:text="≈ 5 laps · about 13 min" />
+
+                    <com.google.android.material.switchmaterial.SwitchMaterial
+                        android:id="@+id/swCooldown"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:text="@string/run_cooldown"
+                        android:textColor="?attr/loclabTextPrimary"
+                        android:textSize="14sp" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
+            <!-- 4. 拟真 -->
+            <com.google.android.material.card.MaterialCardView style="@style/RunCard">
+
+                <LinearLayout style="@style/RunCardBody">
+
+                    <TextView style="@style/SyncCardTitle" android:text="@string/run_section_realism" />
+
+                    <TextView
+                        android:id="@+id/tvLateral"
+                        style="@style/SyncCardBody"
+                        android:layout_marginTop="10dp"
+                        tools:text="Lane drift per lap: ±1.6 m" />
+
+                    <com.google.android.material.slider.Slider
+                        android:id="@+id/sliderLateral"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:stepSize="0.1"
+                        android:valueFrom="0"
+                        android:valueTo="3"
+                        app:labelBehavior="gone" />
+
+                    <TextView style="@style/SyncCardBody" android:text="@string/run_realism_level" />
+
+                    <com.google.android.material.button.MaterialButtonToggleGroup
+                        android:id="@+id/groupLevel"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        app:selectionRequired="true"
+                        app:singleSelection="true">
+
+                        <com.google.android.material.button.MaterialButton android:id="@+id/btnLevel0" style="@style/RunToggleButton" android:text="@string/run_level_off" />
+                        <com.google.android.material.button.MaterialButton android:id="@+id/btnLevel1" style="@style/RunToggleButton" android:text="@string/run_level_low" />
+                        <com.google.android.material.button.MaterialButton android:id="@+id/btnLevel2" style="@style/RunToggleButton" android:text="@string/run_level_medium" />
+                        <com.google.android.material.button.MaterialButton android:id="@+id/btnLevel3" style="@style/RunToggleButton" android:text="@string/run_level_high" />
+                    </com.google.android.material.button.MaterialButtonToggleGroup>
+
+                    <TextView
+                        android:id="@+id/tvFluct"
+                        style="@style/SyncCardBody"
+                        android:layout_marginTop="12dp"
+                        tools:text="Speed variation: ±10%" />
+
+                    <com.google.android.material.slider.Slider
+                        android:id="@+id/sliderFluct"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:stepSize="1"
+                        android:valueFrom="0"
+                        android:valueTo="30"
+                        app:labelBehavior="gone" />
+
+                    <com.google.android.material.switchmaterial.SwitchMaterial
+                        android:id="@+id/swAutoCadence"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/run_auto_cadence"
+                        android:textColor="?attr/loclabTextPrimary"
+                        android:textSize="14sp" />
+
+                    <TextView
+                        android:id="@+id/tvCadenceFixed"
+                        style="@style/SyncCardHint"
+                        tools:text="Fixed cadence: 170 SPM" />
+
+                    <com.google.android.material.slider.Slider
+                        android:id="@+id/sliderCadence"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:stepSize="1"
+                        android:valueFrom="90"
+                        android:valueTo="200"
+                        app:labelBehavior="gone" />
+
+                    <TextView style="@style/SyncCardBody" android:layout_marginTop="6dp" android:text="@string/pref_accel_pose" />
+
+                    <com.google.android.material.button.MaterialButtonToggleGroup
+                        android:id="@+id/groupPose"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        app:selectionRequired="true"
+                        app:singleSelection="true">
+
+                        <com.google.android.material.button.MaterialButton android:id="@+id/btnPosePocket" style="@style/RunToggleButton" android:text="@string/run_pose_pocket" />
+                        <com.google.android.material.button.MaterialButton android:id="@+id/btnPoseHand" style="@style/RunToggleButton" android:text="@string/run_pose_hand" />
+                        <com.google.android.material.button.MaterialButton android:id="@+id/btnPoseFlat" style="@style/RunToggleButton" android:text="@string/run_pose_flat" />
+                    </com.google.android.material.button.MaterialButtonToggleGroup>
+
+                    <com.google.android.material.switchmaterial.SwitchMaterial
+                        android:id="@+id/swSensors"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:text="@string/run_sync_sensors"
+                        android:textColor="?attr/loclabTextPrimary"
+                        android:textSize="14sp" />
+
+                    <TextView style="@style/SyncCardHint" android:layout_marginTop="0dp" android:text="@string/run_sync_sensors_hint" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
+            <!-- 5. 个人步态 -->
+            <com.google.android.material.card.MaterialCardView style="@style/RunCard">
+
+                <LinearLayout style="@style/RunCardBody">
+
+                    <TextView style="@style/SyncCardTitle" android:text="@string/run_section_gait" />
+
+                    <TextView
+                        android:id="@+id/tvGait"
+                        style="@style/SyncCardBody"
+                        tools:text="Recorded: 112 SPM, 9 strides" />
+
+                    <com.google.android.material.switchmaterial.SwitchMaterial
+                        android:id="@+id/swUseGait"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:text="@string/run_use_gait"
+                        android:textColor="?attr/loclabTextPrimary"
+                        android:textSize="14sp" />
+
+                    <LinearLayout style="@style/SyncActionRow">
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnRecordGait"
+                            style="@style/SyncOutlinedButton"
+                            android:text="@string/run_record_gait" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnDeleteGait"
+                            style="@style/SyncTextButton"
+                            android:text="@string/action_delete" />
+                    </LinearLayout>
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
+            <!-- 6. 沿途环境 + 跑步 App -->
+            <com.google.android.material.card.MaterialCardView style="@style/RunCard">
+
+                <LinearLayout style="@style/RunCardBody">
+
+                    <TextView style="@style/SyncCardTitle" android:text="@string/run_section_env" />
+
+                    <TextView
+                        android:id="@+id/tvEnv"
+                        style="@style/SyncCardBody"
+                        tools:text="2 snapshots bound" />
+
+                    <TextView style="@style/SyncCardHint" android:text="@string/run_env_hint" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnPickEnv"
+                        style="@style/SyncOutlinedButton"
+                        android:layout_marginTop="8dp"
+                        android:text="@string/run_pick_env" />
+
+                    <TextView
+                        android:id="@+id/tvRestartApp"
+                        style="@style/SyncCardBody"
+                        android:layout_marginTop="14dp"
+                        android:textDirection="firstStrongLtr"
+                        tools:text="Restart before run: none" />
+
+                    <TextView
+                        android:id="@+id/tvRestartHint"
+                        style="@style/SyncCardHint"
+                        android:text="@string/run_restart_hint" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnPickApp"
+                        style="@style/SyncOutlinedButton"
+                        android:layout_marginTop="8dp"
+                        android:text="@string/run_pick_app" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+        </LinearLayout>
+    </ScrollView>
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/btnStart"
+        style="@style/TealPillButton"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_margin="12dp"
+        android:text="@string/run_start" />
+</LinearLayout>

@@ -105,6 +105,36 @@
             android:key="mock_siminfo_enable"
             android:summary="@string/pref_mock_sim_root_summary"
             android:title="@string/pref_mock_sim_root" />
+        <Preference
+            android:key="cell_database"
+            android:summary="@string/pref_cell_data_summary"
+            android:title="@string/pref_cell_data" />
+    </PreferenceCategory>
+
+    <PreferenceCategory android:title="@string/cat_mock_sensors">
+        <SwitchPreferenceCompat
+            android:defaultValue="false"
+            android:key="mock_barometer_enable"
+            android:summary="@string/pref_mock_barometer_summary"
+            android:title="@string/pref_mock_barometer" />
+        <SwitchPreferenceCompat
+            android:defaultValue="false"
+            android:key="mock_accel_enable"
+            android:summary="@string/pref_mock_accel_summary"
+            android:title="@string/pref_mock_accel" />
+        <ListPreference
+            android:defaultValue="handheld"
+            android:dependency="mock_accel_enable"
+            android:entries="@array/accel_pose_entries"
+            android:entryValues="@array/accel_pose_values"
+            android:key="mock_accel_pose"
+            android:title="@string/pref_accel_pose"
+            app:useSimpleSummaryProvider="true" />
+        <SwitchPreferenceCompat
+            android:defaultValue="false"
+            android:key="mock_bluetooth_enable"
+            android:summary="@string/pref_mock_bluetooth_summary"
+            android:title="@string/pref_mock_bluetooth" />
     </PreferenceCategory>
 
     <PreferenceCategory android:title="@string/cat_mock_steps">
@@ -177,6 +207,14 @@
             android:key="clear_cache"
             android:summary="@string/pref_clear_cache_summary"
             android:title="@string/pref_clear_cache" />
+        <Preference
+            android:key="cloud_sync"
+            android:summary="@string/pref_cloud_sync_summary"
+            android:title="@string/pref_cloud_sync" />
+        <Preference
+            android:key="trash"
+            android:summary="@string/pref_trash_summary"
+            android:title="@string/pref_trash" />
         <Preference
             android:key="data_export"
             android:summary="@string/pref_data_export_summary"

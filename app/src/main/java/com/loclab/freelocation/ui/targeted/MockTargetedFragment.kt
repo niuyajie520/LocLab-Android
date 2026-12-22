@@ -40,7 +40,7 @@ class MockTargetedFragment : Fragment(), MainFabHandler {
         app = LocLabApp.from(requireContext())
         adapter = TargetedAppAdapter(viewLifecycleOwner.lifecycleScope) { pkg ->
             viewLifecycleOwner.lifecycleScope.launch {
-                withContext(AppDispatchers.io) { app.db.removeTargetApp(pkg) }
+                app.repo.removeTargetApp(pkg)
                 app.controller.refreshTargetedCount()
                 reload()
             }
@@ -50,7 +50,7 @@ class MockTargetedFragment : Fragment(), MainFabHandler {
         binding.recyclerTargeted.adapter = adapter
         binding.btnClearTargeted.setOnClickListener {
             viewLifecycleOwner.lifecycleScope.launch {
-                withContext(AppDispatchers.io) { app.db.clearTargetApps() }
+                app.repo.clearTargetApps()
                 app.controller.refreshTargetedCount()
                 reload()
             }
@@ -74,7 +74,7 @@ class MockTargetedFragment : Fragment(), MainFabHandler {
 
     private fun reload() {
         viewLifecycleOwner.lifecycleScope.launch {
-            val list = withContext(AppDispatchers.io) { app.db.getTargetApps() }
+            val list = app.repo.targetApps()
             val b = _binding ?: return@launch
             adapter.submitList(list)
             b.tvTargetedCount.text = getString(R.string.label_targeted_apps_count, list.size)

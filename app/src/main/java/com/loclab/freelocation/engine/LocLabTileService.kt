@@ -107,7 +107,9 @@ class LocLabTileService : TileService() {
             )
             startActivityAndCollapse(pi)
         } else {
+            // 14 以下只有 Intent 版本；14+ 走上面的 PendingIntent 分支
             @Suppress("DEPRECATION")
+            @android.annotation.SuppressLint("StartActivityAndCollapseDeprecated")
             startActivityAndCollapse(intent)
         }
     }

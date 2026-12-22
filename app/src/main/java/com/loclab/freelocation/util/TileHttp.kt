@@ -133,7 +133,7 @@ object TileHttp {
                     }
                     val bytes = resp.body?.bytes() ?: return null
                     if (bytes.isEmpty()) return null
-                    val expiration = computeExpirationTime(
+                    val expiration = pTileSource.tileSourcePolicy.computeExpirationTime(
                         resp.header("Expires"),
                         resp.header("Cache-Control"),
                         System.currentTimeMillis()

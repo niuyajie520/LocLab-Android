@@ -15,6 +15,7 @@ import android.os.PowerManager
 import android.provider.Settings
 import android.view.View
 import android.widget.Toast
+import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
@@ -80,6 +81,10 @@ class SetupGuideActivity : AppCompatActivity() {
         app = LocLabApp.from(this)
         binding = ActivitySetupGuideBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        // 返回键 = 「稍后」：记下向导已看过再关掉（走 dispatcher，兼容 Android 13+ 预测性返回）
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() = finishGuide()
+        })
         SkinManager.applySystemBarAppearance(this, appliedSkin)
         SkinManager.styleToolbar(binding.toolbar)
         binding.toolbar.setNavigationOnClickListener { finishGuide() }
@@ -97,10 +102,6 @@ class SetupGuideActivity : AppCompatActivity() {
         refresh()
     }
 
-    @Deprecated("Deprecated in Java")
-    override fun onBackPressed() {
-        finishGuide()
-    }
 
     private fun finishGuide() {
         app.prefs.setupGuideDone = true

@@ -3,6 +3,7 @@ package com.loclab.freelocation.data.store
 import android.content.Context
 import android.content.SharedPreferences
 import com.loclab.freelocation.data.model.RunMode
+import com.loclab.freelocation.run.CampusRunPlan
 import com.loclab.freelocation.util.CoordSystem
 
 class LocLabPrefs(context: Context) {
@@ -25,6 +26,11 @@ class LocLabPrefs(context: Context) {
     var defaultLanguage: String
         get() = raw.getString(KEY_LANGUAGE, "auto") ?: "auto"
         set(value) = raw.edit().putString(KEY_LANGUAGE, value).apply()
+
+    /** 语言已交给 AppCompat 保存（2.0 迁移标记）。 */
+    var languageMigrated: Boolean
+        get() = raw.getBoolean(KEY_LANGUAGE_MIGRATED, false)
+        set(value) = raw.edit().putBoolean(KEY_LANGUAGE_MIGRATED, value).apply()
 
     var themeMode: String
         get() = raw.getString(KEY_THEME_MODE, "system") ?: "system"
@@ -94,6 +100,56 @@ class LocLabPrefs(context: Context) {
     var mockGpsDrift: Boolean
         get() = raw.getBoolean(KEY_MOCK_DRIFT, true)
         set(value) = raw.edit().putBoolean(KEY_MOCK_DRIFT, value).apply()
+
+    /** 模拟气压计：按模拟位置的海拔给出气压（ISA），默认关。 */
+    var mockBarometer: Boolean
+        get() = raw.getBoolean(KEY_MOCK_BAROMETER, false)
+        set(value) = raw.edit().putBoolean(KEY_MOCK_BAROMETER, value).apply()
+
+    /** 加速度计步态：移动时给真实加速度读数叠加走路/跑步的颠簸，默认关。 */
+    var mockAccel: Boolean
+        get() = raw.getBoolean(KEY_MOCK_ACCEL, false)
+        set(value) = raw.edit().putBoolean(KEY_MOCK_ACCEL, value).apply()
+
+    /** 校园跑设定（JSON） */
+    var campusRunPlan: CampusRunPlan
+        get() = CampusRunPlan.fromJsonString(raw.getString(KEY_CAMPUS_RUN_PLAN, null))
+        set(value) = raw.edit().putString(KEY_CAMPUS_RUN_PLAN, value.sanitized().toJson().toString()).apply()
+
+    /** 用户改过校园跑设定没有（备份只带改过的方案，免得用默认值占住别处的设定） */
+    val hasCampusRunPlan: Boolean get() = raw.contains(KEY_CAMPUS_RUN_PLAN)
+
+    /** 给备份用的设置读写 */
+    val backupExtras: BackupExtrasStore = object : BackupExtrasStore {
+        override fun read(): BackupExtras =
+            BackupExtras.portable(if (hasCampusRunPlan) campusRunPlan else null, gaitTemplate)
+
+        override fun fillMissing(incoming: BackupExtras): Int {
+            var n = 0
+            if (incoming.campusRunPlan.isNotEmpty() && !hasCampusRunPlan) {
+                campusRunPlan = CampusRunPlan.fromJsonString(incoming.campusRunPlan); n++
+            }
+            if (incoming.gaitTemplate.isNotEmpty() && gaitTemplate.isEmpty()) {
+                gaitTemplate = incoming.gaitTemplate; n++
+            }
+            return n
+        }
+    }
+
+    /** 录制的个人步态模板（GaitTemplate.encode()），空 = 用内置波形 */
+    var gaitTemplate: String
+        get() = raw.getString(KEY_GAIT_TEMPLATE, "").orEmpty()
+        set(value) = raw.edit().putString(KEY_GAIT_TEMPLATE, value).apply()
+
+    /** 步态的手机姿态：handheld / pocket / flat。 */
+    var accelPose: String
+        get() = raw.getString(KEY_ACCEL_POSE, "handheld") ?: "handheld"
+        set(value) = raw.edit().putString(KEY_ACCEL_POSE, value).apply()
+
+    /** 蓝牙模拟：模拟期间挡住真实 BLE 扫描结果，套用了快照时回放快照里的 BLE 设备，默认关。 */
+    var mockBluetooth: Boolean
+        get() = raw.getBoolean(KEY_MOCK_BLUETOOTH, false)
+        set(value) = raw.edit().putBoolean(KEY_MOCK_BLUETOOTH, value).apply()
 
     var mockGpsSignalRoot: Boolean
         get() = raw.getBoolean(KEY_MOCK_GPS_SIGNAL_ROOT, true)
@@ -165,6 +221,11 @@ class LocLabPrefs(context: Context) {
     var selectedWifiId: Long
         get() = raw.getLong(KEY_SELECTED_WIFI_ID, -1L)
         set(value) = raw.edit().putLong(KEY_SELECTED_WIFI_ID, value).apply()
+
+    /** 正在套用的环境快照 id；-1 表示没有套用，Wi‑Fi/基站按原来的方式处理。 */
+    var activeSnapshotId: Long
+        get() = raw.getLong(KEY_ACTIVE_SNAPSHOT_ID, -1L)
+        set(value) = raw.edit().putLong(KEY_ACTIVE_SNAPSHOT_ID, value).apply()
 
     var routeSpeedMps: Float
         get() = raw.getFloat(KEY_ROUTE_SPEED_MPS, 5.0f).coerceIn(0.5f, 100f)
@@ -310,6 +371,7 @@ class LocLabPrefs(context: Context) {
         const val KEY_RUN_MODE = "run_mode"
         const val KEY_AUTH_REMEMBERED_NOROOT = "is_remember_auth_mock_loc_noroot"
         const val KEY_LANGUAGE = "default_language"
+        const val KEY_LANGUAGE_MIGRATED = "language_migrated_v2"
         const val KEY_THEME_MODE = "theme_mode"
         const val KEY_APP_SKIN = "app_skin"
         const val SKIN_CLASSIC = "classic"
@@ -326,6 +388,12 @@ class LocLabPrefs(context: Context) {
         const val KEY_MOCK_ACCURACY = "mock_gps_accuracy"
         const val KEY_MOCK_DRIFT = "mock_gps_float_enable"
         const val KEY_MOCK_GPS_SIGNAL_ROOT = "mock_gps_status_enable"
+        const val KEY_MOCK_BAROMETER = "mock_barometer_enable"
+        const val KEY_MOCK_ACCEL = "mock_accel_enable"
+        const val KEY_CAMPUS_RUN_PLAN = "campus_run_plan"
+        const val KEY_GAIT_TEMPLATE = "gait_template"
+        const val KEY_ACCEL_POSE = "mock_accel_pose"
+        const val KEY_MOCK_BLUETOOTH = "mock_bluetooth_enable"
         const val KEY_ALLOW_GPS_SEARCH_NOROOT = "mock_allow_search_gps_enable"
         const val KEY_EXTERNAL_API = "is_mock_api_enabled"
         const val KEY_MOCK_SIM_ROOT = "mock_siminfo_enable"
@@ -342,6 +410,7 @@ class LocLabPrefs(context: Context) {
         const val KEY_SELECTED_LOCATION_ID = "selected_location_id"
         const val KEY_SELECTED_ROUTE_ID = "selected_route_id"
         const val KEY_SELECTED_WIFI_ID = "selected_wifi_id"
+        const val KEY_ACTIVE_SNAPSHOT_ID = "active_snapshot_id"
         const val KEY_ROUTE_SPEED_MPS = "route_speed_mps"
         const val KEY_ROUTE_REPEAT = "route_repeat"
         const val KEY_JOYSTICK_SPEED_MPS = "joystick_speed_mps"

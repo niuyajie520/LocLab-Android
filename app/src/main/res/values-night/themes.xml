@@ -49,7 +49,5 @@
         <item name="loclabItemCardRadius">20dp</item>
         <item name="loclabItemCardElevation">0dp</item>
         <item name="loclabButtonAllCaps">false</item>
-        <item name="loclabDrawerHeaderBg">@drawable/bg_drawer_header_pixel</item>
-        <item name="loclabDrawerItemBg">@drawable/drawer_item_bg_pixel</item>
     </style>
 </resources>

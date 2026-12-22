@@ -21,7 +21,7 @@ import com.loclab.freelocation.util.DiagnosticLogger
 import com.loclab.freelocation.util.ElevationHelper
 import com.loclab.freelocation.util.FlightProfile
 import com.loclab.freelocation.util.GeoMath
-import com.loclab.freelocation.util.OsmHelper
+import com.loclab.freelocation.util.GeocoderService
 import com.loclab.freelocation.util.OsrmRouteHelper
 import com.loclab.freelocation.xposed.LocLabXposedStatus
 import kotlinx.coroutines.withContext
@@ -291,7 +291,7 @@ class AiTools(
         val q = args.getString("query").trim()
         val nameArg = args.optString("name").trim()
         val addressOnly = GeocodeAnchor.isHouseNumberAddress(q)
-        var candidates = OsmHelper.forwardGeocodeCandidates(context, q, limit = 5)
+        var candidates = GeocoderService.forwardGeocodeCandidates(context, q, limit = 5)
         var refinedViaWeb: String? = null
         // 坐标是不是只按门牌沿路插值出来的（常偏几百米到几公里）
         var interpolated = false
@@ -301,7 +301,7 @@ class AiTools(
         if (!addressOnly && webSearchEnabled && hasCjk(q) && (candidates.isEmpty() || !candidates.first().precise)) {
             val dsKey = deepSeekSearchKey()
             val webHits = WebSearchHelper.search("$q 地址", 6, dsKey, withContent = true).results
-            val regionPrefix = OsmHelper.extractChineseRegionPrefix(q)
+            val regionPrefix = GeocoderService.extractChineseRegionPrefix(q)
             val poiName = GeocodeAnchor.subjectOf(q)
             for (streetAddr in extractStreetAddresses(webHits).take(3)) {
                 val addrQuery = if (regionPrefix != null && !streetAddr.contains(regionPrefix.take(2))) {
@@ -312,7 +312,7 @@ class AiTools(
                 // 先用「门牌+名称」查名称本身，纯门牌只是兜底（插值坐标会偏）
                 if (poiName != null) {
                     val combinedQuery = "$addrQuery$poiName"
-                    val combined = OsmHelper.forwardGeocodeCandidates(context, combinedQuery, limit = 3)
+                    val combined = GeocoderService.forwardGeocodeCandidates(context, combinedQuery, limit = 3)
                     val hit = combined.firstOrNull { it.precise && GeocodeAnchor.matchesSubject(it.name, it.address, poiName) }
                     if (hit != null) {
                         refinedViaWeb = combinedQuery
@@ -321,7 +321,7 @@ class AiTools(
                         break
                     }
                 }
-                val refined = OsmHelper.forwardGeocodeCandidates(context, addrQuery, limit = 3)
+                val refined = GeocoderService.forwardGeocodeCandidates(context, addrQuery, limit = 3)
                 val preciseHit = refined.firstOrNull { it.precise }
                 if (preciseHit != null && refinedViaWeb == null) {
                     refinedViaWeb = addrQuery
@@ -416,15 +416,15 @@ class AiTools(
     }
 
     /** 门牌地址对应的地名本体坐标：先查「门牌+名称」，再查「区县+名称」，候选必须带着名称主体字样。 */
-    private suspend fun findAnchor(addressQuery: String, subject: String): OsmHelper.GeocodeCandidate? {
-        val region = OsmHelper.extractChineseRegionPrefix(addressQuery)
-        val bare = OsmHelper.extractChineseRegionPrefix(subject)?.let { subject.removePrefix(it) }?.trim() ?: subject
+    private suspend fun findAnchor(addressQuery: String, subject: String): GeocoderService.GeocodeCandidate? {
+        val region = GeocoderService.extractChineseRegionPrefix(addressQuery)
+        val bare = GeocoderService.extractChineseRegionPrefix(subject)?.let { subject.removePrefix(it) }?.trim() ?: subject
         val queries = listOfNotNull(
             "$addressQuery$bare",
             if (region != null) "$region$bare" else subject,
         ).distinct()
         for (aq in queries) {
-            val hit = OsmHelper.forwardGeocodeCandidates(context, aq, limit = 3).firstOrNull {
+            val hit = GeocoderService.forwardGeocodeCandidates(context, aq, limit = 3).firstOrNull {
                 it.precise && !GeocodeAnchor.isHouseNumberAddress(it.name) && GeocodeAnchor.matchesSubject(it.name, it.address, bare)
             }
             if (hit != null) return hit
@@ -451,7 +451,7 @@ class AiTools(
 
     private suspend fun reverseGeocode(args: JSONObject): String {
         val (lat, lng) = readWgs(args)
-        val addr = OsmHelper.reverseGeocode(context, lat, lng) ?: return err("无法解析该坐标的地址")
+        val addr = GeocoderService.reverseGeocode(context, lat, lng) ?: return err("无法解析该坐标的地址")
         return JSONObject().apply {
             put("ok", true)
             put("address", addr.first); put("city", addr.second); put("country", addr.third)
@@ -461,10 +461,10 @@ class AiTools(
     private suspend fun setLocation(args: JSONObject): String {
         val item: MockLocationItem = if (args.has("location_id")) {
             val id = args.getLong("location_id")
-            withContext(AppDispatchers.io) { app.db.getLocationById(id) } ?: return err("没有 id=$id 的位置")
+            app.repo.location(id) ?: return err("没有 id=$id 的位置")
         } else {
             val (lat, lng) = readWgs(args)
-            val addr = OsmHelper.reverseGeocode(context, lat, lng)
+            val addr = GeocoderService.reverseGeocode(context, lat, lng)
             val name = args.optString("name").trim().ifBlank { addr?.first?.takeIf { it.isNotBlank() } ?: fmt(lat, lng) }
             val draft = MockLocationItem(
                 name = name,
@@ -477,7 +477,7 @@ class AiTools(
                 altitude = withContext(AppDispatchers.io) { ElevationHelper.pointElevation(lat, lng) }?.coerceAtLeast(0.0) ?: 0.0,
                 accuracy = app.prefs.mockGpsAccuracy
             )
-            val id = withContext(AppDispatchers.io) { app.db.insertLocation(draft, app.prefs.historySize) }
+            val id = app.repo.addLocation(draft)
             draft.copy(id = id)
         }
         preflight()?.let { return err(it) }
@@ -516,10 +516,10 @@ class AiTools(
         var built: BuiltRoute? = null
 
         val saved: MockRouteItem? = when {
-            plan != null && plan.routeId > 0 -> withContext(AppDispatchers.io) { app.db.getRouteById(plan.routeId) }
+            plan != null && plan.routeId > 0 -> app.repo.route(plan.routeId)
             plan == null && args.has("route_id") -> {
                 val id = args.getLong("route_id")
-                withContext(AppDispatchers.io) { app.db.getRouteById(id) } ?: return err("没有 id=$id 的路线")
+                app.repo.route(id) ?: return err("没有 id=$id 的路线")
             }
             else -> null
         }
@@ -557,10 +557,10 @@ class AiTools(
 
         var route = base.copy(speedMps = speedMps, repeat = repeat)
         if (route.id == 0L) {
-            val id = withContext(AppDispatchers.io) { app.db.insertRoute(route) }
+            val id = app.repo.addRoute(route)
             route = route.copy(id = id)
         } else {
-            withContext(AppDispatchers.io) { app.db.updateRoute(route) }
+            app.repo.updateRoute(route)
         }
         preflight()?.let { return err(it) }
         app.prefs.selectedRouteId = route.id
@@ -659,8 +659,8 @@ class AiTools(
 
     private suspend fun endNames(pts: List<RoutePoint>): Pair<String, String> {
         val first = pts.first(); val last = pts.last()
-        val s = runCatching { OsmHelper.reverseGeocode(context, first.latitude, first.longitude)?.first }.getOrNull()
-        val e = runCatching { OsmHelper.reverseGeocode(context, last.latitude, last.longitude)?.first }.getOrNull()
+        val s = runCatching { GeocoderService.reverseGeocode(context, first.latitude, first.longitude)?.first }.getOrNull()
+        val e = runCatching { GeocoderService.reverseGeocode(context, last.latitude, last.longitude)?.first }.getOrNull()
         return s.orEmpty().ifBlank { fmt(first.latitude, first.longitude) } to e.orEmpty().ifBlank { fmt(last.latitude, last.longitude) }
     }
 
@@ -837,8 +837,8 @@ class AiTools(
         val id = args.getLong("location_id")
         val name = args.optString("name").trim()
         if (name.isEmpty()) return err("名称不能为空")
-        val item = withContext(AppDispatchers.io) { app.db.getLocationById(id) } ?: return err("没有 id=$id 的位置")
-        withContext(AppDispatchers.io) { app.db.updateLocation(item.copy(name = name)) }
+        val item = app.repo.location(id) ?: return err("没有 id=$id 的位置")
+        app.repo.updateLocation(item.copy(name = name))
         return JSONObject().apply { put("ok", true); put("location_id", id); put("name", name) }.toString()
     }
 
@@ -846,8 +846,8 @@ class AiTools(
         val id = args.getLong("route_id")
         val name = args.optString("name").trim()
         if (name.isEmpty()) return err("名称不能为空")
-        val item = withContext(AppDispatchers.io) { app.db.getRouteById(id) } ?: return err("没有 id=$id 的路线")
-        withContext(AppDispatchers.io) { app.db.updateRoute(item.copy(name = name)) }
+        val item = app.repo.route(id) ?: return err("没有 id=$id 的路线")
+        app.repo.updateRoute(item.copy(name = name))
         return JSONObject().apply { put("ok", true); put("route_id", id); put("name", name) }.toString()
     }
 
@@ -883,7 +883,7 @@ class AiTools(
 
     private suspend fun listLocations(args: JSONObject): String {
         val limit = args.optInt("limit", 20).coerceIn(1, 100)
-        val items = withContext(AppDispatchers.io) { app.db.getAllLocations(args.optString("query").trim()) }
+        val items = app.repo.locations(args.optString("query").trim())
         return JSONObject().apply {
             put("ok", true)
             put("total", items.size)
@@ -893,7 +893,7 @@ class AiTools(
 
     private suspend fun listRoutes(args: JSONObject): String {
         val limit = args.optInt("limit", 20).coerceIn(1, 100)
-        val items = withContext(AppDispatchers.io) { app.db.getAllRoutes(args.optString("query").trim()) }
+        val items = app.repo.routes(args.optString("query").trim())
         return JSONObject().apply {
             put("ok", true)
             put("total", items.size)
@@ -912,13 +912,13 @@ class AiTools(
 
     private suspend fun saveLocation(args: JSONObject): String {
         val (lat, lng) = readWgs(args)
-        val addr = OsmHelper.reverseGeocode(context, lat, lng)
+        val addr = GeocoderService.reverseGeocode(context, lat, lng)
         val item = MockLocationItem(
             name = args.getString("name").trim().ifBlank { fmt(lat, lng) },
             address = addr?.first.orEmpty(), city = addr?.second.orEmpty(), country = addr?.third.orEmpty(),
             latitude = lat, longitude = lng, accuracy = app.prefs.mockGpsAccuracy
         )
-        val id = withContext(AppDispatchers.io) { app.db.insertLocation(item, app.prefs.historySize) }
+        val id = app.repo.addLocation(item)
         return JSONObject().apply { put("ok", true); put("location_id", id) }.toString()
     }
 
@@ -932,7 +932,7 @@ class AiTools(
     }
 
     private suspend fun listWifi(): String {
-        val items = withContext(AppDispatchers.io) { app.db.getAllWifis() }
+        val items = app.repo.wifis()
         return JSONObject().apply {
             put("ok", true)
             put("items", JSONArray().apply {
@@ -945,12 +945,12 @@ class AiTools(
         val wifi: MockWifiItem = when {
             args.has("wifi_id") -> {
                 val id = args.getLong("wifi_id")
-                withContext(AppDispatchers.io) { app.db.getWifiById(id) } ?: return err("没有 id=$id 的 WiFi")
+                app.repo.wifi(id) ?: return err("没有 id=$id 的 WiFi")
             }
             args.optString("ssid").isNotBlank() -> {
                 val bssid = args.optString("bssid").trim().ifBlank { randomBssid() }
                 val draft = MockWifiItem(ssid = args.getString("ssid").trim(), bssid = bssid)
-                val id = withContext(AppDispatchers.io) { app.db.insertWifi(draft) }
+                val id = app.repo.addWifi(draft)
                 draft.copy(id = id)
             }
             else -> return err("需要 wifi_id 或 ssid")
