@@ -21,6 +21,7 @@
 
         <TextView
             android:id="@+id/tvConvTitle"
+            android:textDirection="firstStrongLtr"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:ellipsize="end"

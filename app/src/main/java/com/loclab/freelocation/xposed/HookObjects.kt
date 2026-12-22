@@ -27,6 +27,13 @@ internal object HookObjects {
         }
     }
 
+    private val logged = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+
+    /** 同一件事每个进程只往 LSPosed 日志写一次，便于确认快照回放在真机上造对象成功。 */
+    fun logOnce(key: String, msg: String) {
+        if (logged.add(key)) runCatching { de.robv.android.xposed.XposedBridge.log("LocLab env: $msg") }
+    }
+
     private val unsafe: Any? by lazy {
         runCatching {
             val cls = Class.forName("sun.misc.Unsafe")

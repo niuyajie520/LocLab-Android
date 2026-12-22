@@ -76,6 +76,10 @@ internal object CellAndSimHooks {
     private fun buildCellInfoList(cfg: BridgeConfig, cl: ClassLoader?): List<Any> {
         if (cfg.useEnvCells) {
             val env = cfg.envCells.mapNotNull { HookObjects.cellInfo(it, cl) }
+            HookObjects.logOnce(
+                "cell:${cfg.envCells.size}",
+                "cell replay ${env.size}/${cfg.envCells.size} " + env.joinToString(",") { it.javaClass.simpleName }
+            )
             if (env.isNotEmpty()) return env
         }
         return buildCellInfoLteList(cfg)

@@ -4,11 +4,13 @@
         <item>Auto (System)</item>
         <item>English</item>
         <item>中文</item>
+        <item>العربية</item>
     </string-array>
     <string-array name="language_values">
         <item>auto</item>
         <item>en</item>
         <item>zh</item>
+        <item>ar</item>
     </string-array>
     <string-array name="theme_entries">
         <item>Follow System</item>

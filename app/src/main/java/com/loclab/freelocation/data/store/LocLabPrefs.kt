@@ -100,6 +100,16 @@ class LocLabPrefs(context: Context) {
         get() = raw.getBoolean(KEY_MOCK_DRIFT, true)
         set(value) = raw.edit().putBoolean(KEY_MOCK_DRIFT, value).apply()
 
+    /** 模拟气压计：按模拟位置的海拔给出气压（ISA），默认关。 */
+    var mockBarometer: Boolean
+        get() = raw.getBoolean(KEY_MOCK_BAROMETER, false)
+        set(value) = raw.edit().putBoolean(KEY_MOCK_BAROMETER, value).apply()
+
+    /** 蓝牙模拟：模拟期间挡住真实 BLE 扫描结果，套用了快照时回放快照里的 BLE 设备，默认关。 */
+    var mockBluetooth: Boolean
+        get() = raw.getBoolean(KEY_MOCK_BLUETOOTH, false)
+        set(value) = raw.edit().putBoolean(KEY_MOCK_BLUETOOTH, value).apply()
+
     var mockGpsSignalRoot: Boolean
         get() = raw.getBoolean(KEY_MOCK_GPS_SIGNAL_ROOT, true)
         set(value) = raw.edit().putBoolean(KEY_MOCK_GPS_SIGNAL_ROOT, value).apply()
@@ -337,6 +347,8 @@ class LocLabPrefs(context: Context) {
         const val KEY_MOCK_ACCURACY = "mock_gps_accuracy"
         const val KEY_MOCK_DRIFT = "mock_gps_float_enable"
         const val KEY_MOCK_GPS_SIGNAL_ROOT = "mock_gps_status_enable"
+        const val KEY_MOCK_BAROMETER = "mock_barometer_enable"
+        const val KEY_MOCK_BLUETOOTH = "mock_bluetooth_enable"
         const val KEY_ALLOW_GPS_SEARCH_NOROOT = "mock_allow_search_gps_enable"
         const val KEY_EXTERNAL_API = "is_mock_api_enabled"
         const val KEY_MOCK_SIM_ROOT = "mock_siminfo_enable"

@@ -2,7 +2,7 @@ package com.loclab.freelocation.util
 
 import androidx.core.os.LocaleListCompat
 
-/** 设置页语言选项（auto / en / zh）与 AppCompat 应用语言之间的换算。 */
+/** 设置页语言选项（auto / en / zh / ar）与 AppCompat 应用语言之间的换算。 */
 object LanguageTags {
     const val AUTO = "auto"
 
@@ -10,6 +10,7 @@ object LanguageTags {
     fun toTag(option: String): String? = when (option) {
         "en" -> "en"
         "zh" -> "zh-CN"
+        "ar" -> "ar"
         else -> null
     }
 
@@ -19,6 +20,7 @@ object LanguageTags {
         return when (lang) {
             "en" -> "en"
             "zh" -> "zh"
+            "ar" -> "ar"
             else -> AUTO
         }
     }

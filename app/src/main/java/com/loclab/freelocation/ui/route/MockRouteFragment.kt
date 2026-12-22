@@ -1,7 +1,10 @@
 package com.loclab.freelocation.ui.route
 
+import android.Manifest
 import android.app.Activity
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.text.Editable
@@ -14,6 +17,7 @@ import android.widget.PopupMenu
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
+import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.DiffUtil
@@ -30,12 +34,15 @@ import com.loclab.freelocation.databinding.DialogAddRouteBinding
 import com.loclab.freelocation.databinding.FragmentMockRouteBinding
 import com.loclab.freelocation.databinding.ItemHistoryCardBinding
 import com.loclab.freelocation.engine.NoRootMockEngine
+import com.loclab.freelocation.engine.RouteRecordingService
 import com.loclab.freelocation.ui.MainFabHandler
 import com.loclab.freelocation.ui.map.MapPickerActivity
 import com.loclab.freelocation.util.AppDispatchers
 import com.loclab.freelocation.util.GeoMath
+import com.loclab.freelocation.util.GpxCodec
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.Locale
@@ -82,6 +89,12 @@ class MockRouteFragment : Fragment(), MainFabHandler {
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        // 录制服务存好一条轨迹后刷新列表（drop(1) 跳过订阅时的当前值）
+        viewLifecycleOwner.lifecycleScope.launch {
+            RouteRecordingService.saved.drop(1).collect {
+                _binding?.let { b -> reloadRoutes(b.etSearch.text?.toString().orEmpty()) }
+            }
+        }
         app = LocLabApp.from(requireContext())
         adapter = RouteHistoryAdapter(
             onClick = { selectRoute(it) },
@@ -162,6 +175,67 @@ class MockRouteFragment : Fragment(), MainFabHandler {
     }
 
     override fun onMainFabClick() {
+        val rec = RouteRecordingService.state.value
+        val recordLabel = if (rec.recording) {
+            getString(R.string.route_record_stop, rec.points, RouteRecordingService.formatDistance(rec.distanceM))
+        } else {
+            getString(R.string.route_record_start)
+        }
+        AlertDialog.Builder(requireContext())
+            .setTitle(R.string.dialog_add_route_title)
+            .setItems(arrayOf(getString(R.string.route_add_manual), recordLabel)) { _, which ->
+                if (which == 0) showManualRouteDialog() else toggleRecording()
+            }
+            .show()
+    }
+
+    private fun toggleRecording() {
+        if (RouteRecordingService.state.value.recording) {
+            RouteRecordingService.stop(requireContext())
+            return
+        }
+        val snap = app.controller.snapshot.value
+        if (snap.isMockingLocation || snap.isMockingRoute) {
+            Toast.makeText(requireContext(), R.string.record_stop_mock_first, Toast.LENGTH_LONG).show()
+            return
+        }
+        val perms = buildList {
+            add(Manifest.permission.ACCESS_FINE_LOCATION)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) add(Manifest.permission.POST_NOTIFICATIONS)
+        }
+        val missing = perms.filter {
+            ContextCompat.checkSelfPermission(requireContext(), it) != PackageManager.PERMISSION_GRANTED
+        }
+        if (missing.isNotEmpty()) {
+            recordPermLauncher.launch(missing.toTypedArray())
+            return
+        }
+        RouteRecordingService.start(requireContext())
+        Toast.makeText(requireContext(), R.string.record_started, Toast.LENGTH_LONG).show()
+    }
+
+    private val recordPermLauncher = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { res ->
+        if (res[Manifest.permission.ACCESS_FINE_LOCATION] == true) toggleRecording()
+    }
+
+    private var pendingGpx: Pair<String, String>? = null
+
+    private val gpxExportLauncher = registerForActivityResult(ActivityResultContracts.CreateDocument("application/gpx+xml")) { uri ->
+        val (_, gpx) = pendingGpx ?: return@registerForActivityResult
+        pendingGpx = null
+        if (uri == null) return@registerForActivityResult
+        val appCtx = requireContext().applicationContext
+        viewLifecycleOwner.lifecycleScope.launch {
+            val ok = withContext(AppDispatchers.io) {
+                runCatching {
+                    appCtx.contentResolver.openOutputStream(uri)?.use { it.write(gpx.toByteArray(Charsets.UTF_8)) } != null
+                }.getOrDefault(false)
+            }
+            Toast.makeText(appCtx, if (ok) R.string.msg_gpx_exported else R.string.msg_gpx_export_failed, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun showManualRouteDialog() {
         val dbBinding = DialogAddRouteBinding.inflate(layoutInflater)
         AlertDialog.Builder(requireContext())
             .setTitle(R.string.dialog_add_route_title)
@@ -351,7 +425,8 @@ class MockRouteFragment : Fragment(), MainFabHandler {
         popup.menu.add(0, 1, 0, if (item.pinned) R.string.action_unpin else R.string.action_pin_to_top)
         popup.menu.add(0, 2, 1, R.string.action_edit)
         popup.menu.add(0, 3, 2, R.string.action_share)
-        popup.menu.add(0, 4, 3, R.string.action_delete)
+        popup.menu.add(0, 5, 3, R.string.action_export_gpx)
+        popup.menu.add(0, 4, 4, R.string.action_delete)
         popup.setOnMenuItemClickListener {
             when (it.itemId) {
                 1 -> viewLifecycleOwner.lifecycleScope.launch {
@@ -362,12 +437,12 @@ class MockRouteFragment : Fragment(), MainFabHandler {
                     Intent(requireContext(), EditRouteActivity::class.java)
                         .putExtra(EditRouteActivity.EXTRA_ROUTE_ID, item.id)
                 )
+                5 -> {
+                    pendingGpx = item.name to GpxCodec.write(item.name, item.allPoints())
+                    gpxExportLauncher.launch(item.name.replace(Regex("[\\\\/:*?\"<>|]"), "_") + ".gpx")
+                }
                 3 -> {
-                    val gpx = buildString {
-                        appendLine("""<?xml version="1.0" encoding="UTF-8"?><gpx version="1.1"><trk><name>${item.name}</name><trkseg>""")
-                        item.allPoints().forEach { p -> appendLine("""<trkpt lat="${p.latitude}" lon="${p.longitude}"></trkpt>""") }
-                        appendLine("""</trkseg></trk></gpx>""")
-                    }
+                    val gpx = GpxCodec.write(item.name, item.allPoints())
                     startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
                         type = "text/plain"
                         putExtra(Intent.EXTRA_TEXT, gpx)
@@ -415,7 +490,7 @@ private class RouteHistoryAdapter(
         val distKm = GeoMath.totalDistanceMeters(r.allPoints()) / 1000.0
         holder.binding.ivBadge.setImageResource(R.drawable.ic_route)
         holder.binding.tvTitle.text = r.name
-        holder.binding.tvSubLabel.text = "Dist:"
+        holder.binding.tvSubLabel.setText(R.string.label_route_distance)
         holder.binding.tvSubValue.text = String.format(Locale.US, "%.2f km • %.1f m/s", distKm, r.speedMps)
         holder.binding.tvPinned.visibility = if (r.pinned) View.VISIBLE else View.GONE
         holder.binding.root.setOnClickListener { onClick(r) }

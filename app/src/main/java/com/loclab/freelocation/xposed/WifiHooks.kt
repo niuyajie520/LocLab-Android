@@ -24,10 +24,10 @@ internal object WifiHooks {
             if (sr != null) out += sr
         }
         if (cfg.useEnvWifi) {
-            cfg.envWifi.asSequence()
-                .filter { it.bssid.lowercase() != connectedBssid }
-                .mapNotNull(HookObjects::scanResult)
-                .forEach { out += it }
+            val wanted = cfg.envWifi.filter { it.bssid.lowercase() != connectedBssid }
+            val built = wanted.mapNotNull(HookObjects::scanResult)
+            out += built
+            HookObjects.logOnce("wifi:${wanted.size}", "wifi replay ${built.size}/${wanted.size}")
         }
         return out
     }

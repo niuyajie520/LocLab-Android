@@ -2,14 +2,15 @@ package com.loclab.freelocation.xposed
 
 import android.hardware.Sensor
 import android.util.SparseArray
+import com.loclab.freelocation.util.Barometer
 import de.robv.android.xposed.XC_MethodHook
 import de.robv.android.xposed.XposedHelpers
 import java.util.concurrent.ConcurrentHashMap
 
-/** GNSS 卫星状态（GnssStatus）与传感器事件（计步器）。 */
+/** GNSS 卫星状态（GnssStatus）与传感器事件（计步器、气压计）。 */
 internal object GnssAndSensorHooks {
 
-    private val stepHandleCache = ConcurrentHashMap<Int, Boolean>()
+    private val sensorTypeCache = ConcurrentHashMap<Int, Int>()
 
     fun installGnss(pkg: String, cl: ClassLoader) {
         val gnssCls = "android.location.GnssStatus"
@@ -87,19 +88,20 @@ internal object GnssAndSensorHooks {
         }
     }
 
-    private fun isStepCounterHandle(eventQueue: Any, handle: Int): Boolean {
-        stepHandleCache[handle]?.let { return it }
+    /** 传感器 handle → 类型；一个进程里 handle 不变，查一次缓存起来。 */
+    private fun sensorType(eventQueue: Any, handle: Int): Int {
+        sensorTypeCache[handle]?.let { return it }
         val resolved = runCatching {
-            val manager = XposedHelpers.getObjectField(eventQueue, "mManager") ?: return@runCatching false
-            val map = XposedHelpers.getObjectField(manager, "mHandleToSensor") ?: return@runCatching false
+            val manager = XposedHelpers.getObjectField(eventQueue, "mManager") ?: return@runCatching -1
+            val map = XposedHelpers.getObjectField(manager, "mHandleToSensor") ?: return@runCatching -1
             val sensor = when (map) {
                 is Map<*, *> -> map[handle] as? Sensor
                 is SparseArray<*> -> map.get(handle) as? Sensor
                 else -> null
             }
-            sensor?.type == Sensor.TYPE_STEP_COUNTER
-        }.getOrDefault(false)
-        stepHandleCache[handle] = resolved
+            sensor?.type ?: -1
+        }.getOrDefault(-1)
+        sensorTypeCache[handle] = resolved
         return resolved
     }
 
@@ -116,13 +118,21 @@ internal object GnssAndSensorHooks {
                 object : XC_MethodHook() {
                     override fun beforeHookedMethod(param: MethodHookParam) {
                         val cfg = XposedConfigReader.forPackage(pkg) ?: return
-                        if (!cfg.stepsActive || cfg.mockSteps <= 0L) return
+                        val wantSteps = cfg.stepsActive && cfg.mockSteps > 0L
+                        val wantBaro = cfg.locActive && cfg.mockBarometer
+                        if (!wantSteps && !wantBaro) return
                         val handle = param.args.getOrNull(0) as? Int ?: return
                         val eventQueue = param.thisObject ?: return
-                        if (!isStepCounterHandle(eventQueue, handle)) return
                         val values = param.args.getOrNull(1) as? FloatArray ?: return
-                        if (values.isNotEmpty() && values[0] >= 0f) {
-                            values[0] = values[0] + cfg.mockSteps.toFloat()
+                        if (values.isEmpty()) return
+                        when (sensorType(eventQueue, handle)) {
+                            Sensor.TYPE_STEP_COUNTER -> if (wantSteps && values[0] >= 0f) {
+                                values[0] = values[0] + cfg.mockSteps.toFloat()
+                            }
+                            // 气压计：按模拟海拔给 ISA 气压 + 慢漂移，和定位里的海拔一致
+                            Sensor.TYPE_PRESSURE -> if (wantBaro) {
+                                values[0] = Barometer.simulatedHpa(cfg.alt, System.currentTimeMillis())
+                            }
                         }
                     }
                 }

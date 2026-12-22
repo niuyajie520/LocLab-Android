@@ -110,7 +110,7 @@ class EnvironmentFragment : Fragment(), MainFabHandler {
                     return@launch
                 }
                 skipNotes(res).takeIf { it.isNotEmpty() }?.let { Toast.makeText(ctx, it, Toast.LENGTH_LONG).show() }
-                val stamp = SimpleDateFormat("MM-dd HH:mm", Locale.getDefault()).format(Date())
+                val stamp = SimpleDateFormat("MM-dd HH:mm", Locale.US).format(Date())
                 askName(getString(R.string.env_default_name, stamp)) { label ->
                     viewLifecycleOwner.lifecycleScope.launch {
                         val snap = EnvironmentSnapshot(
@@ -162,7 +162,8 @@ class EnvironmentFragment : Fragment(), MainFabHandler {
 
     private fun showDetail(s: EnvironmentSnapshot) {
         val msg = buildString {
-            append(String.format(Locale.US, "%.6f, %.6f", s.latitude, s.longitude)).append('\n')
+            // 坐标用 LTR 隔离，阿拉伯语界面下负号和逗号不会被重排
+            append('\u2066').append(String.format(Locale.US, "%.6f, %.6f", s.latitude, s.longitude)).append('\u2069').append('\n')
             append(dateText(s.createdAt)).append("\n\n")
             append(getString(R.string.env_detail_wifi, s.wifi.size)).append('\n')
             if (s.wifi.isEmpty()) append("  ").append(getString(R.string.env_detail_none)).append('\n')

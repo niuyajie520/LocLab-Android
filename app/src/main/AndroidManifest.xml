@@ -154,6 +154,12 @@
             android:foregroundServiceType="location" />
 
         <service
+            android:name=".engine.RouteRecordingService"
+            android:enabled="true"
+            android:exported="false"
+            android:foregroundServiceType="location" />
+
+        <service
             android:name=".engine.JoystickOverlayService"
             android:enabled="true"
             android:exported="false" />

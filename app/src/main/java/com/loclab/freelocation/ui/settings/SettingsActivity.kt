@@ -139,6 +139,14 @@ class SettingsFragment : PreferenceFragmentCompat() {
             true
         }
 
+        // 这几个开关改了要立即写进桥接配置，正在模拟时马上生效
+        listOf(LocLabPrefs.KEY_MOCK_BAROMETER, LocLabPrefs.KEY_MOCK_BLUETOOTH).forEach { key ->
+            findPreference<SwitchPreferenceCompat>(key)?.setOnPreferenceChangeListener { _, _ ->
+                view?.post { app.controller.onCellConfigChanged() }
+                true
+            }
+        }
+
         findPreference<ListPreference>(LocLabPrefs.KEY_CHINA_CELL_CARRIER)?.setOnPreferenceChangeListener { _, newValue ->
             app.prefs.chinaCellCarrier = newValue.toString()
             app.controller.onCellConfigChanged()

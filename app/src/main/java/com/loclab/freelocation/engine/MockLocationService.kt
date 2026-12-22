@@ -22,6 +22,7 @@ import com.loclab.freelocation.data.model.MockLocationItem
 import com.loclab.freelocation.data.model.MockRouteItem
 import com.loclab.freelocation.data.model.RoutePoint
 import com.loclab.freelocation.ui.MainActivity
+import com.loclab.freelocation.util.LocaleContext
 import com.loclab.freelocation.util.DiagnosticLogger
 import com.loclab.freelocation.util.AltitudeJitter
 import com.loclab.freelocation.util.GeoMath
@@ -29,6 +30,12 @@ import com.loclab.freelocation.util.HumanMotionModel
 import java.util.Locale
 
 class MockLocationService : Service() {
+
+    /** 通知文字跟随应用内语言（Android 12 及以下需要手动套一层）。 */
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(LocaleContext.wrap(newBase))
+    }
+
 
     private var workerThread: HandlerThread? = null
     private var workerHandler: Handler? = null

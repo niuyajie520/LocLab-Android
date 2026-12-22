@@ -483,4 +483,30 @@
     <string name="env_detail_bt">Bluetooth (%1$d)</string>
     <string name="env_detail_none">None</string>
     <string name="env_far_hint">Replays only while the mocked position is within 3 km of where it was captured.</string>
+    <!-- 气压计与蓝牙 -->
+    <string name="cat_mock_sensors">SENSORS &amp; BLUETOOTH (ROOT)</string>
+    <string name="pref_mock_barometer">Mock barometer</string>
+    <string name="pref_mock_barometer_summary">Report air pressure that matches the mocked altitude (standard atmosphere, with slow natural drift)</string>
+    <string name="pref_mock_bluetooth">Mock Bluetooth</string>
+    <string name="pref_mock_bluetooth_summary">While mocking, hide real BLE beacons; replay the applied environment snapshot\'s Bluetooth devices</string>
+    <!-- 录制真实轨迹 -->
+    <string name="route_add_manual">Add a route manually</string>
+    <string name="route_record_start">Record a real track</string>
+    <string name="route_record_stop">Stop recording (%1$d points, %2$s)</string>
+    <string name="record_channel">Track recording</string>
+    <string name="record_notif_title">Recording your real track</string>
+    <string name="record_notif_starting">Waiting for GPS…</string>
+    <string name="record_notif_progress">%1$d points · %2$s</string>
+    <string name="record_stop">Stop and save</string>
+    <string name="record_route_name">Track %1$s</string>
+    <string name="record_start">Track start</string>
+    <string name="record_end">Track end</string>
+    <string name="record_saved">Saved \"%1$s\": %2$d points, %3$s</string>
+    <string name="record_too_short">The track was too short to save. Walk or ride a little further next time.</string>
+    <string name="record_stop_mock_first">Stop mocking first, otherwise the recorded track would be the mocked one.</string>
+    <string name="record_started">Recording started. Stop it from the notification or from this + button.</string>
+    <string name="action_export_gpx">Export GPX file</string>
+    <string name="msg_gpx_exported">GPX file saved</string>
+    <string name="msg_gpx_export_failed">Could not save the GPX file</string>
+    <string name="label_route_distance">Dist:</string>
 </resources>

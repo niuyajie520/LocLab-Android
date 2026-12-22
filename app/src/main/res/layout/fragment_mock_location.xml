@@ -34,6 +34,7 @@
 
             <TextView
                 android:id="@+id/tvTargetTitle"
+                android:textDirection="firstStrongLtr"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
@@ -46,6 +47,7 @@
 
             <TextView
                 android:id="@+id/tvTargetSubtitle"
+                android:textDirection="firstStrongLtr"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="3dp"
@@ -73,6 +75,7 @@
 
                 <TextView
                     android:id="@+id/tvTargetCoords"
+                    android:textDirection="firstStrongLtr"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="6dp"

@@ -483,4 +483,30 @@
     <string name="env_detail_bt">蓝牙（%1$d）</string>
     <string name="env_detail_none">无</string>
     <string name="env_far_hint">只在模拟位置距离采集点 3 公里以内时回放。</string>
+    <!-- 气压计与蓝牙 -->
+    <string name="cat_mock_sensors">传感器与蓝牙（ROOT）</string>
+    <string name="pref_mock_barometer">模拟气压计</string>
+    <string name="pref_mock_barometer_summary">气压与模拟位置的海拔一致（标准大气公式，带缓慢的自然起伏）</string>
+    <string name="pref_mock_bluetooth">模拟蓝牙</string>
+    <string name="pref_mock_bluetooth_summary">模拟期间屏蔽真实的蓝牙信标；套用了环境快照时回放快照里的蓝牙设备</string>
+    <!-- 录制真实轨迹 -->
+    <string name="route_add_manual">手动添加路线</string>
+    <string name="route_record_start">录制真实轨迹</string>
+    <string name="route_record_stop">停止录制（%1$d 个点，%2$s）</string>
+    <string name="record_channel">轨迹录制</string>
+    <string name="record_notif_title">正在录制真实轨迹</string>
+    <string name="record_notif_starting">等待 GPS 定位…</string>
+    <string name="record_notif_progress">%1$d 个点 · %2$s</string>
+    <string name="record_stop">停止并保存</string>
+    <string name="record_route_name">轨迹 %1$s</string>
+    <string name="record_start">轨迹起点</string>
+    <string name="record_end">轨迹终点</string>
+    <string name="record_saved">已保存「%1$s」：%2$d 个点，%3$s</string>
+    <string name="record_too_short">轨迹太短，没有保存。下次多走一段再停。</string>
+    <string name="record_stop_mock_first">请先停止模拟，否则录到的会是模拟出来的轨迹。</string>
+    <string name="record_started">开始录制。可以在通知栏或这里的 + 按钮停止。</string>
+    <string name="action_export_gpx">导出 GPX 文件</string>
+    <string name="msg_gpx_exported">GPX 文件已保存</string>
+    <string name="msg_gpx_export_failed">GPX 文件保存失败</string>
+    <string name="label_route_distance">距离：</string>
 </resources>

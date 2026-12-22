@@ -10,7 +10,7 @@ import de.robv.android.xposed.callbacks.XC_LoadPackage
  * LSPosed / Vector 模块入口（见 assets/xposed_init）。只负责按进程分发：
  * - 本 App：让 [LocLabXposedStatus.isModuleActive] 返回 true；
  * - system_server（`android`）：[SystemServerHooks]；
- * - 其他作用域 App：定位、Wi‑Fi、GNSS、基站/SIM、传感器各组 Hook，彼此独立，一组失败不影响其他组。
+ * - 其他作用域 App：定位、Wi‑Fi、GNSS、基站/SIM、传感器、蓝牙各组 Hook，彼此独立，一组失败不影响其他组。
  */
 class LocLabXposedModule : IXposedHookLoadPackage {
 
@@ -44,6 +44,7 @@ class LocLabXposedModule : IXposedHookLoadPackage {
         guarded("gnss") { GnssAndSensorHooks.installGnss(pkg, cl) }
         guarded("cell") { CellAndSimHooks.install(pkg, cl) }
         guarded("step") { GnssAndSensorHooks.installSensors(pkg, cl) }
+        guarded("bt") { BluetoothHooks.install(pkg, cl) }
     }
 
     private inline fun guarded(tag: String, block: () -> Unit) {
