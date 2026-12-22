@@ -191,6 +191,14 @@
             android:summary="@string/pref_clear_cache_summary"
             android:title="@string/pref_clear_cache" />
         <Preference
+            android:key="cloud_sync"
+            android:summary="@string/pref_cloud_sync_summary"
+            android:title="@string/pref_cloud_sync" />
+        <Preference
+            android:key="trash"
+            android:summary="@string/pref_trash_summary"
+            android:title="@string/pref_trash" />
+        <Preference
             android:key="data_export"
             android:summary="@string/pref_data_export_summary"
             android:title="@string/pref_data_export" />

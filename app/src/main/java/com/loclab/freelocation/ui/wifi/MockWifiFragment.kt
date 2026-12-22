@@ -227,7 +227,9 @@ class MockWifiFragment : Fragment(), MainFabHandler {
                 2 -> showManualDialog(w)
                 3 -> viewLifecycleOwner.lifecycleScope.launch {
                     app.repo.deleteWifi(w.id)
+                    if (!isAdded) return@launch
                     reload()
+                    Toast.makeText(requireContext(), getString(R.string.msg_moved_to_trash, w.ssid.ifBlank { w.bssid }), Toast.LENGTH_SHORT).show()
                 }
             }
             true

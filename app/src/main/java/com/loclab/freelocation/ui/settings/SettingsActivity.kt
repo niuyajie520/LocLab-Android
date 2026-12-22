@@ -20,6 +20,8 @@ import com.loclab.freelocation.data.store.LocLabPrefs
 import com.loclab.freelocation.databinding.ActivitySettingsBinding
 import com.loclab.freelocation.engine.RootShell
 import com.loclab.freelocation.ui.SkinManager
+import com.loclab.freelocation.ui.sync.CloudSyncActivity
+import com.loclab.freelocation.ui.sync.TrashActivity
 import com.loclab.freelocation.util.AppDispatchers
 import com.loclab.freelocation.util.CacheCategory
 import com.loclab.freelocation.util.CacheManager
@@ -182,6 +184,15 @@ class SettingsFragment : PreferenceFragmentCompat() {
                 val mode = withContext(AppDispatchers.io) { RootShell.getSelinuxMode() }
                 if (isAdded) pref.summary = mode
             }
+        }
+
+        findPreference<Preference>("cloud_sync")?.setOnPreferenceClickListener {
+            startActivity(Intent(requireContext(), CloudSyncActivity::class.java))
+            true
+        }
+        findPreference<Preference>("trash")?.setOnPreferenceClickListener {
+            startActivity(Intent(requireContext(), TrashActivity::class.java))
+            true
         }
 
         findPreference<Preference>("open_root_diag")?.setOnPreferenceClickListener {

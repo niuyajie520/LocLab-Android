@@ -453,7 +453,7 @@ class MockRouteFragment : Fragment(), MainFabHandler {
                     if (!isAdded) return@launch
                     if (selectedRoute?.id == item.id) selectedRoute = null
                     reloadRoutes(binding.etSearch.text?.toString().orEmpty())
-                    Toast.makeText(requireContext(), R.string.msg_deleted, Toast.LENGTH_SHORT).show()
+                    Toast.makeText(requireContext(), getString(R.string.msg_moved_to_trash, item.name), Toast.LENGTH_SHORT).show()
                 }
             }
             true

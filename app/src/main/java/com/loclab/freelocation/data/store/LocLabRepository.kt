@@ -5,6 +5,11 @@ import com.loclab.freelocation.data.model.MockLocationItem
 import com.loclab.freelocation.data.model.MockRouteItem
 import com.loclab.freelocation.data.model.MockWifiItem
 import com.loclab.freelocation.data.model.TargetAppItem
+import com.loclab.freelocation.sync.MergeOutcome
+import com.loclab.freelocation.sync.BackupMerger
+import com.loclab.freelocation.trash.TrashEntry
+import com.loclab.freelocation.trash.TrashPolicy
+import com.loclab.freelocation.trash.TrashTable
 import com.loclab.freelocation.util.AppDispatchers
 import kotlinx.coroutines.withContext
 
@@ -62,6 +67,17 @@ class LocLabRepository(
     suspend fun countTargetApps(): Int = io { db.countTargetApps() }
     suspend fun clearHistory() = io { db.clearHistoryAll() }
 
+    // ---- 回收站 ----
+    suspend fun trashEntries(): List<TrashEntry> = io { db.listTrash() }
+    suspend fun countTrash(): Int = io { db.countTrash() }
+    suspend fun restoreFromTrash(table: TrashTable, id: Long): Boolean = io { db.restoreFromTrash(table, id) }
+    suspend fun deleteFromTrash(table: TrashTable, id: Long): Boolean = io { db.deleteFromTrash(table, id) }
+    suspend fun emptyTrash(): Int = io { db.purgeTrash() }
+
+    /** 启动时调用：彻底删除在回收站里超过 7 天的条目。 */
+    suspend fun purgeExpiredTrash(nowMs: Long = System.currentTimeMillis()): Int =
+        io { db.purgeTrash(TrashPolicy.expiryCutoff(nowMs)) }
+
     // ---- 备份 ----
 
     suspend fun exportJson(): String = io { BackupJsonCodec.encode(db.readBackupBundle()) }
@@ -75,6 +91,22 @@ class LocLabRepository(
         val fresh = BackupJsonCodec.newItemsOnly(db.readBackupBundle(), incoming)
         val added = db.insertBundle(fresh, historySize())
         ImportResult(total = incoming.size, added = added)
+    }
+
+    /**
+     * 云同步的“合并”一步：[remoteJson] 里本机没有的条目写进数据库（回收站里的也算“有”，删掉的不会被加回来），
+     * 返回写入后的完整备份 JSON（只含正常条目），用来推回云端。远端为空时 [remoteJson] 传 null。
+     */
+    suspend fun mergeRemote(remoteJson: String?): MergeOutcome = io {
+        val plan = BackupMerger.plan(db.readBackupBundle(includeTrashed = true), remoteJson)
+        val added = if (plan.toInsert.size > 0) db.insertBundle(plan.toInsert, historySize()) else 0
+        val merged = db.readBackupBundle()
+        MergeOutcome(
+            remoteTotal = plan.remoteTotal,
+            addedLocally = added,
+            mergedTotal = merged.size,
+            mergedJson = BackupJsonCodec.encode(merged)
+        )
     }
 
     data class ImportResult(val total: Int, val added: Int) {

@@ -81,11 +81,37 @@ object LocLabSchema {
         "CREATE INDEX IF NOT EXISTS idx_snapshots_order ON ${LocLabDatabase.TBL_SNAPSHOTS}(created_at DESC)"
     )
 
-    /** 全新安装建库。 */
-    fun create(): List<String> = V1 + V2_SNAPSHOTS
+    /** 软删除（回收站）的四张表；deleted_at = 0 表示正常，> 0 是移入回收站的时间戳（毫秒）。 */
+    val SOFT_DELETE_TABLES: List<String> = listOf(
+        LocLabDatabase.TBL_LOCATIONS,
+        LocLabDatabase.TBL_ROUTES,
+        LocLabDatabase.TBL_WIFIS,
+        LocLabDatabase.TBL_SNAPSHOTS
+    )
 
-    /** 从 [oldVersion] 升到当前版本要执行的语句。 */
-    fun upgrade(oldVersion: Int): List<String> = buildList {
+    const val COL_DELETED_AT = "deleted_at"
+
+    /** 查询正常条目时拼在 WHERE 里。 */
+    const val ACTIVE = "$COL_DELETED_AT = 0"
+
+    /**
+     * v3：回收站。SQLite 没有 ADD COLUMN IF NOT EXISTS，[columnsOf] 用来跳过已经存在的列
+     * （比如迁移中途被杀进程后重来），返回 null 表示不检查。
+     */
+    fun v3SoftDelete(columnsOf: ((String) -> Set<String>)? = null): List<String> = buildList {
+        SOFT_DELETE_TABLES.forEach { table ->
+            val has = columnsOf?.invoke(table)?.contains(COL_DELETED_AT) == true
+            if (!has) add("ALTER TABLE $table ADD COLUMN $COL_DELETED_AT INTEGER NOT NULL DEFAULT 0")
+            add("CREATE INDEX IF NOT EXISTS idx_${table}_deleted ON $table($COL_DELETED_AT)")
+        }
+    }
+
+    /** 全新安装建库。 */
+    fun create(): List<String> = V1 + V2_SNAPSHOTS + v3SoftDelete()
+
+    /** 从 [oldVersion] 升到当前版本要执行的语句。[columnsOf] 见 [v3SoftDelete]。 */
+    fun upgrade(oldVersion: Int, columnsOf: ((String) -> Set<String>)? = null): List<String> = buildList {
         if (oldVersion < 2) addAll(V2_SNAPSHOTS)
+        if (oldVersion < 3) addAll(v3SoftDelete(columnsOf))
     }
 }

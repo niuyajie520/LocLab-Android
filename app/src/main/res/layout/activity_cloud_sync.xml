@@ -1,0 +1,327 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/rootLayout"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="?attr/loclabWindowBg"
+    android:orientation="vertical">
+
+    <androidx.appcompat.widget.Toolbar
+        android:id="@+id/toolbar"
+        android:layout_width="match_parent"
+        android:layout_height="?attr/actionBarSize"
+        android:background="?attr/loclabHeaderBg"
+        app:navigationIcon="@drawable/ic_back"
+        app:title="@string/title_cloud_sync"
+        app:titleTextColor="?attr/loclabHeaderText" />
+
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:padding="12dp">
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="10dp"
+                android:paddingStart="4dp"
+                android:paddingEnd="4dp"
+                android:text="@string/sync_intro"
+                android:textColor="?attr/loclabTextSecondary"
+                android:textSize="13sp" />
+
+            <!-- 云盘（SAF） -->
+            <com.google.android.material.card.MaterialCardView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="12dp"
+                app:cardBackgroundColor="?attr/loclabCardBg"
+                app:cardCornerRadius="?attr/loclabCardRadius"
+                app:cardElevation="?attr/loclabCardElevation"
+                app:strokeWidth="0dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:padding="16dp">
+
+                    <TextView
+                        style="@style/SyncCardTitle"
+                        android:text="@string/sync_saf_title" />
+
+                    <TextView
+                        android:id="@+id/tvSafStatus"
+                        style="@style/SyncCardBody"
+                        android:textDirection="locale" />
+
+                    <TextView
+                        style="@style/SyncCardHint"
+                        android:text="@string/sync_saf_hint" />
+
+                    <androidx.constraintlayout.widget.ConstraintLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp">
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnSafFolder"
+                            style="@style/SyncOutlinedButton"
+                            android:text="@string/sync_saf_pick_folder" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnSafNewFile"
+                            style="@style/SyncOutlinedButton"
+                            android:text="@string/sync_saf_new_file" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnSafOpenFile"
+                            style="@style/SyncOutlinedButton"
+                            android:text="@string/sync_saf_open_file" />
+
+                        <androidx.constraintlayout.helper.widget.Flow
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            app:constraint_referenced_ids="btnSafFolder,btnSafNewFile,btnSafOpenFile"
+                            app:flow_horizontalBias="0"
+                            app:flow_horizontalGap="8dp"
+                            app:flow_horizontalStyle="packed"
+                            app:flow_wrapMode="chain"
+                            app:layout_constraintEnd_toEndOf="parent"
+                            app:layout_constraintStart_toStartOf="parent"
+                            app:layout_constraintTop_toTopOf="parent" />
+                    </androidx.constraintlayout.widget.ConstraintLayout>
+
+                    <LinearLayout style="@style/SyncActionRow">
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnSafSync"
+                            style="@style/TealPillButton"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/sync_now" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnSafTest"
+                            style="@style/SyncTextButton"
+                            android:text="@string/sync_test" />
+                    </LinearLayout>
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
+            <!-- WebDAV -->
+            <com.google.android.material.card.MaterialCardView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="12dp"
+                app:cardBackgroundColor="?attr/loclabCardBg"
+                app:cardCornerRadius="?attr/loclabCardRadius"
+                app:cardElevation="?attr/loclabCardElevation"
+                app:strokeWidth="0dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical">
+
+                    <LinearLayout
+                        android:id="@+id/headerWebDav"
+                        style="@style/SyncCollapseHeader">
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:orientation="vertical">
+
+                            <TextView
+                                style="@style/SyncCardTitle"
+                                android:text="@string/sync_webdav_title" />
+
+                            <TextView
+                                android:id="@+id/tvWebDavStatus"
+                                style="@style/SyncCardBody"
+                                android:textDirection="locale" />
+                        </LinearLayout>
+
+                        <ImageView
+                            android:id="@+id/ivWebDavArrow"
+                            style="@style/SyncCollapseArrow"
+                            android:contentDescription="@string/sync_webdav_title" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:id="@+id/bodyWebDav"
+                        style="@style/SyncCollapseBody">
+
+                        <com.google.android.material.textfield.TextInputLayout
+                            android:id="@+id/tilWebDavUrl"
+                            style="@style/SyncField"
+                            android:hint="@string/sync_webdav_url"
+                            app:placeholderText="@string/sync_webdav_url_example">
+
+                            <com.google.android.material.textfield.TextInputEditText
+                                android:id="@+id/etWebDavUrl"
+                                style="@style/SyncFieldText"
+                                android:inputType="textUri" />
+                        </com.google.android.material.textfield.TextInputLayout>
+
+                        <com.google.android.material.textfield.TextInputLayout
+                            style="@style/SyncField"
+                            android:hint="@string/sync_webdav_user">
+
+                            <com.google.android.material.textfield.TextInputEditText
+                                android:id="@+id/etWebDavUser"
+                                style="@style/SyncFieldText"
+                                android:inputType="text" />
+                        </com.google.android.material.textfield.TextInputLayout>
+
+                        <com.google.android.material.textfield.TextInputLayout
+                            style="@style/SyncField"
+                            android:hint="@string/sync_webdav_password"
+                            app:endIconMode="password_toggle">
+
+                            <com.google.android.material.textfield.TextInputEditText
+                                android:id="@+id/etWebDavPass"
+                                style="@style/SyncFieldText"
+                                android:fontFamily="monospace"
+                                android:importantForAutofill="no"
+                                android:inputType="textPassword" />
+                        </com.google.android.material.textfield.TextInputLayout>
+
+                        <TextView
+                            style="@style/SyncCardHint"
+                            android:text="@string/sync_webdav_hint" />
+
+                        <LinearLayout style="@style/SyncActionRow">
+
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/btnWebDavSync"
+                                style="@style/TealPillButton"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="@string/sync_now" />
+
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/btnWebDavTest"
+                                style="@style/SyncTextButton"
+                                android:text="@string/sync_save_test" />
+                        </LinearLayout>
+                    </LinearLayout>
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
+            <!-- GitHub Gist -->
+            <com.google.android.material.card.MaterialCardView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="12dp"
+                app:cardBackgroundColor="?attr/loclabCardBg"
+                app:cardCornerRadius="?attr/loclabCardRadius"
+                app:cardElevation="?attr/loclabCardElevation"
+                app:strokeWidth="0dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical">
+
+                    <LinearLayout
+                        android:id="@+id/headerGist"
+                        style="@style/SyncCollapseHeader">
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:orientation="vertical">
+
+                            <TextView
+                                style="@style/SyncCardTitle"
+                                android:text="@string/sync_gist_title" />
+
+                            <TextView
+                                android:id="@+id/tvGistStatus"
+                                style="@style/SyncCardBody"
+                                android:textDirection="locale" />
+                        </LinearLayout>
+
+                        <ImageView
+                            android:id="@+id/ivGistArrow"
+                            style="@style/SyncCollapseArrow"
+                            android:contentDescription="@string/sync_gist_title" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:id="@+id/bodyGist"
+                        style="@style/SyncCollapseBody">
+
+                        <com.google.android.material.textfield.TextInputLayout
+                            style="@style/SyncField"
+                            android:hint="@string/sync_gist_token"
+                            app:endIconMode="password_toggle">
+
+                            <com.google.android.material.textfield.TextInputEditText
+                                android:id="@+id/etGistToken"
+                                style="@style/SyncFieldText"
+                                android:fontFamily="monospace"
+                                android:importantForAutofill="no"
+                                android:inputType="textPassword" />
+                        </com.google.android.material.textfield.TextInputLayout>
+
+                        <com.google.android.material.textfield.TextInputLayout
+                            style="@style/SyncField"
+                            android:hint="@string/sync_gist_id">
+
+                            <com.google.android.material.textfield.TextInputEditText
+                                android:id="@+id/etGistId"
+                                style="@style/SyncFieldText"
+                                android:fontFamily="monospace"
+                                android:inputType="text" />
+                        </com.google.android.material.textfield.TextInputLayout>
+
+                        <TextView
+                            style="@style/SyncCardHint"
+                            android:text="@string/sync_gist_hint" />
+
+                        <LinearLayout style="@style/SyncActionRow">
+
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/btnGistSync"
+                                style="@style/TealPillButton"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="@string/sync_now" />
+
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/btnGistTest"
+                                style="@style/SyncTextButton"
+                                android:text="@string/sync_save_test" />
+                        </LinearLayout>
+                    </LinearLayout>
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnHistory"
+                style="@style/SyncTextButton"
+                android:layout_gravity="center_horizontal"
+                android:text="@string/sync_history" />
+
+            <ProgressBar
+                android:id="@+id/progress"
+                style="?android:attr/progressBarStyleHorizontal"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:indeterminate="true"
+                android:visibility="invisible" />
+        </LinearLayout>
+    </ScrollView>
+</LinearLayout>

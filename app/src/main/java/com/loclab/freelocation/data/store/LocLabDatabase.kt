@@ -9,6 +9,8 @@ import com.loclab.freelocation.data.model.MockLocationItem
 import com.loclab.freelocation.data.model.MockRouteItem
 import com.loclab.freelocation.data.model.MockWifiItem
 import com.loclab.freelocation.data.model.TargetAppItem
+import com.loclab.freelocation.trash.TrashEntry
+import com.loclab.freelocation.trash.TrashTable
 
 class LocLabDatabase(context: Context) :
     SQLiteOpenHelper(context.applicationContext, DB_NAME, null, DB_VERSION) {
@@ -24,8 +26,14 @@ class LocLabDatabase(context: Context) :
 
     /** 迁移语句见 [LocLabSchema.upgrade]：只加表/列，不动已有数据。 */
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        LocLabSchema.upgrade(oldVersion).forEach(db::execSQL)
+        LocLabSchema.upgrade(oldVersion) { table -> columnsOf(db, table) }.forEach(db::execSQL)
     }
+
+    private fun columnsOf(db: SQLiteDatabase, table: String): Set<String> =
+        db.rawQuery("PRAGMA table_info($table)", null).use { c ->
+            val idx = c.getColumnIndex("name")
+            buildSet { while (c.moveToNext()) add(c.getString(idx)) }
+        }
 
     // ---- Locations ----
 
@@ -73,26 +81,28 @@ class LocLabDatabase(context: Context) :
         writableDatabase.update(TBL_LOCATIONS, cv, "id=?", arrayOf(id.toString()))
     }
 
+    /** 移到回收站（软删除），7 天内可恢复。 */
     fun deleteLocation(id: Long) {
-        writableDatabase.delete(TBL_LOCATIONS, "id=?", arrayOf(id.toString()))
+        softDelete(TBL_LOCATIONS, id)
     }
 
     fun getLocationById(id: Long): MockLocationItem? {
         if (id <= 0L) return null
         readableDatabase.rawQuery(
-            "SELECT * FROM $TBL_LOCATIONS WHERE id=? LIMIT 1",
+            "SELECT * FROM $TBL_LOCATIONS WHERE id=? AND ${LocLabSchema.ACTIVE} LIMIT 1",
             arrayOf(id.toString())
         ).use { c ->
             return if (c.moveToFirst()) readLocation(c) else null
         }
     }
 
-    fun getAllLocations(query: String = ""): List<MockLocationItem> {
+    fun getAllLocations(query: String = "", includeTrashed: Boolean = false): List<MockLocationItem> {
         val q = query.trim()
+        val alive = if (includeTrashed) "1" else LocLabSchema.ACTIVE
         val sql = if (q.isEmpty()) {
-            "SELECT * FROM $TBL_LOCATIONS ORDER BY pinned DESC, updated_at DESC"
+            "SELECT * FROM $TBL_LOCATIONS WHERE $alive ORDER BY pinned DESC, updated_at DESC"
         } else {
-            "SELECT * FROM $TBL_LOCATIONS WHERE name LIKE ? OR address LIKE ? OR CAST(latitude AS TEXT) LIKE ? OR CAST(longitude AS TEXT) LIKE ? ORDER BY pinned DESC, updated_at DESC"
+            "SELECT * FROM $TBL_LOCATIONS WHERE $alive AND (name LIKE ? OR address LIKE ? OR CAST(latitude AS TEXT) LIKE ? OR CAST(longitude AS TEXT) LIKE ?) ORDER BY pinned DESC, updated_at DESC"
         }
         val args = if (q.isEmpty()) null else arrayOf("%$q%", "%$q%", "%$q%", "%$q%")
         val out = mutableListOf<MockLocationItem>()
@@ -107,8 +117,8 @@ class LocLabDatabase(context: Context) :
         writableDatabase.execSQL(
             """
             DELETE FROM $TBL_LOCATIONS
-            WHERE pinned = 0 AND id NOT IN (
-                SELECT id FROM $TBL_LOCATIONS ORDER BY pinned DESC, updated_at DESC LIMIT $limit
+            WHERE pinned = 0 AND ${LocLabSchema.ACTIVE} AND id NOT IN (
+                SELECT id FROM $TBL_LOCATIONS WHERE ${LocLabSchema.ACTIVE} ORDER BY pinned DESC, updated_at DESC LIMIT $limit
             )
             """.trimIndent()
         )
@@ -171,26 +181,28 @@ class LocLabDatabase(context: Context) :
         writableDatabase.update(TBL_ROUTES, cv, "id=?", arrayOf(id.toString()))
     }
 
+    /** 移到回收站（软删除），7 天内可恢复。 */
     fun deleteRoute(id: Long) {
-        writableDatabase.delete(TBL_ROUTES, "id=?", arrayOf(id.toString()))
+        softDelete(TBL_ROUTES, id)
     }
 
     fun getRouteById(id: Long): MockRouteItem? {
         if (id <= 0L) return null
         readableDatabase.rawQuery(
-            "SELECT * FROM $TBL_ROUTES WHERE id=? LIMIT 1",
+            "SELECT * FROM $TBL_ROUTES WHERE id=? AND ${LocLabSchema.ACTIVE} LIMIT 1",
             arrayOf(id.toString())
         ).use { c ->
             return if (c.moveToFirst()) readRoute(c) else null
         }
     }
 
-    fun getAllRoutes(query: String = ""): List<MockRouteItem> {
+    fun getAllRoutes(query: String = "", includeTrashed: Boolean = false): List<MockRouteItem> {
         val q = query.trim()
+        val alive = if (includeTrashed) "1" else LocLabSchema.ACTIVE
         val sql = if (q.isEmpty()) {
-            "SELECT * FROM $TBL_ROUTES ORDER BY pinned DESC, created_at DESC"
+            "SELECT * FROM $TBL_ROUTES WHERE $alive ORDER BY pinned DESC, created_at DESC"
         } else {
-            "SELECT * FROM $TBL_ROUTES WHERE name LIKE ? OR start_name LIKE ? OR end_name LIKE ? ORDER BY pinned DESC, created_at DESC"
+            "SELECT * FROM $TBL_ROUTES WHERE $alive AND (name LIKE ? OR start_name LIKE ? OR end_name LIKE ?) ORDER BY pinned DESC, created_at DESC"
         }
         val args = if (q.isEmpty()) null else arrayOf("%$q%", "%$q%", "%$q%")
         val out = mutableListOf<MockRouteItem>()
@@ -248,24 +260,26 @@ class LocLabDatabase(context: Context) :
         writableDatabase.update(TBL_WIFIS, cv, "id=?", arrayOf(id.toString()))
     }
 
+    /** 移到回收站（软删除），7 天内可恢复。 */
     fun deleteWifi(id: Long) {
-        writableDatabase.delete(TBL_WIFIS, "id=?", arrayOf(id.toString()))
+        softDelete(TBL_WIFIS, id)
     }
 
     fun getWifiById(id: Long): MockWifiItem? {
         if (id <= 0L) return null
         readableDatabase.rawQuery(
-            "SELECT * FROM $TBL_WIFIS WHERE id=? LIMIT 1",
+            "SELECT * FROM $TBL_WIFIS WHERE id=? AND ${LocLabSchema.ACTIVE} LIMIT 1",
             arrayOf(id.toString())
         ).use { c ->
             return if (c.moveToFirst()) readWifi(c) else null
         }
     }
 
-    fun getAllWifis(): List<MockWifiItem> {
+    fun getAllWifis(includeTrashed: Boolean = false): List<MockWifiItem> {
         val out = mutableListOf<MockWifiItem>()
+        val alive = if (includeTrashed) "1" else LocLabSchema.ACTIVE
         readableDatabase.rawQuery(
-            "SELECT * FROM $TBL_WIFIS ORDER BY pinned DESC, created_at DESC",
+            "SELECT * FROM $TBL_WIFIS WHERE $alive ORDER BY pinned DESC, created_at DESC",
             null
         ).use { c ->
             while (c.moveToNext()) out += readWifi(c)
@@ -349,20 +363,22 @@ class LocLabDatabase(context: Context) :
         writableDatabase.update(TBL_SNAPSHOTS, cv, "id=?", arrayOf(id.toString()))
     }
 
+    /** 移到回收站（软删除），7 天内可恢复。 */
     fun deleteSnapshot(id: Long) {
-        writableDatabase.delete(TBL_SNAPSHOTS, "id=?", arrayOf(id.toString()))
+        softDelete(TBL_SNAPSHOTS, id)
     }
 
     fun getSnapshotById(id: Long): EnvironmentSnapshot? {
         if (id <= 0L) return null
-        readableDatabase.rawQuery("SELECT * FROM $TBL_SNAPSHOTS WHERE id=? LIMIT 1", arrayOf(id.toString())).use { c ->
+        readableDatabase.rawQuery("SELECT * FROM $TBL_SNAPSHOTS WHERE id=? AND ${LocLabSchema.ACTIVE} LIMIT 1", arrayOf(id.toString())).use { c ->
             return if (c.moveToFirst()) readSnapshot(c) else null
         }
     }
 
-    fun getAllSnapshots(): List<EnvironmentSnapshot> {
+    fun getAllSnapshots(includeTrashed: Boolean = false): List<EnvironmentSnapshot> {
         val out = mutableListOf<EnvironmentSnapshot>()
-        readableDatabase.rawQuery("SELECT * FROM $TBL_SNAPSHOTS ORDER BY created_at DESC", null).use { c ->
+        val alive = if (includeTrashed) "1" else LocLabSchema.ACTIVE
+        readableDatabase.rawQuery("SELECT * FROM $TBL_SNAPSHOTS WHERE $alive ORDER BY created_at DESC", null).use { c ->
             while (c.moveToNext()) out += readSnapshot(c)
         }
         return out
@@ -381,8 +397,9 @@ class LocLabDatabase(context: Context) :
 
     // ---- Counts & Cleanup ----
 
+    /** 正常（未在回收站的）历史条数。 */
     fun countHistoryItems(): Int =
-        countTable(TBL_LOCATIONS) + countTable(TBL_ROUTES) + countTable(TBL_WIFIS) + countTable(TBL_SNAPSHOTS)
+        LocLabSchema.SOFT_DELETE_TABLES.sumOf { countTable(it, LocLabSchema.ACTIVE) }
 
     fun countTargetApps(): Int = countTable(TBL_TARGET_APPS)
 
@@ -400,24 +417,88 @@ class LocLabDatabase(context: Context) :
         }
     }
 
-    private fun countTable(table: String): Int =
-        readableDatabase.rawQuery("SELECT COUNT(*) FROM $table", null).use { c ->
+    private fun countTable(table: String, where: String = "1"): Int =
+        readableDatabase.rawQuery("SELECT COUNT(*) FROM $table WHERE $where", null).use { c ->
             if (c.moveToFirst()) c.getInt(0) else 0
         }
 
+    // ---- Trash (soft delete) ----
+
+    private fun softDelete(table: String, id: Long, nowMs: Long = System.currentTimeMillis()) {
+        val cv = ContentValues().apply { put(LocLabSchema.COL_DELETED_AT, nowMs) }
+        writableDatabase.update(table, cv, "id=? AND ${LocLabSchema.ACTIVE}", arrayOf(id.toString()))
+    }
+
+    /** 回收站列表，按删除时间倒序。 */
+    fun listTrash(): List<TrashEntry> {
+        val out = mutableListOf<TrashEntry>()
+        TrashTable.entries.forEach { t ->
+            readableDatabase.rawQuery(
+                "SELECT id, ${t.titleCol}, ${t.subtitleCol}, ${LocLabSchema.COL_DELETED_AT} FROM ${t.tableName} " +
+                    "WHERE ${LocLabSchema.COL_DELETED_AT} > 0",
+                null
+            ).use { c ->
+                while (c.moveToNext()) {
+                    out += TrashEntry(
+                        table = t,
+                        id = c.getLong(0),
+                        title = c.getString(1).orEmpty(),
+                        subtitle = c.getString(2).orEmpty(),
+                        deletedAt = c.getLong(3)
+                    )
+                }
+            }
+        }
+        return out.sortedByDescending { it.deletedAt }
+    }
+
+    fun countTrash(): Int =
+        LocLabSchema.SOFT_DELETE_TABLES.sumOf { countTable(it, "${LocLabSchema.COL_DELETED_AT} > 0") }
+
+    fun restoreFromTrash(table: TrashTable, id: Long): Boolean {
+        val cv = ContentValues().apply { put(LocLabSchema.COL_DELETED_AT, 0L) }
+        return writableDatabase.update(table.tableName, cv, "id=? AND ${LocLabSchema.COL_DELETED_AT} > 0", arrayOf(id.toString())) > 0
+    }
+
+    fun deleteFromTrash(table: TrashTable, id: Long): Boolean =
+        writableDatabase.delete(table.tableName, "id=? AND ${LocLabSchema.COL_DELETED_AT} > 0", arrayOf(id.toString())) > 0
+
+    /** 清空回收站；[olderThanMs] > 0 时只删删除时间早于它的（过期清理）。 */
+    fun purgeTrash(olderThanMs: Long = 0L): Int {
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            var total = 0
+            LocLabSchema.SOFT_DELETE_TABLES.forEach { table ->
+                total += if (olderThanMs > 0L) {
+                    db.delete(table, "${LocLabSchema.COL_DELETED_AT} > 0 AND ${LocLabSchema.COL_DELETED_AT} <= ?", arrayOf(olderThanMs.toString()))
+                } else {
+                    db.delete(table, "${LocLabSchema.COL_DELETED_AT} > 0", null)
+                }
+            }
+            db.setTransactionSuccessful()
+            return total
+        } finally {
+            db.endTransaction()
+        }
+    }
+
     // ---- Backup ----
 
-    /** 备份用：一次读出全部用户数据（同一个读事务里，保证前后一致）。 */
-    fun readBackupBundle(): BackupBundle {
+    /**
+     * 备份用：一次读出全部用户数据（同一个读事务里，保证前后一致）。
+     * 导出/上传只要正常条目；[includeTrashed] 给云同步判重用，回收站里的不会被云端副本加回来。
+     */
+    fun readBackupBundle(includeTrashed: Boolean = false): BackupBundle {
         val db = readableDatabase
         db.beginTransactionNonExclusive()
         try {
             return BackupBundle(
-                locations = getAllLocations(),
-                routes = getAllRoutes(),
-                wifis = getAllWifis(),
+                locations = getAllLocations(includeTrashed = includeTrashed),
+                routes = getAllRoutes(includeTrashed = includeTrashed),
+                wifis = getAllWifis(includeTrashed),
                 targetApps = getTargetApps(),
-                snapshots = getAllSnapshots()
+                snapshots = getAllSnapshots(includeTrashed)
             ).also { db.setTransactionSuccessful() }
         } finally {
             db.endTransaction()
@@ -449,7 +530,7 @@ class LocLabDatabase(context: Context) :
 
     companion object {
         const val DB_NAME = "loclab.db"
-        const val DB_VERSION = 2
+        const val DB_VERSION = 3
         const val TBL_LOCATIONS = "history_locations"
         const val TBL_ROUTES = "history_routes"
         const val TBL_WIFIS = "history_wifis"

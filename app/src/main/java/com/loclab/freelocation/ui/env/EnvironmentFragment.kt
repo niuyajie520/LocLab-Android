@@ -212,7 +212,9 @@ class EnvironmentFragment : Fragment(), MainFabHandler {
                 viewLifecycleOwner.lifecycleScope.launch {
                     app.repo.deleteSnapshot(s.id)
                     if (ActiveEnvironment.get()?.id == s.id) setActive(null)
+                    if (!isAdded) return@launch
                     reload()
+                    Toast.makeText(requireContext(), getString(R.string.msg_moved_to_trash, s.label), Toast.LENGTH_SHORT).show()
                 }
             }
             .show()

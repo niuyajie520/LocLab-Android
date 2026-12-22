@@ -46,6 +46,8 @@ class LocLabApp : Application() {
         MapTileSources.ensureInitialized(this)
         TileHttp.prewarm(prefs.defaultMap)
         restoreActiveEnvironment()
+        // 回收站里超过 7 天的条目彻底删除（IO 线程，不影响启动）
+        AppDispatchers.appScope.launch { runCatching { repo.purgeExpiredTrash() } }
     }
 
     /** 进程重启（比如开机自动恢复模拟）后，把上次套用的环境快照读回内存。 */

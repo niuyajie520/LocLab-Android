@@ -142,6 +142,16 @@
             android:label="@string/title_root_diagnostics" />
 
         <activity
+            android:name=".ui.sync.CloudSyncActivity"
+            android:exported="false"
+            android:label="@string/title_cloud_sync" />
+
+        <activity
+            android:name=".ui.sync.TrashActivity"
+            android:exported="false"
+            android:label="@string/title_trash" />
+
+        <activity
             android:name=".ui.ai.AiChatActivity"
             android:exported="false"
             android:label="@string/title_ai_assistant"

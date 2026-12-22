@@ -1,16 +1,9 @@
 package com.loclab.freelocation.ai
 
 import android.content.Context
-import android.security.keystore.KeyGenParameterSpec
-import android.security.keystore.KeyProperties
-import android.util.Base64
+import com.loclab.freelocation.util.KeyStoreCipher
 import org.json.JSONArray
 import org.json.JSONObject
-import java.security.KeyStore
-import javax.crypto.Cipher
-import javax.crypto.KeyGenerator
-import javax.crypto.SecretKey
-import javax.crypto.spec.GCMParameterSpec
 
 /** 内置的 OpenAI 兼容服务商。[baseUrl] 为空表示用户自己填（自定义）。 */
 data class AiProvider(val id: String, val name: String, val baseUrl: String, val defaultModel: String)
@@ -29,6 +22,7 @@ data class AiModelInfo(val id: String, val efforts: List<String> = emptyList())
 class AiConfig(context: Context) {
 
     private val sp = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    private val cipher = KeyStoreCipher(KEY_ALIAS)
 
     init {
         migrateLegacy()
@@ -164,39 +158,9 @@ class AiConfig(context: Context) {
 
     // ---------------- 加密 ----------------
 
-    private fun secretKey(): SecretKey {
-        val ks = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
-        (ks.getKey(KEY_ALIAS, null) as? SecretKey)?.let { return it }
-        val gen = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, ANDROID_KEYSTORE)
-        gen.init(
-            KeyGenParameterSpec.Builder(
-                KEY_ALIAS,
-                KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT
-            )
-                .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
-                .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
-                .setKeySize(256)
-                .build()
-        )
-        return gen.generateKey()
-    }
+    private fun encrypt(plain: String): String = cipher.encrypt(plain)
 
-    private fun encrypt(plain: String): String {
-        val cipher = Cipher.getInstance(TRANSFORMATION)
-        cipher.init(Cipher.ENCRYPT_MODE, secretKey())
-        val iv = cipher.iv
-        val body = cipher.doFinal(plain.toByteArray(Charsets.UTF_8))
-        return Base64.encodeToString(iv + body, Base64.NO_WRAP)
-    }
-
-    private fun decrypt(encoded: String): String {
-        val raw = Base64.decode(encoded, Base64.NO_WRAP)
-        val iv = raw.copyOfRange(0, GCM_IV_LEN)
-        val body = raw.copyOfRange(GCM_IV_LEN, raw.size)
-        val cipher = Cipher.getInstance(TRANSFORMATION)
-        cipher.init(Cipher.DECRYPT_MODE, secretKey(), GCMParameterSpec(128, iv))
-        return String(cipher.doFinal(body), Charsets.UTF_8)
-    }
+    private fun decrypt(encoded: String): String = cipher.decrypt(encoded)
 
     private fun readStringArray(raw: String?): List<String> {
         if (raw.isNullOrBlank()) return emptyList()
@@ -234,10 +198,7 @@ class AiConfig(context: Context) {
         private const val LEGACY_BASE_URL = "ai_base_url"
         private const val LEGACY_MODEL = "ai_model"
         private const val LEGACY_API_KEY_ENC = "ai_api_key_enc"
-        private const val ANDROID_KEYSTORE = "AndroidKeyStore"
         private const val KEY_ALIAS = "loclab_ai_key"
-        private const val TRANSFORMATION = "AES/GCM/NoPadding"
-        private const val GCM_IV_LEN = 12
     }
 }
 

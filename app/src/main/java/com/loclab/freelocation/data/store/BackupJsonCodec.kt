@@ -102,6 +102,16 @@ object BackupJsonCodec {
     }
 
     /** 解析备份；根节点不是 JSON 对象时抛 [org.json.JSONException]。 */
+    /**
+     * 是不是 LocLab 的备份：有 `format = loclab-backup-*`，或者（老文件）至少有一个已知数组。
+     * 云同步用它防止把用户选错的别的 JSON 文件当成空备份覆盖掉。
+     */
+    fun looksLikeBackup(json: String): Boolean {
+        val root = runCatching { JSONObject(json) }.getOrNull() ?: return false
+        if (root.optString("format").startsWith("loclab-backup")) return true
+        return listOf("locations", "routes", "wifis", "targetApps", "snapshots").any { root.optJSONArray(it) != null }
+    }
+
     fun decode(json: String): BackupBundle {
         val root = JSONObject(json)
         return BackupBundle(

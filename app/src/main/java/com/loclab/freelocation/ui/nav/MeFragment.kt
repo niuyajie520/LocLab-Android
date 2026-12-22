@@ -17,6 +17,8 @@ import com.loclab.freelocation.databinding.ItemNavRowBinding
 import com.loclab.freelocation.ui.MainActivity
 import com.loclab.freelocation.ui.settings.RootDiagnosticsActivity
 import com.loclab.freelocation.ui.settings.SettingsActivity
+import com.loclab.freelocation.ui.sync.CloudSyncActivity
+import com.loclab.freelocation.ui.sync.TrashActivity
 import com.loclab.freelocation.ui.settings.SetupGuideActivity
 import com.loclab.freelocation.ui.settings.UpdateUi
 import com.loclab.freelocation.util.AppUpdater
@@ -60,6 +62,12 @@ class MeFragment : Fragment() {
             }
             row(R.drawable.ic_backup, getString(R.string.menu_data_backup), getString(R.string.pref_data_export_summary)) {
                 main?.exportBackup()
+            }
+            row(R.drawable.ic_cloud, getString(R.string.pref_cloud_sync), getString(R.string.pref_cloud_sync_summary)) {
+                startActivity(Intent(requireContext(), CloudSyncActivity::class.java))
+            }
+            row(R.drawable.ic_delete, getString(R.string.pref_trash), getString(R.string.pref_trash_summary)) {
+                startActivity(Intent(requireContext(), TrashActivity::class.java))
             }
             row(R.drawable.ic_share, getString(R.string.menu_share_app), null) {
                 val share = Intent(Intent.ACTION_SEND).apply {
