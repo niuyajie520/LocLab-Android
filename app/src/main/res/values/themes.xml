@@ -23,6 +23,7 @@
         <item name="android:windowBackground">@color/windowBackground</item>
         <item name="android:statusBarColor">@color/windowBackground</item>
         <item name="android:navigationBarColor">@color/windowBackground</item>
+        <item name="android:windowAnimationStyle">@style/LocLabWindowAnimations</item>
         <item name="preferenceTheme">@style/PreferenceThemeOverlay</item>
 
         <!-- Semantic skin tokens: Monet Jade / Morandi Bento -->
@@ -75,6 +76,7 @@
         <item name="android:windowBackground">?attr/colorSurfaceContainerLow</item>
         <item name="android:statusBarColor">?attr/colorSurfaceContainerLow</item>
         <item name="android:navigationBarColor">?attr/colorSurfaceContainerLow</item>
+        <item name="android:windowAnimationStyle">@style/LocLabWindowAnimations</item>
         <item name="preferenceTheme">@style/PreferenceThemeOverlay</item>
 
         <!-- Semantic skin tokens: Pixel Material 3 (Light defaults) -->
@@ -104,6 +106,13 @@
         <item name="loclabItemCardRadius">20dp</item>
         <item name="loclabItemCardElevation">0dp</item>
         <item name="loclabButtonAllCaps">false</item>
+    </style>
+
+    <style name="LocLabWindowAnimations" parent="@android:style/Animation.Activity">
+        <item name="android:activityOpenEnterAnimation">@anim/screen_enter</item>
+        <item name="android:activityOpenExitAnimation">@anim/screen_exit</item>
+        <item name="android:activityCloseEnterAnimation">@anim/screen_pop_enter</item>
+        <item name="android:activityCloseExitAnimation">@anim/screen_pop_exit</item>
     </style>
 
     <style name="Theme.LocLab.EditField" parent="Widget.AppCompat.EditText">

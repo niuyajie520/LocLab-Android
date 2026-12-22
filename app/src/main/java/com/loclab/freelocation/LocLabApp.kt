@@ -48,6 +48,8 @@ class LocLabApp : Application() {
         TileHttp.prewarm(prefs.defaultMap)
         restoreActiveEnvironment()
         CellTowerResolver.init(this)
+        // Global tactile spring click animations for icons, buttons, and cards
+        com.loclab.freelocation.ui.UiMotion.install(this)
         // 回收站里超过 7 天的条目彻底删除（IO 线程，不影响启动）
         AppDispatchers.appScope.launch { runCatching { repo.purgeExpiredTrash() } }
     }

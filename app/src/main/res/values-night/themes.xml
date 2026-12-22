@@ -20,6 +20,7 @@
         <item name="android:windowBackground">?attr/colorSurface</item>
         <item name="android:statusBarColor">?attr/colorSurface</item>
         <item name="android:navigationBarColor">?attr/colorSurface</item>
+        <item name="android:windowAnimationStyle">@style/LocLabWindowAnimations</item>
         <item name="preferenceTheme">@style/PreferenceThemeOverlay</item>
 
         <!-- Semantic skin tokens: Pixel Material 3 (Dark contrast overrides) -->

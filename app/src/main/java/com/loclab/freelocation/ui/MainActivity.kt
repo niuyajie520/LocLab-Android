@@ -9,6 +9,7 @@ import android.view.Menu
 import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup
+import android.view.animation.OvershootInterpolator
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
@@ -62,6 +63,7 @@ class MainActivity : AppCompatActivity(), NavigationView.OnNavigationItemSelecte
     private lateinit var binding: ActivityMainBinding
     private lateinit var app: LocLabApp
     private var currentPage: Int = R.id.nav_mock_location
+    private var lastFabIconRes: Int = 0
     private var appliedSkin: String = ""
 
     private var tvDrawerMode: TextView? = null
@@ -341,10 +343,14 @@ class MainActivity : AppCompatActivity(), NavigationView.OnNavigationItemSelecte
 
     private fun selectPage(navId: Int, autoStart: Boolean = false) {
         val target = if (navId in FRAGMENT_PAGES) navId else R.id.nav_mock_location
+        val isSwitch = supportFragmentManager.findFragmentById(R.id.fragmentContainer) != null && currentPage != target
         currentPage = target
-        supportFragmentManager.beginTransaction()
+        val tx = supportFragmentManager.beginTransaction()
             .setReorderingAllowed(true)
-            .replace(R.id.fragmentContainer, fragmentFor(target, autoStart))
+        if (isSwitch) {
+            tx.setCustomAnimations(R.anim.frag_enter, R.anim.frag_exit)
+        }
+        tx.replace(R.id.fragmentContainer, fragmentFor(target, autoStart))
             .commit()
         updateChrome()
     }
@@ -373,9 +379,35 @@ class MainActivity : AppCompatActivity(), NavigationView.OnNavigationItemSelecte
             R.id.nav_view_wifi -> R.string.menu_nearby_wifi to R.drawable.ic_refresh
             else -> R.string.app_name to R.drawable.ic_add
         }
-        binding.tvHeaderTitle.setText(titleRes)
+        val newTitle = getString(titleRes)
+        if (binding.tvHeaderTitle.text.toString() != newTitle) {
+            binding.tvHeaderTitle.animate().cancel()
+            binding.tvHeaderTitle.alpha = 0f
+            binding.tvHeaderTitle.translationY = 6f
+            binding.tvHeaderTitle.text = newTitle
+            binding.tvHeaderTitle.animate()
+                .alpha(1f)
+                .translationY(0f)
+                .setDuration(200L)
+                .start()
+        }
         binding.fabMain.isVisible = fabIconRes != 0
-        if (fabIconRes != 0) binding.fabMain.setImageResource(fabIconRes)
+        if (fabIconRes != 0 && fabIconRes != lastFabIconRes) {
+            val firstBind = lastFabIconRes == 0
+            lastFabIconRes = fabIconRes
+            binding.fabMain.setImageResource(fabIconRes)
+            if (!firstBind) {
+                binding.fabMain.animate().cancel()
+                binding.fabMain.scaleX = 0.72f
+                binding.fabMain.scaleY = 0.72f
+                binding.fabMain.animate()
+                    .scaleX(1f)
+                    .scaleY(1f)
+                    .setDuration(240L)
+                    .setInterpolator(OvershootInterpolator(2.0f))
+                    .start()
+            }
+        }
         binding.navigationView.setCheckedItem(currentPage)
         SkinManager.styleToolbar(binding.toolbar)
     }
