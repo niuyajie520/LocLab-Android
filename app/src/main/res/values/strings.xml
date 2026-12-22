@@ -425,4 +425,31 @@
     <string name="setup_warn_continue">Start anyway</string>
     <string name="setup_warn_fix">Open setup guide</string>
     <string name="msg_switched_to">Switched to %1$s</string>
+    <!-- GitHub 更新 -->
+    <string name="update_check">Check for updates</string>
+    <string name="update_check_summary">Download the latest version from GitHub Releases and install it</string>
+    <string name="pref_auto_update">Check for updates automatically</string>
+    <string name="pref_auto_update_summary">At most once a day on launch; only prompts when a new version exists</string>
+    <string name="update_checking">Checking GitHub for updates…</string>
+    <string name="update_up_to_date">You are on the latest version (%1$s)</string>
+    <string name="update_failed_title">Update failed</string>
+    <string name="update_failed_msg">Could not reach GitHub: %1$s\n\nIf GitHub is slow on your network, you can download it in the browser instead.</string>
+    <string name="update_open_github">Open GitHub</string>
+    <string name="update_new_title">New version %1$s</string>
+    <string name="update_new_msg">Current %1$s → new %2$s (%3$s)</string>
+    <string name="update_mocking_warn">A mock is running. Installing the update will stop it.</string>
+    <string name="update_skip">Skip this version</string>
+    <string name="update_later">Later</string>
+    <string name="update_download">Download &amp; install</string>
+    <string name="update_downloading_title">Downloading %1$s</string>
+    <string name="update_downloading_start">Connecting…</string>
+    <string name="update_checksum_failed">The downloaded file does not match the SHA-256 published on GitHub, so it was discarded.</string>
+    <string name="update_download_failed_msg">Download failed: %1$s</string>
+    <string name="update_sig_mismatch_title">Signature differs</string>
+    <string name="update_sig_mismatch_msg">The new APK is signed with a different key than the installed LocLab (for example a self-built copy), so it cannot be installed over it. Uninstalling first would also clear the LSPosed scope; after reinstalling, use the setup guide to restore it.</string>
+    <string name="update_installing">Installing the update… LocLab will reopen when done.</string>
+    <string name="update_unknown_sources_title">Allow installing apps</string>
+    <string name="update_unknown_sources_msg">Allow LocLab to install unknown apps, then come back — the install continues automatically.</string>
+    <string name="update_done_title">Updated to %1$s</string>
+    <string name="update_done_reboot_msg">The LSPosed part running in the system framework is still the old version until the phone reboots. Reboot now?</string>
 </resources>

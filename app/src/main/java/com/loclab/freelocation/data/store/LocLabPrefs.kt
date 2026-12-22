@@ -187,6 +187,30 @@ class LocLabPrefs(context: Context) {
         get() = raw.getBoolean(KEY_SETUP_GUIDE_DONE, false)
         set(value) = raw.edit().putBoolean(KEY_SETUP_GUIDE_DONE, value).apply()
 
+    /** 启动时自动检查 GitHub 新版本（一天最多一次）。 */
+    var autoUpdateCheck: Boolean
+        get() = raw.getBoolean(KEY_AUTO_UPDATE_CHECK, true)
+        set(value) = raw.edit().putBoolean(KEY_AUTO_UPDATE_CHECK, value).apply()
+
+    var lastUpdateCheckMs: Long
+        get() = raw.getLong(KEY_LAST_UPDATE_CHECK, 0L)
+        set(value) = raw.edit().putLong(KEY_LAST_UPDATE_CHECK, value).apply()
+
+    /** 用户点了「跳过此版本」的版本号，自动检查时不再提示它。 */
+    var skippedUpdateVersion: String?
+        get() = raw.getString(KEY_SKIPPED_UPDATE_VERSION, null)
+        set(value) = raw.edit().putString(KEY_SKIPPED_UPDATE_VERSION, value).apply()
+
+    /** 去开「安装未知应用」前记下的已下载 APK，回到前台时继续安装。 */
+    var pendingUpdateApk: String?
+        get() = raw.getString(KEY_PENDING_UPDATE_APK, null)
+        set(value) = raw.edit().putString(KEY_PENDING_UPDATE_APK, value).apply()
+
+    /** 上次运行的 versionCode，用来判断刚升级过（0 表示首次安装）。 */
+    var lastRunVersionCode: Int
+        get() = raw.getInt(KEY_LAST_RUN_VERSION_CODE, 0)
+        set(value) = raw.edit().putInt(KEY_LAST_RUN_VERSION_CODE, value).apply()
+
     var batteryTipShown: Boolean
         get() = raw.getBoolean(KEY_BATTERY_TIP_SHOWN, false)
         set(value) = raw.edit().putBoolean(KEY_BATTERY_TIP_SHOWN, value).apply()
@@ -333,5 +357,10 @@ class LocLabPrefs(context: Context) {
         const val KEY_DAILY_STEPS_COUNT = "daily_steps_count"
         const val KEY_DAILY_STEPS_DAY = "daily_steps_day"
         const val KEY_SETUP_GUIDE_DONE = "setup_guide_done"
+        const val KEY_AUTO_UPDATE_CHECK = "auto_update_check"
+        const val KEY_LAST_UPDATE_CHECK = "last_update_check_ms"
+        const val KEY_SKIPPED_UPDATE_VERSION = "skipped_update_version"
+        const val KEY_LAST_RUN_VERSION_CODE = "last_run_version_code"
+        const val KEY_PENDING_UPDATE_APK = "pending_update_apk"
     }
 }

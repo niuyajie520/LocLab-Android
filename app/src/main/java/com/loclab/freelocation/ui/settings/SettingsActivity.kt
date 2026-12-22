@@ -52,7 +52,9 @@ class SettingsActivity : AppCompatActivity() {
         super.onResume()
         if (LocLabApp.from(this).prefs.appSkin != appliedSkin) {
             recreate()
+            return
         }
+        UpdateUi.resumePendingInstall(this)
     }
 }
 
@@ -147,6 +149,10 @@ class SettingsFragment : PreferenceFragmentCompat() {
 
         findPreference<Preference>("version_info")?.summary =
             "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"
+        findPreference<Preference>("check_update")?.setOnPreferenceClickListener {
+            (activity as? AppCompatActivity)?.let { UpdateUi.manualCheck(it) }
+            true
+        }
 
         findPreference<SwitchPreferenceCompat>(LocLabPrefs.KEY_LOGCAT_ENABLED)?.setOnPreferenceChangeListener { _, newValue ->
             if (newValue == true) DiagnosticLogger.start(requireContext())
