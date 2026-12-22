@@ -44,6 +44,7 @@ class LocLabXposedModule : IXposedHookLoadPackage {
         guarded("gnss") { GnssAndSensorHooks.installGnss(pkg, cl) }
         guarded("cell") { CellAndSimHooks.install(pkg, cl) }
         guarded("step") { GnssAndSensorHooks.installSensors(pkg, cl) }
+        guarded("pump") { StepEventPump.install(pkg, cl) }
         guarded("bt") { BluetoothHooks.install(pkg, cl) }
     }
 

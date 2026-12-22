@@ -9,7 +9,7 @@ import de.robv.android.xposed.XC_MethodHook
 import de.robv.android.xposed.XposedHelpers
 import java.util.concurrent.ConcurrentHashMap
 
-/** GNSS 卫星状态（GnssStatus）与传感器事件（计步器、气压计）。 */
+/** GNSS 卫星状态（GnssStatus）与传感器事件（计步器、加速度计、气压计；校园跑见 [RunSensorHooks]）。 */
 internal object GnssAndSensorHooks {
 
     private val sensorTypeCache = ConcurrentHashMap<Int, Int>()
@@ -120,16 +120,23 @@ internal object GnssAndSensorHooks {
                 object : XC_MethodHook() {
                     override fun beforeHookedMethod(param: MethodHookParam) {
                         val cfg = XposedConfigReader.forPackage(pkg) ?: return
+                        val wantRun = RunSensorHooks.wants(cfg)
                         val wantSteps = cfg.stepsActive && cfg.mockSteps > 0L
                         val wantBaro = cfg.locActive && cfg.mockBarometer
                         val wantAccel = cfg.locActive && cfg.mockAccel &&
                             cfg.speed >= GaitAccelSynthesizer.STATIONARY_THRESHOLD_MPS
-                        if (!wantSteps && !wantBaro && !wantAccel) return
+                        if (!wantRun && !wantSteps && !wantBaro && !wantAccel) return
                         val handle = param.args.getOrNull(0) as? Int ?: return
                         val eventQueue = param.thisObject ?: return
                         val values = param.args.getOrNull(1) as? FloatArray ?: return
                         if (values.isEmpty()) return
-                        when (val type = sensorType(eventQueue, handle)) {
+                        val type = sensorType(eventQueue, handle)
+                        // 校园跑：计步器、加速度、气压按同一个会话相位输出
+                        if (wantRun) {
+                            val tsNanos = param.args.getOrNull(3) as? Long ?: 0L
+                            if (RunSensorHooks.apply(type, values, cfg, System.currentTimeMillis(), tsNanos)) return
+                        }
+                        when (type) {
                             Sensor.TYPE_STEP_COUNTER -> if (wantSteps && values[0] >= 0f) {
                                 values[0] = values[0] + cfg.mockSteps.toFloat()
                             }

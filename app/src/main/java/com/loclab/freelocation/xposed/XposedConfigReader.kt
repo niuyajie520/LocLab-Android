@@ -5,6 +5,7 @@ import com.loclab.freelocation.data.model.BluetoothSample
 import com.loclab.freelocation.data.model.CellSample
 import com.loclab.freelocation.data.model.WifiSample
 import com.loclab.freelocation.data.store.SnapshotCodec
+import com.loclab.freelocation.run.RunMotionSpec
 import de.robv.android.xposed.XSharedPreferences
 import org.json.JSONObject
 import java.io.File
@@ -54,7 +55,9 @@ internal data class BridgeConfig(
         /** 套用中的环境快照（模拟位置在快照附近时 App 才会写入，否则为空）。 */
         val envWifi: List<WifiSample> = emptyList(),
         val envCells: List<CellSample> = emptyList(),
-        val envBluetooth: List<BluetoothSample> = emptyList()
+        val envBluetooth: List<BluetoothSample> = emptyList(),
+        /** 校园跑当前段的运动参数；不在跑时为 [RunMotionSpec.INACTIVE]。 */
+        val run: RunMotionSpec = RunMotionSpec.INACTIVE
     ) {
         /** 快照里有基站时优先用快照的真实基站，否则才用按坐标合成的。 */
         val useEnvCells: Boolean get() = locActive && envCells.isNotEmpty()
@@ -158,7 +161,8 @@ internal object XposedConfigReader {
             targetedPackages = targets,
             envWifi = envCache.wifi(runCatching { p.getString("env_wifi", "") }.getOrNull()),
             envCells = envCache.cells(runCatching { p.getString("env_cells", "") }.getOrNull()),
-            envBluetooth = envCache.bluetooth(runCatching { p.getString("env_bt", "") }.getOrNull())
+            envBluetooth = envCache.bluetooth(runCatching { p.getString("env_bt", "") }.getOrNull()),
+            run = envCache.run(runCatching { p.getString("run_spec", "") }.getOrNull())
         )
     }
 
@@ -225,7 +229,8 @@ internal object RootConfigCodec {
             targetedPackages = pkgs,
             envWifi = SnapshotCodec.decodeWifi(env?.optJSONArray("wifi")?.toString()),
             envCells = SnapshotCodec.decodeCells(env?.optJSONArray("cells")?.toString()),
-            envBluetooth = SnapshotCodec.decodeBluetooth(env?.optJSONArray("bluetooth")?.toString())
+            envBluetooth = SnapshotCodec.decodeBluetooth(env?.optJSONArray("bluetooth")?.toString()),
+            run = RunMotionSpec.fromJson(root.optJSONObject("run"))
         )
     }
 }
@@ -238,6 +243,8 @@ internal class EnvDecodeCache {
     private var cellVal: List<CellSample> = emptyList()
     private var btRaw: String? = null
     private var btVal: List<BluetoothSample> = emptyList()
+    private var runRaw: String? = null
+    private var runVal: RunMotionSpec = RunMotionSpec.INACTIVE
 
     @Synchronized
     fun wifi(raw: String?): List<WifiSample> {
@@ -255,5 +262,15 @@ internal class EnvDecodeCache {
     fun bluetooth(raw: String?): List<BluetoothSample> {
         if (raw != btRaw) { btRaw = raw; btVal = SnapshotCodec.decodeBluetooth(raw) }
         return btVal
+    }
+
+    @Synchronized
+    fun run(raw: String?): RunMotionSpec {
+        if (raw != runRaw) {
+            runRaw = raw
+            runVal = if (raw.isNullOrBlank()) RunMotionSpec.INACTIVE
+            else runCatching { RunMotionSpec.fromJson(JSONObject(raw)) }.getOrDefault(RunMotionSpec.INACTIVE)
+        }
+        return runVal
     }
 }
