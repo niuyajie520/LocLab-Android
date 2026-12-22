@@ -16,6 +16,13 @@ Clean, maintainable Android (Kotlin + Gradle) rewrite of **LocLab (`com.loclab.f
 - **APK Size**: ~3 MB (R8 shrunk)
 - **Signing**: release key is kept outside the repo (see *Build*)
 
+## 校园跑专属模式（2.0.0 beta 新增）
+- 「路线」页或「工具」页进入：选已保存路线、在地图上放一个标准 400 米跑道，或实地走一圈录下来（断电有草稿恢复）
+- 配速 / m/s 双向换算 + 步行、慢跑、校园标准、体测四档预设；按里程（2/3/5 km）或圈数，到达后缓行或直接停
+- 自动识别闭环 / 往返；每圈 ±1.5–1.8 m 左右漂移；暂停后可用摇杆走开，继续时先走回暂停点
+- 里程、计步器、加速度计、气压计共用一个运动模型（按开始时间做种子，各进程算出的值一致）；可录 20 秒个人步态模板
+- 计步器 / 加速度计 / 气压计联动需要 ROOT + LSPosed，且跑步 App 在模块作用域内
+
 ## 2.0.0 beta 更新亮点
 - **底部 4 个标签**：定位 / 路线 / 环境与工具 / 我的，取代左侧抽屉；定位卡片顶部直接显示目标点地图，点一下进入选点。
 - **环境快照**：在真实地点一键记录周围的 Wi‑Fi、基站和蓝牙，之后连同位置一起回放（ROOT / LSPosed，模拟位置在记录点 3 km 内才回放）。备份文件格式升级到 v2，旧备份照常导入。
@@ -108,3 +115,7 @@ Without it, builds fall back to the standard Android debug key.
 adb shell am broadcast -a com.loclab.freelocation.ACTION_MOCK_START --ed lat 31.2304 --ed lng 121.4737
 adb shell am broadcast -a com.loclab.freelocation.ACTION_MOCK_STOP
 ```
+
+## License
+LocLab is released under the [GNU General Public License v3.0 or later](LICENSE).
+The campus-run motion model, gait template and step-event code are adapted from LocationSpoofer 3.0.1 (GPL-3.0); see [NOTICE](NOTICE).

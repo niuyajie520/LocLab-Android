@@ -1,0 +1,38 @@
+LocLab
+Copyright (C) 2026 LocLab contributors
+
+This program is free software: you can redistribute it and/or modify it under
+the terms of the GNU General Public License as published by the Free Software
+Foundation, either version 3 of the License, or (at your option) any later
+version. See the LICENSE file for the full text.
+
+This program is distributed in the hope that it will be useful, but WITHOUT ANY
+WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
+PARTICULAR PURPOSE.
+
+-------------------------------------------------------------------------------
+Third-party code
+-------------------------------------------------------------------------------
+
+The campus-run motion engine is adapted from LocationSpoofer 3.0.1
+(Copyright (C) 2026 SuseOAA, GPL-3.0-or-later):
+
+  app/src/main/java/com/loclab/freelocation/run/MotionRealism.kt
+      from core-geo/.../utils/MotionRealism.kt
+      (seeded sum-of-sines noise with closed-form integrals; built-in walk/run
+      waveforms; per-step strength hash)
+  app/src/main/java/com/loclab/freelocation/run/GaitTemplate.kt
+      from core-geo/.../utils/GaitTemplate.kt
+      (50 Hz resampling, autocorrelation step period, stride averaging)
+  app/src/main/java/com/loclab/freelocation/run/CampusRunEngine.kt
+      pause / walk-back-to-pause-point idea from
+      core-data/.../data/motion/MotionController.kt
+  app/src/main/java/com/loclab/freelocation/xposed/StepEventPump.kt
+      listener capture and synthetic SensorEvent idea from
+      xposed/.../hooks/SensorStepHooker.kt
+
+Changes made in LocLab: start-up speed ramp with a shifted noise term so the
+distance never runs backwards, zero-allocation sampling for the Xposed hot
+path, additive gait on top of the real sensor reading, LocLab's own auto
+cadence curve, loop / out-and-back tracks with bounded lateral deviation, and
+the bridge format used by LocLab's hooks.
