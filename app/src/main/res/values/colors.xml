@@ -2,16 +2,12 @@
 <resources>
     <color name="colorPrimary">#008577</color>
     <color name="colorPrimaryDark">#007266</color>
-    <color name="colorPrimaryLight">#44B2A8</color>
     <color name="colorAccent">#008577</color>
 
     <color name="windowBackground">#FAFAFA</color>
     <color name="cardBackground">#FFFFFF</color>
     <color name="surfaceMuted">#F2F4F4</color>
 
-    <color name="drawerGradientStart">#007266</color>
-    <color name="drawerGradientCenter">#008A7C</color>
-    <color name="drawerGradientEnd">#44B2A8</color>
     <color name="drawerSelectedBg">#DCDCDC</color>
 
     <color name="textPrimary">#4E6161</color>
@@ -22,8 +18,6 @@
 
     <color name="divider">#E5E5E5</color>
     <color name="mapPlaceholder">#ECE9E1</color>
-    <color name="switchTrackOff">#B2B2B2</color>
-    <color name="switchThumbOff">#ECECEC</color>
     <color name="white">#FFFFFF</color>
     <color name="black">#000000</color>
     <color name="warningBg">#FFF3E0</color>
@@ -44,7 +38,5 @@
     <color name="pixelSurfaceMuted">#E1E7F0</color>
     <color name="pixelDivider">#DFE3EB</color>
     <color name="pixelTextStrong">#1F1F1F</color>
-    <color name="pixelTextPrimary">#1F1F1F</color>
     <color name="pixelTextSecondary">#444746</color>
-    <color name="pixelTextMuted">#747775</color>
 </resources>

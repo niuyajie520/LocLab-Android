@@ -3,7 +3,7 @@ package com.loclab.freelocation.data.parser
 import com.loclab.freelocation.data.model.MockLocationItem
 import com.loclab.freelocation.util.CoordSystem
 import com.loclab.freelocation.util.CoordTransform
-import java.util.Base64
+import com.loclab.freelocation.util.Base64Url
 import java.util.Locale
 
 /**
@@ -33,7 +33,7 @@ object CoordinateParser {
         val safeName = escapeJson(item.name)
         val safeAddr = escapeJson(item.address)
         val payload = """{"name":"$safeName","addr":"$safeAddr","lat":${item.latitude},"lng":${item.longitude},"alt":${item.altitude}}"""
-        val encoded = Base64.getUrlEncoder().withoutPadding().encodeToString(payload.toByteArray(Charsets.UTF_8))
+        val encoded = Base64Url.encode(payload.toByteArray(Charsets.UTF_8))
         return SCODE_PREFIX + encoded
     }
 
@@ -130,7 +130,7 @@ object CoordinateParser {
 
     private fun parseSCode(b64: String): MockLocationItem? {
         return runCatching {
-            val json = String(Base64.getUrlDecoder().decode(b64.trim()), Charsets.UTF_8)
+            val json = String(Base64Url.decode(b64.trim()), Charsets.UTF_8)
             val lat = extractJsonDouble(json, "lat") ?: return null
             val lng = extractJsonDouble(json, "lng") ?: return null
             if (!isValid(lat, lng)) return null

@@ -1,10 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">LocLab</string>
-    <string name="app_subtitle">LocLab</string>
 
     <!-- Drawer & Titles -->
-    <string name="menu_mock_location">محاكاة الموقع</string>
     <string name="menu_mock_route">محاكاة المسار</string>
     <string name="menu_mock_wifi">محاكاة Wi‑Fi</string>
     <string name="menu_mock_targeted">تطبيقات مستهدفة</string>
@@ -12,9 +10,7 @@
     <string name="menu_gps_location">موقع GPS</string>
     <string name="menu_nearby_cell">الأبراج القريبة</string>
     <string name="menu_nearby_wifi">شبكات Wi‑Fi القريبة</string>
-    <string name="menu_section_settings">الإعدادات</string>
     <string name="menu_settings">الإعدادات</string>
-    <string name="menu_section_more">المزيد</string>
     <string name="menu_root_diagnostics">حالة البيئة</string>
     <string name="menu_data_backup">النسخ الاحتياطي</string>
     <string name="menu_share_app">مشاركة التطبيق</string>
@@ -86,7 +82,6 @@
 
     <!-- Capture Dialog -->
     <string name="dialog_capture_title">التقاط الموقع</string>
-    <string name="dialog_capture_desc">الحصول على موقع الجهاز الحالي.</string>
     <string name="dialog_capture_start">التقاط</string>
     <string name="dialog_capture_reading">جارٍ تحديد الموقع…</string>
     <string name="dialog_capture_failed">الموقع غير متاح</string>
@@ -151,7 +146,6 @@
     <string name="label_bearing">الاتجاه</string>
     <string name="msg_no_cells">لا توجد معلومات أبراج</string>
     <string name="msg_no_wifi">لا توجد نتائج Wi‑Fi</string>
-    <string name="msg_permission_required">إذن الموقع مطلوب</string>
 
     <!-- Run Mode & Permissions Flow -->
     <string name="dialog_run_mode_title">وضع التشغيل</string>
@@ -277,7 +271,6 @@
     <string name="msg_mode_switched">الوضع: %1$s</string>
     <string name="menu_section_ai">الذكاء الاصطناعي</string>
     <string name="title_ai_assistant">المساعد الذكي</string>
-    <string name="ai_empty_hint">أخبر المساعد بما تريد، مثلًا:\n«ضع موقعي عند البوند في شنغهاي»\n«امشِ من تيانانمن إلى وانغفوجينغ بسرعة 5 كم/س»\n«أوقف المحاكاة»</string>
     <string name="ai_input_hint">اكتب رسالة، أو / للأوامر</string>
     <string name="ai_send">إرسال</string>
     <string name="ai_stop">إيقاف</string>
@@ -286,11 +279,8 @@
     <string name="ai_settings">إعدادات الذكاء الاصطناعي</string>
     <string name="ai_settings_msg">اختر مزوّدًا، والصق مفتاح API الخاص به، ثم اختر النماذج. تعمل أي واجهة متوافقة مع OpenAI تدعم استدعاء الأدوات. تُشفَّر المفاتيح عبر Android Keystore وتبقى على هذا الجهاز.</string>
     <string name="ai_base_url">عنوان URL الأساسي</string>
-    <string name="ai_model">النموذج</string>
     <string name="ai_api_key">مفتاح API</string>
     <string name="ai_api_key_saved">تم حفظ إعدادات الذكاء الاصطناعي</string>
-    <string name="ai_api_key_remove">إزالة المفتاح</string>
-    <string name="ai_api_key_removed">تمت إزالة مفتاح API</string>
     <string name="ai_provider">المزوّد</string>
     <string name="ai_models_enabled">النماذج (المحددة تظهر في المبدّل)</string>
     <string name="ai_models_fetch">تحديث</string>
@@ -509,4 +499,25 @@
     <string name="msg_gpx_exported">تم حفظ ملف GPX</string>
     <string name="msg_gpx_export_failed">تعذّر حفظ ملف GPX</string>
     <string name="label_route_distance">المسافة:</string>
+    <!-- v2 底部导航 -->
+    <string name="tab_location">الموقع</string>
+    <string name="tab_route">المسار</string>
+    <string name="tab_tools">الأدوات</string>
+    <string name="tab_me">أنا</string>
+    <string name="title_tools">البيئة والأدوات</string>
+    <string name="section_app">التطبيق</string>
+    <string name="sum_environment">تسجيل وإعادة تشغيل شبكات Wi‑Fi والأبراج والبلوتوث لمكان ما</string>
+    <string name="sum_mock_wifi">تزييف شبكة Wi‑Fi المتصلة</string>
+    <string name="sum_targeted">المحاكاة للتطبيقات التي تختارها فقط (روت)</string>
+    <string name="sum_view_gps">الأقمار الصناعية وتحديد الموقع مباشرة</string>
+    <string name="sum_view_cell">الأبراج من حولك</string>
+    <string name="sum_view_wifi">شبكات Wi‑Fi من حولك</string>
+    <string name="sum_ai">قل ما تريد في جملة واحدة</string>
+    <string name="me_run_mode_current">الحالي: %1$s</string>
+    <string name="me_run_mode_unset">لم يُحدَّد بعد</string>
+    <string name="sum_setup_guide">الأذونات وتطبيق الموقع الوهمي ونطاق LSPosed</string>
+    <string name="sum_settings">المظهر والخرائط واللغة والمستشعرات وغير ذلك</string>
+    <string name="me_about">حول</string>
+    <string name="me_about_summary">الإصدار %1$s · مفتوح المصدر بلا إعلانات · بيانات الخرائط © مساهمو OpenStreetMap</string>
+    <string name="map_preview_desc">خريطة الموقع المستهدف. اضغط لاختيار مكان.</string>
 </resources>

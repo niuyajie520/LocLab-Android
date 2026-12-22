@@ -231,7 +231,7 @@ object AppUpdater {
         val process = ProcessBuilder(*RootShell.rootArgv(cmd)).redirectErrorStream(true).start()
         return try {
             process.outputStream.use { os -> apk.inputStream().use { it.copyTo(os) } }
-            val finished = process.waitFor(90, TimeUnit.SECONDS)
+            val finished = ProcessCompat.waitFor(process, 90_000L)
             val output = process.inputStream.bufferedReader().readText()
             finished && process.exitValue() == 0 && output.contains("Success")
         } catch (_: Exception) {

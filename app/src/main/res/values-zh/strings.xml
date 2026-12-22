@@ -1,10 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">位置工坊</string>
-    <string name="app_subtitle">LocLab</string>
 
     <!-- Drawer & Titles -->
-    <string name="menu_mock_location">位置模拟</string>
     <string name="menu_mock_route">路线模拟</string>
     <string name="menu_mock_wifi">WIFI模拟</string>
     <string name="menu_mock_targeted">独立模拟</string>
@@ -12,9 +10,7 @@
     <string name="menu_gps_location">GPS位置</string>
     <string name="menu_nearby_cell">附近基站</string>
     <string name="menu_nearby_wifi">附近WIFI</string>
-    <string name="menu_section_settings">设置</string>
     <string name="menu_settings">设置</string>
-    <string name="menu_section_more">更多</string>
     <string name="menu_root_diagnostics">环境状态</string>
     <string name="menu_data_backup">数据备份</string>
     <string name="menu_share_app">分享应用</string>
@@ -86,7 +82,6 @@
 
     <!-- Capture Dialog -->
     <string name="dialog_capture_title">采集位置</string>
-    <string name="dialog_capture_desc">获取设备当前坐标</string>
     <string name="dialog_capture_start">采集</string>
     <string name="dialog_capture_reading">定位中...</string>
     <string name="dialog_capture_failed">无法获取位置</string>
@@ -151,7 +146,6 @@
     <string name="label_bearing">方向</string>
     <string name="msg_no_cells">暂无基站信息</string>
     <string name="msg_no_wifi">暂无 WiFi 结果</string>
-    <string name="msg_permission_required">需要位置权限</string>
 
     <!-- Run Mode & Permissions Flow -->
     <string name="dialog_run_mode_title">运行模式</string>
@@ -277,7 +271,6 @@
     <string name="msg_mode_switched">模式：%1$s</string>
     <string name="menu_section_ai">AI</string>
     <string name="title_ai_assistant">AI 助手</string>
-    <string name="ai_empty_hint">直接告诉助手要做什么，例如：\n“把位置定到上海外滩”\n“从天安门步行到王府井，时速 5 公里”\n“停止模拟”</string>
     <string name="ai_input_hint">输入内容，或输入 / 选常用指令</string>
     <string name="ai_send">发送</string>
     <string name="ai_stop">停止</string>
@@ -286,11 +279,8 @@
     <string name="ai_settings">AI 设置</string>
     <string name="ai_settings_msg">选服务商、填 API Key，再勾选要用的模型。任何带工具调用的 OpenAI 兼容接口都能用。密钥用 Android Keystore 加密，只保存在本机。</string>
     <string name="ai_base_url">接口地址（Base URL）</string>
-    <string name="ai_model">模型</string>
     <string name="ai_api_key">API Key</string>
     <string name="ai_api_key_saved">AI 设置已保存</string>
-    <string name="ai_api_key_remove">删除密钥</string>
-    <string name="ai_api_key_removed">已删除 API Key</string>
     <string name="ai_provider">服务商</string>
     <string name="ai_models_enabled">模型（勾选的会出现在切换菜单里）</string>
     <string name="ai_models_fetch">刷新</string>
@@ -509,4 +499,25 @@
     <string name="msg_gpx_exported">GPX 文件已保存</string>
     <string name="msg_gpx_export_failed">GPX 文件保存失败</string>
     <string name="label_route_distance">距离：</string>
+    <!-- v2 底部导航 -->
+    <string name="tab_location">定位</string>
+    <string name="tab_route">路线</string>
+    <string name="tab_tools">工具</string>
+    <string name="tab_me">我的</string>
+    <string name="title_tools">环境与工具</string>
+    <string name="section_app">应用</string>
+    <string name="sum_environment">记录并回放某个地点的 Wi‑Fi、基站和蓝牙</string>
+    <string name="sum_mock_wifi">伪装当前连接的 Wi‑Fi</string>
+    <string name="sum_targeted">只对选中的 App 模拟（ROOT）</string>
+    <string name="sum_view_gps">实时卫星与定位</string>
+    <string name="sum_view_cell">周围的基站</string>
+    <string name="sum_view_wifi">周围的 Wi‑Fi</string>
+    <string name="sum_ai">一句话说出你想做什么</string>
+    <string name="me_run_mode_current">当前：%1$s</string>
+    <string name="me_run_mode_unset">尚未选择</string>
+    <string name="sum_setup_guide">权限、模拟位置应用、LSPosed 作用域</string>
+    <string name="sum_settings">主题、地图、语言、传感器等</string>
+    <string name="me_about">关于</string>
+    <string name="me_about_summary">版本 %1$s · 开源、无广告 · 地图数据 © OpenStreetMap 贡献者</string>
+    <string name="map_preview_desc">目标位置地图，点按可选点</string>
 </resources>

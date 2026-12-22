@@ -257,7 +257,8 @@ object EnvironmentScanner {
      * 取 LTE/GSM/WCDMA 小区的 MCC 或 MNC 字符串。Android 9 起有 mccString/mncString（保留 MNC 前导 0）；
      * 更早只有整数版本，MNC 按两位补 0（中国大陆运营商都是两位）。
      */
-    private fun plmnPart(id: android.telephony.CellIdentity, mcc: Boolean): String {
+    // 参数用 Any：CellIdentity 这个父类 API 28 才有，minSdk 24 上不能出现在签名里
+    private fun plmnPart(id: Any, mcc: Boolean): String {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             val str = when (id) {
                 is android.telephony.CellIdentityLte -> if (mcc) id.mccString else id.mncString

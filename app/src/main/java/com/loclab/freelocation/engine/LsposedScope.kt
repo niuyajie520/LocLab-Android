@@ -5,8 +5,8 @@ import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteException
 import android.os.Process
 import com.loclab.freelocation.R
+import com.loclab.freelocation.util.ProcessCompat
 import java.io.File
-import java.util.concurrent.TimeUnit
 
 /**
  * Reads which apps this module is scoped to in LSPosed (and forks such as Vector that keep the
@@ -143,7 +143,7 @@ object LsposedScope {
         val process = ProcessBuilder(*RootShell.rootArgv("cat '$srcPath' 2>/dev/null")).start()
         return try {
             process.inputStream.use { input -> dest.outputStream().use { input.copyTo(it) } }
-            val ok = process.waitFor(5, TimeUnit.SECONDS) && process.exitValue() == 0 && dest.length() > 0
+            val ok = ProcessCompat.waitFor(process, 5_000L) && process.exitValue() == 0 && dest.length() > 0
             if (!ok) dest.delete()
             ok
         } catch (_: Exception) {

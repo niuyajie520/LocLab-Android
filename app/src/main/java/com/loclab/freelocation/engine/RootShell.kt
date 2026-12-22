@@ -1,10 +1,10 @@
 package com.loclab.freelocation.engine
 
 import android.util.Base64
+import com.loclab.freelocation.util.ProcessCompat
 import java.io.BufferedReader
 import java.io.File
 import java.io.InputStreamReader
-import java.util.concurrent.TimeUnit
 
 data class ShellResult(
     val exitCode: Int,
@@ -147,16 +147,16 @@ object RootShell {
             }
             outThread.start()
             errThread.start()
-            val finished = process.waitFor(timeoutSec, TimeUnit.SECONDS)
+            val finished = ProcessCompat.waitFor(process, timeoutSec * 1000L)
             if (!finished) {
-                process.destroyForcibly()
+                ProcessCompat.kill(process)
                 return ShellResult(-1, outBuf.toString().trim(), "Timeout after ${timeoutSec}s")
             }
             outThread.join(1000)
             errThread.join(1000)
             ShellResult(process.exitValue(), outBuf.toString().trim(), errBuf.toString().trim())
         } catch (t: Throwable) {
-            process?.destroyForcibly()
+            process?.let { ProcessCompat.kill(it) }
             ShellResult(-1, "", t.message ?: t.javaClass.simpleName)
         }
     }

@@ -42,8 +42,6 @@
         <item name="loclabItemCardRadius">4dp</item>
         <item name="loclabItemCardElevation">2dp</item>
         <item name="loclabButtonAllCaps">true</item>
-        <item name="loclabDrawerHeaderBg">@drawable/bg_drawer_header</item>
-        <item name="loclabDrawerItemBg">@drawable/drawer_item_bg</item>
     </style>
 
     <!-- Google Pixel (Material 3 / Material You) Skin -->
@@ -96,8 +94,6 @@
         <item name="loclabItemCardRadius">20dp</item>
         <item name="loclabItemCardElevation">0dp</item>
         <item name="loclabButtonAllCaps">false</item>
-        <item name="loclabDrawerHeaderBg">@drawable/bg_drawer_header_pixel</item>
-        <item name="loclabDrawerItemBg">@drawable/drawer_item_bg_pixel</item>
     </style>
 
     <style name="Theme.LocLab.EditField" parent="Widget.AppCompat.EditText">
@@ -106,10 +102,6 @@
         <item name="colorControlNormal">?attr/loclabHeaderSubText</item>
         <item name="colorControlActivated">?attr/loclabHeaderText</item>
         <item name="android:backgroundTint">?attr/loclabHeaderText</item>
-    </style>
-
-    <style name="DrawerMenuText" parent="TextAppearance.AppCompat.Body2">
-        <item name="android:textSize">14sp</item>
     </style>
 
     <style name="TealPillButton" parent="Widget.MaterialComponents.Button">

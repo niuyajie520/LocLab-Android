@@ -6,7 +6,6 @@ import android.content.res.ColorStateList
 import android.content.res.Configuration
 import android.graphics.Color
 import android.view.Menu
-import android.widget.ImageView
 import androidx.annotation.AttrRes
 import androidx.annotation.ColorRes
 import androidx.appcompat.widget.Toolbar
@@ -113,9 +112,6 @@ object SkinManager {
                 resolveColor(activity, R.attr.loclabHeaderBg, R.color.colorPrimary)
             )
             binding.toolbar.setBackgroundColor(Color.TRANSPARENT)
-        }
-        binding.navigationView.getHeaderView(0)?.let { header ->
-            header.findViewById<ImageView>(android.R.id.icon)?.isVisible = true
         }
         styleToolbar(binding.toolbar)
     }

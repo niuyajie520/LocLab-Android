@@ -7,6 +7,7 @@ import android.location.LocationManager
 import android.os.Build
 import android.os.CancellationSignal
 import android.os.SystemClock
+import androidx.core.content.ContextCompat
 import androidx.core.location.LocationManagerCompat
 import kotlin.coroutines.resume
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -43,7 +44,7 @@ object RealLocationFetcher {
             val signal = CancellationSignal()
             cont.invokeOnCancellation { signal.cancel() }
             runCatching {
-                LocationManagerCompat.getCurrentLocation(lm, provider, signal, context.mainExecutor) { loc ->
+                LocationManagerCompat.getCurrentLocation(lm, provider, signal, ContextCompat.getMainExecutor(context)) { loc ->
                     if (cont.isActive) cont.resume(loc)
                 }
             }.onFailure { if (cont.isActive) cont.resume(null) }
