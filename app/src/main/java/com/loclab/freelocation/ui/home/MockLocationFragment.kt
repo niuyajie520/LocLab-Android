@@ -3,6 +3,8 @@ package com.loclab.freelocation.ui.home
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.ColorStateList
+import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -143,6 +145,10 @@ class MockLocationFragment : Fragment(), MainFabHandler {
             }
         }
 
+        binding.btnQuickCampusRun.setOnClickListener {
+            startActivity(Intent(requireContext(), com.loclab.freelocation.ui.run.CampusRunActivity::class.java))
+        }
+
         binding.switchJoystick.setOnCheckedChangeListener { _, isChecked ->
             if (isChecked && !Settings.canDrawOverlays(requireContext())) {
                 binding.switchJoystick.isChecked = false
@@ -189,8 +195,31 @@ class MockLocationFragment : Fragment(), MainFabHandler {
         viewLifecycleOwner.lifecycleScope.launch {
             app.controller.snapshot.collect { snap ->
                 val b = _binding ?: return@collect
-                b.btnStartStop.setText(if (snap.isAnyMocking) R.string.action_stop_mock else R.string.action_start_mock)
+                val active = snap.isAnyMocking
+                b.btnStartStop.setText(if (active) R.string.action_stop_mock else R.string.action_start_mock)
+                val ctx = requireContext()
+                val btnBg = if (active) {
+                    ContextCompat.getColor(ctx, R.color.errorText)
+                } else {
+                    com.loclab.freelocation.ui.SkinManager.resolveColor(ctx, R.attr.loclabPrimary, R.color.colorPrimary)
+                }
+                val btnFg = if (active) {
+                    ContextCompat.getColor(ctx, R.color.onErrorText)
+                } else {
+                    com.loclab.freelocation.ui.SkinManager.resolveColor(ctx, R.attr.loclabOnPrimary, R.color.monetOnPrimary)
+                }
+                b.btnStartStop.backgroundTintList = ColorStateList.valueOf(btnBg)
+                b.btnStartStop.setTextColor(btnFg)
+                b.btnStartStop.iconTint = ColorStateList.valueOf(btnFg)
+                val dotColor = if (active) {
+                    ContextCompat.getColor(ctx, R.color.successText)
+                } else {
+                    com.loclab.freelocation.ui.SkinManager.resolveColor(ctx, R.attr.loclabPrimary, R.color.colorPrimary)
+                }
+                (b.dotHeroBadge.background?.mutate() as? GradientDrawable)?.setColor(dotColor)
+                b.tvHeroBadge.setText(if (active) R.string.status_mocking_loc else R.string.label_target_location)
                 updateCellsTint(snap.cellsMockEnabled)
+                updateJoystickTile(snap.joystickActive)
                 if (b.switchJoystick.isChecked != snap.joystickActive) b.switchJoystick.isChecked = snap.joystickActive
                 if (snap.lastError != null && !snap.isAnyMocking) {
                     Toast.makeText(requireContext(), snap.lastError, Toast.LENGTH_LONG).show()
@@ -309,13 +338,43 @@ class MockLocationFragment : Fragment(), MainFabHandler {
     }
 
     private fun updateCellsTint(enabled: Boolean) {
-        val ctx = requireContext()
-        val color = if (enabled) {
-            com.loclab.freelocation.ui.SkinManager.resolveColor(ctx, R.attr.loclabPrimary, R.color.colorPrimary)
+        val ctx = context ?: return
+        val b = _binding ?: return
+        val bg = if (enabled) {
+            com.loclab.freelocation.ui.SkinManager.resolveColor(ctx, R.attr.loclabSecondaryContainer, R.color.monetSecondaryContainer)
+        } else {
+            com.loclab.freelocation.ui.SkinManager.resolveColor(ctx, R.attr.loclabCardBg, R.color.cardBackground)
+        }
+        val iconColor = if (enabled) {
+            com.loclab.freelocation.ui.SkinManager.resolveColor(ctx, R.attr.loclabOnSecondaryContainer, R.color.monetOnSecondaryContainer)
         } else {
             com.loclab.freelocation.ui.SkinManager.resolveColor(ctx, R.attr.loclabTextMuted, R.color.textMuted)
         }
-        binding.ivCellsIcon.setColorFilter(color)
+        val subColor = if (enabled) iconColor else com.loclab.freelocation.ui.SkinManager.resolveColor(ctx, R.attr.loclabTextMuted, R.color.textMuted)
+        b.btnCellsToggle.setCardBackgroundColor(bg)
+        b.btnCellsToggle.strokeWidth = if (enabled) 0 else (resources.displayMetrics.density).toInt().coerceAtLeast(1)
+        b.ivCellsIcon.setColorFilter(iconColor)
+        b.tvCellsStatus.setText(if (enabled) R.string.status_on else R.string.status_off)
+        b.tvCellsStatus.setTextColor(subColor)
+    }
+
+    private fun updateJoystickTile(enabled: Boolean) {
+        val ctx = context ?: return
+        val b = _binding ?: return
+        val bg = if (enabled) {
+            com.loclab.freelocation.ui.SkinManager.resolveColor(ctx, R.attr.loclabSecondaryContainer, R.color.monetSecondaryContainer)
+        } else {
+            com.loclab.freelocation.ui.SkinManager.resolveColor(ctx, R.attr.loclabCardBg, R.color.cardBackground)
+        }
+        val subColor = if (enabled) {
+            com.loclab.freelocation.ui.SkinManager.resolveColor(ctx, R.attr.loclabOnSecondaryContainer, R.color.monetOnSecondaryContainer)
+        } else {
+            com.loclab.freelocation.ui.SkinManager.resolveColor(ctx, R.attr.loclabTextMuted, R.color.textMuted)
+        }
+        b.cardJoystickTile.setCardBackgroundColor(bg)
+        b.cardJoystickTile.strokeWidth = if (enabled) 0 else (resources.displayMetrics.density).toInt().coerceAtLeast(1)
+        b.tvJoystickStatus.setText(if (enabled) R.string.status_on else R.string.status_off)
+        b.tvJoystickStatus.setTextColor(subColor)
     }
 
     private fun reloadHistory(query: String) {

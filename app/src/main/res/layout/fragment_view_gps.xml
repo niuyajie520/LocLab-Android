@@ -9,12 +9,14 @@
     <com.google.android.material.card.MaterialCardView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginStart="12dp"
-        android:layout_marginEnd="12dp"
+        android:layout_marginStart="16dp"
+        android:layout_marginTop="4dp"
+        android:layout_marginEnd="16dp"
         app:cardBackgroundColor="?attr/loclabCardBg"
         app:cardCornerRadius="?attr/loclabCardRadius"
-        app:cardElevation="?attr/loclabCardElevation"
-        app:strokeWidth="0dp">
+        app:cardElevation="0dp"
+        app:strokeColor="?attr/loclabDivider"
+        app:strokeWidth="1dp">
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -70,12 +72,13 @@
     <com.google.android.material.card.MaterialCardView
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_margin="12dp"
+        android:layout_margin="16dp"
         android:layout_weight="1"
         app:cardBackgroundColor="@color/mapPlaceholder"
         app:cardCornerRadius="?attr/loclabCardRadius"
-        app:cardElevation="?attr/loclabCardElevation"
-        app:strokeWidth="0dp">
+        app:cardElevation="0dp"
+        app:strokeColor="?attr/loclabDivider"
+        app:strokeWidth="1dp">
 
         <org.osmdroid.views.MapView
             android:id="@+id/mapViewGps"

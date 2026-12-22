@@ -746,4 +746,13 @@
     <string name="nav_campus_run_desc">اللفات والإيقاع والخطوات والمشية في مكان واحد</string>
     <string name="route_campus_card_title">وضع الجري في الحرم</string>
     <string name="route_campus_card_body">اجرِ لفات بإيقاع محدد مع خطوات ومشية وبارومتر متطابقة.</string>
+    <string name="menu_mock_location">الموقع</string>
+    <string name="menu_section_more">النظام</string>
+    <string name="status_idle">خامل</string>
+    <string name="status_mocking_loc">نشط</string>
+    <string name="status_mocking_route">مسار نشط</string>
+    <string name="status_on">مفعّل</string>
+    <string name="status_off">متوقف</string>
+    <string name="map_pick_cue">اضغط للاختيار</string>
+    <string name="tile_campus_subtitle">لفات وإيقاع</string>
 </resources>

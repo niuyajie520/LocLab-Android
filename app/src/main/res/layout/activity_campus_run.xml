@@ -16,6 +16,11 @@
         app:title="@string/title_campus_run"
         app:titleTextColor="?attr/loclabHeaderText" />
 
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="?attr/loclabDivider" />
+
     <ScrollView
         android:id="@+id/scroll"
         android:layout_width="match_parent"

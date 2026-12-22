@@ -1,10 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- 「工具」标签里的子页面（以前在侧边抽屉里） -->
-    <item name="nav_environment" type="id" />
-    <item name="nav_mock_wifi" type="id" />
-    <item name="nav_mock_targeted" type="id" />
-    <item name="nav_view_gps" type="id" />
-    <item name="nav_view_cell" type="id" />
-    <item name="nav_view_wifi" type="id" />
+    <!-- Reserved IDs for future drawer sub-destinations -->
 </resources>

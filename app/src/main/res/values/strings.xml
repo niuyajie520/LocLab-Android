@@ -25,8 +25,8 @@
     <string name="title_root_diagnostics">Environment Status</string>
 
     <!-- Common Actions -->
-    <string name="action_start_mock">START MOCK</string>
-    <string name="action_stop_mock">STOP MOCK</string>
+    <string name="action_start_mock">Start mock</string>
+    <string name="action_stop_mock">Stop mock</string>
     <string name="action_pause">PAUSE</string>
     <string name="action_resume">RESUME</string>
     <string name="action_cancel">CANCEL</string>
@@ -53,7 +53,7 @@
     <string name="action_clear_waypoints">Clear Waypoints</string>
 
     <!-- Home / Mock Location -->
-    <string name="label_target_location">TARGET LOCATION</string>
+    <string name="label_target_location">Target location</string>
     <string name="label_lat_lng">Lat/Lng:</string>
     <string name="label_cells">Cells</string>
     <string name="label_joystick">Joystick</string>
@@ -101,11 +101,11 @@
     <string name="hint_search_map">Search place or lat,lng</string>
 
     <!-- Mock Route -->
-    <string name="label_target_route">TARGET ROUTE</string>
-    <string name="label_start_point">START POINT</string>
-    <string name="label_end_point">END POINT</string>
+    <string name="label_target_route">Target route</string>
+    <string name="label_start_point">Start point</string>
+    <string name="label_end_point">End point</string>
     <string name="label_sf">Speed</string>
-    <string name="label_repeat">REPEAT</string>
+    <string name="label_repeat">Repeat</string>
     <string name="label_history_routes">History Routes</string>
     <string name="hint_empty_routes">Tap + to add a route</string>
     <string name="dialog_add_route_title">Add Route</string>
@@ -742,4 +742,13 @@
     <string name="nav_campus_run_desc">Laps, pace, steps and gait in one place</string>
     <string name="route_campus_card_title">Campus run mode</string>
     <string name="route_campus_card_body">Run laps at a set pace with matching steps, gait and barometer.</string>
+    <string name="menu_mock_location">Location</string>
+    <string name="menu_section_more">System</string>
+    <string name="status_idle">Idle</string>
+    <string name="status_mocking_loc">Mocking</string>
+    <string name="status_mocking_route">Route Active</string>
+    <string name="status_on">On</string>
+    <string name="status_off">Off</string>
+    <string name="map_pick_cue">Tap map to pick</string>
+    <string name="tile_campus_subtitle">Laps &amp; gait</string>
 </resources>

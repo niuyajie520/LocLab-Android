@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+    <group android:checkableBehavior="single">
+        <item
+            android:id="@+id/nav_mock_location"
+            android:icon="@drawable/ic_pin"
+            android:title="@string/menu_mock_location" />
+        <item
+            android:id="@+id/nav_mock_route"
+            android:icon="@drawable/ic_route"
+            android:title="@string/menu_mock_route" />
+        <item
+            android:id="@+id/nav_campus_run"
+            android:icon="@drawable/ic_run"
+            android:title="@string/nav_campus_run" />
+        <item
+            android:id="@+id/nav_environment"
+            android:icon="@drawable/ic_environment"
+            android:title="@string/menu_environment" />
+        <item
+            android:id="@+id/nav_mock_wifi"
+            android:icon="@drawable/ic_wifi"
+            android:title="@string/menu_mock_wifi" />
+        <item
+            android:id="@+id/nav_mock_targeted"
+            android:icon="@drawable/ic_target"
+            android:title="@string/menu_mock_targeted" />
+    </group>
+
+    <item android:title="@string/menu_section_view">
+        <menu>
+            <group android:checkableBehavior="single">
+                <item
+                    android:id="@+id/nav_view_gps"
+                    android:icon="@drawable/ic_satellite"
+                    android:title="@string/menu_gps_location" />
+                <item
+                    android:id="@+id/nav_view_cell"
+                    android:icon="@drawable/ic_cell"
+                    android:title="@string/menu_nearby_cell" />
+                <item
+                    android:id="@+id/nav_view_wifi"
+                    android:icon="@drawable/ic_wifi_nearby"
+                    android:title="@string/menu_nearby_wifi" />
+            </group>
+        </menu>
+    </item>
+
+    <item android:title="@string/menu_section_ai">
+        <menu>
+            <item
+                android:id="@+id/nav_ai_assistant"
+                android:icon="@drawable/ic_ai"
+                android:title="@string/title_ai_assistant" />
+            <item
+                android:id="@+id/nav_cloud_sync"
+                android:icon="@drawable/ic_cloud"
+                android:title="@string/pref_cloud_sync" />
+            <item
+                android:id="@+id/nav_cell_data"
+                android:icon="@drawable/ic_cell"
+                android:title="@string/pref_cell_data" />
+            <item
+                android:id="@+id/nav_trash"
+                android:icon="@drawable/ic_delete"
+                android:title="@string/pref_trash" />
+        </menu>
+    </item>
+
+    <item android:title="@string/menu_section_more">
+        <menu>
+            <item
+                android:id="@+id/nav_root_diagnostics"
+                android:icon="@drawable/ic_root_diag"
+                android:title="@string/menu_root_diagnostics" />
+            <item
+                android:id="@+id/nav_setup_guide"
+                android:icon="@drawable/ic_guide"
+                android:title="@string/title_setup_guide" />
+            <item
+                android:id="@+id/nav_settings"
+                android:icon="@drawable/ic_settings"
+                android:title="@string/menu_settings" />
+            <item
+                android:id="@+id/nav_check_update"
+                android:icon="@drawable/ic_update"
+                android:title="@string/update_check" />
+            <item
+                android:id="@+id/nav_data_backup"
+                android:icon="@drawable/ic_backup"
+                android:title="@string/menu_data_backup" />
+            <item
+                android:id="@+id/nav_share_app"
+                android:icon="@drawable/ic_share"
+                android:title="@string/menu_share_app" />
+            <item
+                android:id="@+id/nav_about"
+                android:icon="@drawable/ic_info"
+                android:title="@string/me_about" />
+        </menu>
+    </item>
+</menu>

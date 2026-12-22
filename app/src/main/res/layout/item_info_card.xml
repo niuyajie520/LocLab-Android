@@ -3,14 +3,15 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:layout_marginStart="12dp"
+    android:layout_marginStart="16dp"
     android:layout_marginTop="4dp"
-    android:layout_marginEnd="12dp"
+    android:layout_marginEnd="16dp"
     android:layout_marginBottom="4dp"
     app:cardBackgroundColor="?attr/loclabCardBg"
     app:cardCornerRadius="?attr/loclabItemCardRadius"
-    app:cardElevation="?attr/loclabItemCardElevation"
-    app:strokeWidth="0dp">
+    app:cardElevation="0dp"
+    app:strokeColor="?attr/loclabDivider"
+    app:strokeWidth="1dp">
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -21,12 +22,13 @@
 
         <ImageView
             android:id="@+id/ivIcon"
-            android:layout_width="36dp"
-            android:layout_height="36dp"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:background="@drawable/bg_squircle_badge"
             android:contentDescription="@null"
-            android:padding="4dp"
+            android:padding="9dp"
             android:src="@drawable/ic_pin"
-            app:tint="?attr/loclabPrimary" />
+            app:tint="?attr/loclabOnPrimaryContainer" />
 
         <LinearLayout
             android:layout_width="0dp"

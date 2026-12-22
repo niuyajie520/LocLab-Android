@@ -13,7 +13,6 @@ import androidx.core.content.ContextCompat
 import androidx.core.graphics.drawable.DrawableCompat
 import androidx.core.view.MenuItemCompat
 import androidx.core.view.WindowInsetsControllerCompat
-import androidx.core.view.isVisible
 import com.google.android.material.color.DynamicColors
 import com.google.android.material.color.MaterialColors
 import com.google.android.material.shape.ShapeAppearanceModel
@@ -45,28 +44,22 @@ object SkinManager {
     fun applySystemBarAppearance(activity: Activity, skin: String) {
         val isNight = (activity.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
             Configuration.UI_MODE_NIGHT_YES
-        val pixel = isPixelSkin(skin)
         val controller = WindowInsetsControllerCompat(activity.window, activity.window.decorView)
-        controller.isAppearanceLightStatusBars = pixel && !isNight
-        controller.isAppearanceLightNavigationBars = pixel && !isNight
+        controller.isAppearanceLightStatusBars = !isNight
+        controller.isAppearanceLightNavigationBars = !isNight
+        val barColor = resolveColor(activity, R.attr.loclabWindowBg, R.color.windowBackground)
         @Suppress("DEPRECATION")
         run {
-            activity.window.statusBarColor = if (pixel) {
-                resolveColor(activity, R.attr.loclabHeaderBg, R.color.colorPrimaryDark)
-            } else {
-                ContextCompat.getColor(activity, R.color.colorPrimaryDark)
-            }
-            activity.window.navigationBarColor = if (pixel) {
-                resolveColor(activity, R.attr.loclabWindowBg, R.color.black)
-            } else {
-                ContextCompat.getColor(activity, R.color.black)
-            }
+            activity.window.statusBarColor = Color.TRANSPARENT
+            activity.window.navigationBarColor = barColor
         }
+        // Keep `skin` referenced for signature stability across callers/tests
+        if (skin.isEmpty()) return
     }
 
     fun styleToolbar(toolbar: Toolbar) {
-        val tint = resolveColor(toolbar.context, R.attr.loclabHeaderText, R.color.white)
-        val subTint = resolveColor(toolbar.context, R.attr.loclabHeaderSubText, R.color.textHeaderMuted)
+        val tint = resolveColor(toolbar.context, R.attr.loclabHeaderText, R.color.textStrong)
+        val subTint = resolveColor(toolbar.context, R.attr.loclabHeaderSubText, R.color.textSecondary)
         toolbar.setTitleTextColor(tint)
         toolbar.setSubtitleTextColor(subTint)
         toolbar.navigationIcon?.let { d ->
@@ -84,7 +77,7 @@ object SkinManager {
 
     fun styleMenuIcons(context: Context, menu: Menu?) {
         menu ?: return
-        val tint = resolveColor(context, R.attr.loclabHeaderText, R.color.white)
+        val tint = resolveColor(context, R.attr.loclabHeaderText, R.color.textStrong)
         for (i in 0 until menu.size()) {
             val item = menu.getItem(i)
             item.icon?.let { d ->
@@ -97,22 +90,18 @@ object SkinManager {
     }
 
     fun applyPixelPolishToMain(activity: MainActivity, binding: ActivityMainBinding, skin: String) {
-        val pixel = isPixelSkin(skin)
         val density = activity.resources.displayMetrics.density
-        binding.ivHeaderWatermark.isVisible = !pixel
-        if (pixel) {
-            binding.fabMain.shapeAppearanceModel = ShapeAppearanceModel.builder()
-                .setAllCornerSizes(16f * density)
-                .build()
-            binding.fabMain.compatElevation = 2f * density
-            binding.tvHeaderTitle.setTextColor(
-                resolveColor(activity, R.attr.loclabHeaderText, R.color.white)
-            )
-            binding.headerContainer.setBackgroundColor(
-                resolveColor(activity, R.attr.loclabHeaderBg, R.color.colorPrimary)
-            )
-            binding.toolbar.setBackgroundColor(Color.TRANSPARENT)
-        }
+        binding.fabMain.shapeAppearanceModel = ShapeAppearanceModel.builder()
+            .setAllCornerSizes(16f * density)
+            .build()
+        binding.fabMain.compatElevation = if (isPixelSkin(skin)) 1f * density else 2f * density
+        binding.tvHeaderTitle.setTextColor(
+            resolveColor(activity, R.attr.loclabHeaderText, R.color.textStrong)
+        )
+        binding.headerContainer.setBackgroundColor(
+            resolveColor(activity, R.attr.loclabHeaderBg, R.color.windowBackground)
+        )
+        binding.toolbar.setBackgroundColor(Color.TRANSPARENT)
         styleToolbar(binding.toolbar)
     }
 }

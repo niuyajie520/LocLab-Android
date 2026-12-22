@@ -741,4 +741,13 @@
     <string name="nav_campus_run_desc">跑圈、配速、计步、步态一站式</string>
     <string name="route_campus_card_title">校园跑专属模式</string>
     <string name="route_campus_card_body">按设定配速跑圈，计步、步态、气压同步联动。</string>
+    <string name="menu_mock_location">位置模拟</string>
+    <string name="menu_section_more">系统与更多</string>
+    <string name="status_idle">待机</string>
+    <string name="status_mocking_loc">定位中</string>
+    <string name="status_mocking_route">路线中</string>
+    <string name="status_on">已开启</string>
+    <string name="status_off">未开启</string>
+    <string name="map_pick_cue">点击选点</string>
+    <string name="tile_campus_subtitle">配速联动</string>
 </resources>

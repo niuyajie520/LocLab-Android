@@ -1,15 +1,22 @@
 package com.loclab.freelocation.ui
 
 import android.content.Intent
+import android.content.res.ColorStateList
+import android.graphics.drawable.GradientDrawable
+import android.net.Uri
 import android.os.Bundle
 import android.view.Menu
 import android.view.MenuItem
+import android.view.View
 import android.view.ViewGroup
+import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
-import androidx.appcompat.content.res.AppCompatResources
+import androidx.core.content.ContextCompat
+import androidx.core.view.GravityCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -17,41 +24,49 @@ import androidx.core.view.isVisible
 import androidx.core.view.updateLayoutParams
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
+import com.google.android.material.navigation.NavigationView
+import com.loclab.freelocation.BuildConfig
 import com.loclab.freelocation.LocLabApp
 import com.loclab.freelocation.R
 import com.loclab.freelocation.data.model.RunMode
 import com.loclab.freelocation.databinding.ActivityMainBinding
 import com.loclab.freelocation.databinding.DialogRunModeBinding
+import com.loclab.freelocation.ui.ai.AiChatActivity
 import com.loclab.freelocation.ui.env.EnvironmentFragment
 import com.loclab.freelocation.ui.home.MockLocationFragment
-import com.loclab.freelocation.ui.nav.MeFragment
-import com.loclab.freelocation.ui.nav.ToolsFragment
 import com.loclab.freelocation.ui.route.MockRouteFragment
+import com.loclab.freelocation.ui.run.CampusRunActivity
+import com.loclab.freelocation.ui.settings.RootDiagnosticsActivity
+import com.loclab.freelocation.ui.settings.SettingsActivity
 import com.loclab.freelocation.ui.settings.SetupGuideActivity
 import com.loclab.freelocation.ui.settings.UpdateUi
+import com.loclab.freelocation.ui.sync.CellDataActivity
+import com.loclab.freelocation.ui.sync.CloudSyncActivity
+import com.loclab.freelocation.ui.sync.TrashActivity
 import com.loclab.freelocation.ui.targeted.MockTargetedFragment
 import com.loclab.freelocation.ui.view.ViewCellFragment
 import com.loclab.freelocation.ui.view.ViewGpsFragment
 import com.loclab.freelocation.ui.view.ViewWifiFragment
 import com.loclab.freelocation.ui.wifi.MockWifiFragment
 import com.loclab.freelocation.util.AppDispatchers
+import com.loclab.freelocation.util.AppUpdater
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import com.loclab.freelocation.ui.ai.AiChatActivity
 
 interface MainFabHandler {
     fun onMainFabClick()
 }
 
-class MainActivity : AppCompatActivity() {
+class MainActivity : AppCompatActivity(), NavigationView.OnNavigationItemSelectedListener {
 
     private lateinit var binding: ActivityMainBinding
     private lateinit var app: LocLabApp
-    /** 底部当前选中的标签。 */
-    private var currentTab: Int = R.id.nav_mock_location
-    /** 当前显示的页面：标签本身，或「工具」里打开的子页面。 */
     private var currentPage: Int = R.id.nav_mock_location
     private var appliedSkin: String = ""
+
+    private var tvDrawerMode: TextView? = null
+    private var tvDrawerStatus: TextView? = null
+    private var dotDrawerStatus: View? = null
 
     private val exportBackupLauncher =
         registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
@@ -79,43 +94,109 @@ class MainActivity : AppCompatActivity() {
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
         SkinManager.applySystemBarAppearance(this, appliedSkin)
-        applyEdgeToEdgeInsets()
 
         setSupportActionBar(binding.toolbar)
         supportActionBar?.setDisplayShowTitleEnabled(false)
-        binding.toolbar.setNavigationOnClickListener { onBackPressedDispatcher.onBackPressed() }
+        binding.toolbar.setNavigationOnClickListener {
+            binding.drawerLayout.openDrawer(GravityCompat.START)
+        }
+        binding.navigationView.setNavigationItemSelectedListener(this)
+        bindDrawerHeader()
         SkinManager.applyPixelPolishToMain(this, binding, appliedSkin)
+        applyEdgeToEdgeInsets()
 
-        binding.bottomNav.setOnItemSelectedListener { item ->
-            if (item.itemId != currentTab || currentPage != currentTab) selectPage(item.itemId)
-            true
-        }
-        binding.bottomNav.setOnItemReselectedListener { item ->
-            // 在「工具」子页面里再点一次「工具」，回到工具列表
-            if (currentPage != currentTab) selectPage(item.itemId)
-        }
         binding.fabMain.setOnClickListener {
             val frag = supportFragmentManager.findFragmentById(R.id.fragmentContainer)
             if (frag is MainFabHandler) frag.onMainFabClick()
         }
-        supportFragmentManager.addOnBackStackChangedListener {
-            if (supportFragmentManager.backStackEntryCount == 0 && currentPage != currentTab) {
-                currentPage = currentTab
-                updateChrome()
+
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                when {
+                    binding.drawerLayout.isDrawerOpen(GravityCompat.START) ->
+                        binding.drawerLayout.closeDrawer(GravityCompat.START)
+                    currentPage != R.id.nav_mock_location ->
+                        selectPage(R.id.nav_mock_location)
+                    else -> {
+                        isEnabled = false
+                        onBackPressedDispatcher.onBackPressed()
+                    }
+                }
+            }
+        })
+
+        lifecycleScope.launch {
+            app.controller.snapshot.collect { snap ->
+                renderStatusPills(snap.isMockingLocation, snap.isMockingRoute)
             }
         }
 
         if (savedInstanceState == null) {
             selectPage(navFromIntent(intent) ?: R.id.nav_mock_location)
-            // 第一次打开：先走一遍设置向导，把权限、模拟位置、LSPosed 作用域一次配好
             if (!app.prefs.setupGuideDone) SetupGuideActivity.open(this)
             UpdateUi.maybeShowPostUpdateHint(this)
             UpdateUi.autoCheck(this)
         } else {
-            currentTab = savedInstanceState.getInt(STATE_TAB, R.id.nav_mock_location)
-            currentPage = savedInstanceState.getInt(STATE_PAGE, currentTab)
+            currentPage = savedInstanceState.getInt(STATE_PAGE, R.id.nav_mock_location)
             updateChrome()
         }
+    }
+
+    private fun bindDrawerHeader() {
+        val header = binding.navigationView.getHeaderView(0) ?: return
+        header.findViewById<TextView>(R.id.tvDrawerVersion)?.text =
+            "v${BuildConfig.VERSION_NAME}"
+        tvDrawerMode = header.findViewById(R.id.tvDrawerMode)
+        tvDrawerStatus = header.findViewById(R.id.tvDrawerStatus)
+        dotDrawerStatus = header.findViewById(R.id.dotDrawerStatus)
+        header.findViewById<View>(R.id.btnDrawerRunMode)?.setOnClickListener {
+            binding.drawerLayout.closeDrawer(GravityCompat.START)
+            showRunModeDialog { renderDrawerMode() }
+        }
+        renderDrawerMode()
+    }
+
+    private fun renderDrawerMode() {
+        val modeLabel = when (app.prefs.runMode) {
+            RunMode.ROOT -> getString(R.string.mode_root_title)
+            RunMode.NOROOT -> getString(R.string.mode_noroot_title)
+            null -> getString(R.string.menu_run_mode)
+        }
+        tvDrawerMode?.text = modeLabel
+    }
+
+    private fun renderStatusPills(isMockingLoc: Boolean, isMockingRoute: Boolean) {
+        val isActive = isMockingLoc || isMockingRoute
+        val statusRes = when {
+            isMockingRoute -> R.string.status_mocking_route
+            isMockingLoc -> R.string.status_mocking_loc
+            else -> R.string.status_idle
+        }
+        val bgColor = if (isActive) {
+            ContextCompat.getColor(this, R.color.successBg)
+        } else {
+            SkinManager.resolveColor(this, R.attr.loclabSurfaceMuted, R.color.surfaceMuted)
+        }
+        val fgColor = if (isActive) {
+            ContextCompat.getColor(this, R.color.successText)
+        } else {
+            SkinManager.resolveColor(this, R.attr.loclabTextSecondary, R.color.textSecondary)
+        }
+        val dotColor = if (isActive) {
+            ContextCompat.getColor(this, R.color.successText)
+        } else {
+            SkinManager.resolveColor(this, R.attr.loclabTextMuted, R.color.textMuted)
+        }
+
+        binding.tvGlobalStatus.setText(statusRes)
+        binding.tvGlobalStatus.setTextColor(fgColor)
+        binding.pillGlobalStatus.backgroundTintList = ColorStateList.valueOf(bgColor)
+        (binding.dotGlobalStatus.background?.mutate() as? GradientDrawable)?.setColor(dotColor)
+
+        tvDrawerStatus?.setText(statusRes)
+        tvDrawerStatus?.setTextColor(fgColor)
+        (dotDrawerStatus?.background?.mutate() as? GradientDrawable)?.setColor(dotColor)
+        renderDrawerMode()
     }
 
     /** AI 助手的「在主界面打开」会带上要切到的页面。 */
@@ -130,7 +211,6 @@ class MainActivity : AppCompatActivity() {
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
-        outState.putInt(STATE_TAB, currentTab)
         outState.putInt(STATE_PAGE, currentPage)
     }
 
@@ -140,6 +220,7 @@ class MainActivity : AppCompatActivity() {
             recreate()
             return
         }
+        renderDrawerMode()
         UpdateUi.resumePendingInstall(this)
     }
 
@@ -155,11 +236,97 @@ class MainActivity : AppCompatActivity() {
                 startActivity(Intent(this, AiChatActivity::class.java))
                 true
             }
+            R.id.action_run_mode -> {
+                showRunModeDialog { renderDrawerMode() }
+                true
+            }
+            R.id.action_root_diag -> {
+                startActivity(Intent(this, RootDiagnosticsActivity::class.java))
+                true
+            }
+            R.id.action_setup_guide -> {
+                SetupGuideActivity.open(this)
+                true
+            }
+            R.id.action_settings -> {
+                startActivity(Intent(this, SettingsActivity::class.java))
+                true
+            }
             else -> super.onOptionsItemSelected(item)
         }
     }
 
-    /** 切到「定位」标签并对当前选中的位置走一遍正常的开始流程（权限、模式检查都照旧）。 */
+    override fun onNavigationItemSelected(item: MenuItem): Boolean {
+        binding.drawerLayout.closeDrawer(GravityCompat.START)
+        when (item.itemId) {
+            R.id.nav_mock_location,
+            R.id.nav_mock_route,
+            R.id.nav_environment,
+            R.id.nav_mock_wifi,
+            R.id.nav_mock_targeted,
+            R.id.nav_view_gps,
+            R.id.nav_view_cell,
+            R.id.nav_view_wifi -> {
+                selectPage(item.itemId)
+                return true
+            }
+            R.id.nav_campus_run -> {
+                startActivity(Intent(this, CampusRunActivity::class.java))
+                return false
+            }
+            R.id.nav_ai_assistant -> {
+                startActivity(Intent(this, AiChatActivity::class.java))
+                return false
+            }
+            R.id.nav_cloud_sync -> {
+                startActivity(Intent(this, CloudSyncActivity::class.java))
+                return false
+            }
+            R.id.nav_cell_data -> {
+                startActivity(Intent(this, CellDataActivity::class.java))
+                return false
+            }
+            R.id.nav_trash -> {
+                startActivity(Intent(this, TrashActivity::class.java))
+                return false
+            }
+            R.id.nav_root_diagnostics -> {
+                startActivity(Intent(this, RootDiagnosticsActivity::class.java))
+                return false
+            }
+            R.id.nav_setup_guide -> {
+                SetupGuideActivity.open(this)
+                return false
+            }
+            R.id.nav_settings -> {
+                startActivity(Intent(this, SettingsActivity::class.java))
+                return false
+            }
+            R.id.nav_check_update -> {
+                UpdateUi.manualCheck(this)
+                return false
+            }
+            R.id.nav_data_backup -> {
+                exportBackup()
+                return false
+            }
+            R.id.nav_share_app -> {
+                val share = Intent(Intent.ACTION_SEND).apply {
+                    type = "text/plain"
+                    putExtra(Intent.EXTRA_TEXT, "LocLab v${BuildConfig.VERSION_NAME}\n${AppUpdater.RELEASES_URL}")
+                }
+                startActivity(Intent.createChooser(share, getString(R.string.menu_share_app)))
+                return false
+            }
+            R.id.nav_about -> {
+                runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/${AppUpdater.REPO}"))) }
+                return false
+            }
+            else -> return false
+        }
+    }
+
+    /** 切到「定位」页面并对当前选中的位置走一遍正常的开始流程。 */
     fun openLocationAndStart() {
         selectPage(R.id.nav_mock_location, autoStart = true)
     }
@@ -168,45 +335,23 @@ class MainActivity : AppCompatActivity() {
         exportBackupLauncher.launch("loclab-backup.json")
     }
 
-    /** 「工具」里的子页面：压进返回栈，返回键或再点「工具」回到列表。 */
     fun openSubPage(pageId: Int) {
-        currentTab = R.id.nav_tab_tools
-        currentPage = pageId
-        supportFragmentManager.beginTransaction()
-            .setReorderingAllowed(true)
-            .replace(R.id.fragmentContainer, fragmentFor(pageId, autoStart = false))
-            .addToBackStack(null)
-            .commit()
-        updateChrome()
+        selectPage(pageId)
     }
 
     private fun selectPage(navId: Int, autoStart: Boolean = false) {
-        val tab = tabOf(navId)
-        val page = if (navId == tab || navId in TOOL_PAGES) navId else tab
-        if (supportFragmentManager.backStackEntryCount > 0) {
-            supportFragmentManager.popBackStackImmediate(null, androidx.fragment.app.FragmentManager.POP_BACK_STACK_INCLUSIVE)
-        }
-        currentTab = tab
-        currentPage = tab
+        val target = if (navId in FRAGMENT_PAGES) navId else R.id.nav_mock_location
+        currentPage = target
         supportFragmentManager.beginTransaction()
             .setReorderingAllowed(true)
-            .replace(R.id.fragmentContainer, fragmentFor(tab, autoStart))
+            .replace(R.id.fragmentContainer, fragmentFor(target, autoStart))
             .commit()
         updateChrome()
-        if (page != tab) openSubPage(page)
-    }
-
-    private fun tabOf(navId: Int): Int = when (navId) {
-        R.id.nav_mock_location, R.id.nav_mock_route, R.id.nav_tab_tools, R.id.nav_tab_me -> navId
-        in TOOL_PAGES -> R.id.nav_tab_tools
-        else -> R.id.nav_mock_location
     }
 
     private fun fragmentFor(pageId: Int, autoStart: Boolean): Fragment = when (pageId) {
         R.id.nav_mock_location -> MockLocationFragment.newInstance(autoStart)
         R.id.nav_mock_route -> MockRouteFragment()
-        R.id.nav_tab_tools -> ToolsFragment()
-        R.id.nav_tab_me -> MeFragment()
         R.id.nav_mock_wifi -> MockWifiFragment()
         R.id.nav_environment -> EnvironmentFragment()
         R.id.nav_mock_targeted -> MockTargetedFragment()
@@ -216,13 +361,10 @@ class MainActivity : AppCompatActivity() {
         else -> MockLocationFragment()
     }
 
-    /** 标题、返回箭头、FAB 和底部选中项跟着当前页面走。 */
     private fun updateChrome() {
         val (titleRes, fabIconRes) = when (currentPage) {
             R.id.nav_mock_location -> R.string.app_name to R.drawable.ic_add
             R.id.nav_mock_route -> R.string.menu_mock_route to R.drawable.ic_add
-            R.id.nav_tab_tools -> R.string.title_tools to 0
-            R.id.nav_tab_me -> R.string.tab_me to 0
             R.id.nav_mock_wifi -> R.string.menu_mock_wifi to R.drawable.ic_add
             R.id.nav_environment -> R.string.menu_environment to R.drawable.ic_add
             R.id.nav_mock_targeted -> R.string.menu_mock_targeted to R.drawable.ic_add
@@ -234,29 +376,29 @@ class MainActivity : AppCompatActivity() {
         binding.tvHeaderTitle.setText(titleRes)
         binding.fabMain.isVisible = fabIconRes != 0
         if (fabIconRes != 0) binding.fabMain.setImageResource(fabIconRes)
-        val isSubPage = currentPage != currentTab
-        binding.toolbar.navigationIcon = if (isSubPage) AppCompatResources.getDrawable(this, R.drawable.ic_back) else null
-        binding.toolbar.navigationContentDescription = if (isSubPage) getString(R.string.ai_back) else null
-        if (isSubPage) SkinManager.styleToolbar(binding.toolbar)
-        if (binding.bottomNav.selectedItemId != currentTab) binding.bottomNav.menu.findItem(currentTab)?.isChecked = true
+        binding.navigationView.setCheckedItem(currentPage)
+        SkinManager.styleToolbar(binding.toolbar)
     }
 
     private fun applyEdgeToEdgeInsets() {
-        val baseHeaderHeight = binding.headerContainer.layoutParams.height
-        val baseToolbarTop = (binding.toolbar.layoutParams as? ViewGroup.MarginLayoutParams)?.topMargin ?: 0
-        val baseFragTop = (binding.fragmentContainer.layoutParams as? ViewGroup.MarginLayoutParams)?.topMargin ?: 0
-        val baseFabTop = (binding.fabMain.layoutParams as? ViewGroup.MarginLayoutParams)?.topMargin ?: 0
+        val baseFabBottom = (binding.fabMain.layoutParams as? ViewGroup.MarginLayoutParams)?.bottomMargin ?: 0
+        val headerView = binding.navigationView.getHeaderView(0)
+        val baseDrawerHeaderTop = headerView?.paddingTop ?: 0
 
-        // 底部导航自己处理底部手势条的 inset（Material 默认行为），这里只管顶部状态栏和左右
         ViewCompat.setOnApplyWindowInsetsListener(binding.rootLayout) { v, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
             v.setPadding(bars.left, 0, bars.right, 0)
-            if (baseHeaderHeight > 0) {
-                binding.headerContainer.updateLayoutParams { height = baseHeaderHeight + bars.top }
+            binding.headerContainer.setPadding(0, bars.top, 0, 0)
+            binding.fragmentContainer.setPadding(0, 0, 0, bars.bottom)
+            binding.fabMain.updateLayoutParams<ViewGroup.MarginLayoutParams> {
+                bottomMargin = baseFabBottom + bars.bottom
             }
-            binding.toolbar.updateLayoutParams<ViewGroup.MarginLayoutParams> { topMargin = baseToolbarTop + bars.top }
-            binding.fragmentContainer.updateLayoutParams<ViewGroup.MarginLayoutParams> { topMargin = baseFragTop + bars.top }
-            binding.fabMain.updateLayoutParams<ViewGroup.MarginLayoutParams> { topMargin = baseFabTop + bars.top }
+            headerView?.setPadding(
+                headerView.paddingLeft,
+                baseDrawerHeaderTop + bars.top,
+                headerView.paddingRight,
+                headerView.paddingBottom
+            )
             insets
         }
         ViewCompat.requestApplyInsets(binding.rootLayout)
@@ -281,12 +423,17 @@ class MainActivity : AppCompatActivity() {
     }
 
     companion object {
-        private const val STATE_TAB = "tab_id"
         private const val STATE_PAGE = "page_id"
         const val EXTRA_NAV = "nav"
-        private val TOOL_PAGES = setOf(
-            R.id.nav_environment, R.id.nav_mock_wifi, R.id.nav_mock_targeted,
-            R.id.nav_view_gps, R.id.nav_view_cell, R.id.nav_view_wifi
+        private val FRAGMENT_PAGES = setOf(
+            R.id.nav_mock_location,
+            R.id.nav_mock_route,
+            R.id.nav_environment,
+            R.id.nav_mock_wifi,
+            R.id.nav_mock_targeted,
+            R.id.nav_view_gps,
+            R.id.nav_view_cell,
+            R.id.nav_view_wifi
         )
     }
 }

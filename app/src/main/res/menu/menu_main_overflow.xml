@@ -6,4 +6,20 @@
         android:icon="@drawable/ic_ai"
         android:title="@string/title_ai_assistant"
         app:showAsAction="always" />
+    <item
+        android:id="@+id/action_run_mode"
+        android:title="@string/menu_run_mode"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/action_root_diag"
+        android:title="@string/menu_root_diagnostics"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/action_setup_guide"
+        android:title="@string/title_setup_guide"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/action_settings"
+        android:title="@string/menu_settings"
+        app:showAsAction="never" />
 </menu>

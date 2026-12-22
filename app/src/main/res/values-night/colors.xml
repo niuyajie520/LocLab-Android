@@ -1,30 +1,40 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="colorPrimary">#00796B</color>
-    <color name="colorPrimaryDark">#004D40</color>
-    <color name="colorAccent">#26A69A</color>
+    <!-- Monet Jade / Morandi Slate Dark Palette (Material 3 Expressive) -->
+    <color name="colorPrimary">#6AD9CD</color>
+    <color name="colorPrimaryDark">#0A4F48</color>
+    <color name="colorAccent">#6AD9CD</color>
+    <color name="monetOnPrimary">#043530</color>
+    <color name="monetPrimaryContainer">#0C4F49</color>
+    <color name="monetOnPrimaryContainer">#B7F3EB</color>
+    <color name="monetSecondaryContainer">#1B3B38</color>
+    <color name="monetOnSecondaryContainer">#C8ECE7</color>
 
-    <color name="windowBackground">#121212</color>
-    <color name="cardBackground">#1E1E1E</color>
-    <color name="surfaceMuted">#262A2A</color>
+    <color name="windowBackground">#0E1313</color>
+    <color name="cardBackground">#161D1D</color>
+    <color name="surfaceMuted">#1E2828</color>
 
-    <color name="drawerSelectedBg">#263231</color>
+    <color name="drawerSelectedBg">#1B3B38</color>
 
-    <color name="textPrimary">#B2DFDB</color>
-    <color name="textStrong">#ECEFF1</color>
-    <color name="textSecondary">#B0BEC5</color>
-    <color name="textMuted">#78909C</color>
-    <color name="textHeaderMuted">#CCFFFFFF</color>
+    <color name="textPrimary">#DCE7E6</color>
+    <color name="textStrong">#ECF3F2</color>
+    <color name="textSecondary">#97AAA8</color>
+    <color name="textMuted">#6E817F</color>
+    <color name="textHeaderMuted">#97AAA8</color>
 
-    <color name="divider">#2E3232</color>
-    <color name="mapPlaceholder">#1B2020</color>
+    <color name="divider">#253030</color>
+    <color name="mapPlaceholder">#141B1B</color>
+    <color name="overlayPillBg">#CC161D1D</color>
+    <color name="overlayPillStroke">#33ECF3F2</color>
     <color name="white">#FFFFFF</color>
     <color name="black">#000000</color>
-    <color name="warningBg">#332414</color>
-    <color name="warningText">#FFB74D</color>
-    <color name="successBg">#132F2B</color>
-    <color name="successText">#4DB6AC</color>
-    <color name="errorText">#EF5350</color>
+    <color name="warningBg">#362812</color>
+    <color name="warningText">#F5C26B</color>
+    <color name="successBg">#123632</color>
+    <color name="successText">#6AD9CD</color>
+    <color name="errorContainer">#5C1916</color>
+    <color name="errorText">#F2B8B5</color>
+    <color name="onErrorText">#410E0B</color>
 
     <!-- Google Pixel (Material 3) Dark Palette -->
     <color name="pixelPrimary">#A8C7FA</color>
@@ -33,10 +43,10 @@
     <color name="pixelOnPrimaryContainer">#D3E3FD</color>
     <color name="pixelSecondaryContainer">#004A77</color>
     <color name="pixelOnSecondaryContainer">#C2E7FF</color>
-    <color name="pixelWindowBg">#131314</color>
-    <color name="pixelCardBg">#1E1F20</color>
-    <color name="pixelSurfaceMuted">#282A2C</color>
-    <color name="pixelDivider">#333537</color>
-    <color name="pixelTextStrong">#E3E3E3</color>
-    <color name="pixelTextSecondary">#C4C7C5</color>
+    <color name="pixelWindowBg">#111316</color>
+    <color name="pixelCardBg">#1A1D21</color>
+    <color name="pixelSurfaceMuted">#252A30</color>
+    <color name="pixelDivider">#2F353D</color>
+    <color name="pixelTextStrong">#E6E9EE</color>
+    <color name="pixelTextSecondary">#BFC5CE</color>
 </resources>
