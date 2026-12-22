@@ -88,4 +88,14 @@
         <item>com.ss.android.lark</item>
         <item>com.sankuai.meituan</item>
     </string-array>
+    <string-array name="accel_pose_entries">
+        <item>Held in hand</item>
+        <item>In a pocket</item>
+        <item>Flat on a mount or table</item>
+    </string-array>
+    <string-array name="accel_pose_values" translatable="false">
+        <item>handheld</item>
+        <item>pocket</item>
+        <item>flat</item>
+    </string-array>
 </resources>

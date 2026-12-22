@@ -74,4 +74,9 @@
         <item>cucc</item>
         <item>ctcc</item>
     </string-array>
+    <string-array name="accel_pose_entries">
+        <item>拿在手上</item>
+        <item>放在口袋里</item>
+        <item>平放在支架或桌上</item>
+    </string-array>
 </resources>

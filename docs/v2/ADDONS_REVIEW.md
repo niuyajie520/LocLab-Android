@@ -64,3 +64,15 @@
 
 - 云同步只同步数据库里的用户数据（地点/路线/Wi-Fi/目标 App/快照），**不同步任何设置和密钥** ✅
 - 本地同步记录（最近 20 次，时间/方式/结果）+ 云端历史版本列表，合并在“同步历史”里查看 ✅
+
+## 8. 接入结果
+
+| 提交 | 内容 |
+|---|---|
+| `feat(addons/sync)` | 云同步（SAF / WebDAV / Gist）、7 天回收站、DB v3 软删除 |
+| `feat(addons/cell)` | `CellTowerResolver`：快照 → 离线库 → OpenCelliD 在线 → 合成；tick 只读内存缓存，后台补查 |
+| `feat(addons/accel)` | 加速度计步态：叠加式、只在速度 ≥ 0.25 m/s 时生效，开关默认关，姿态三选一 |
+
+验收：`clean testDebugUnitTest assembleRelease lintRelease` 0 编译警告、166 个单测全过、lint 0 error；
+模拟器上 v2→v3 升级数据完整、软删除/恢复、SAF 文件与文件夹同步、WebDAV http 拦截与连不上的报错、
+离线基站导入/生效/清空、加速度开关都无崩溃（FATAL 0）。Xposed 侧（加速度、真实基站进 Hook）需要在 root 真机上验证。

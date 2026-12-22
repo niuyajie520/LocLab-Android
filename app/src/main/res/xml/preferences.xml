@@ -119,6 +119,19 @@
             android:title="@string/pref_mock_barometer" />
         <SwitchPreferenceCompat
             android:defaultValue="false"
+            android:key="mock_accel_enable"
+            android:summary="@string/pref_mock_accel_summary"
+            android:title="@string/pref_mock_accel" />
+        <ListPreference
+            android:defaultValue="handheld"
+            android:dependency="mock_accel_enable"
+            android:entries="@array/accel_pose_entries"
+            android:entryValues="@array/accel_pose_values"
+            android:key="mock_accel_pose"
+            android:title="@string/pref_accel_pose"
+            app:useSimpleSummaryProvider="true" />
+        <SwitchPreferenceCompat
+            android:defaultValue="false"
             android:key="mock_bluetooth_enable"
             android:summary="@string/pref_mock_bluetooth_summary"
             android:title="@string/pref_mock_bluetooth" />

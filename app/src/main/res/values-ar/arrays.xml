@@ -37,4 +37,9 @@
         <item>China Unicom (460-01)</item>
         <item>China Telecom (460-11)</item>
     </string-array>
+    <string-array name="accel_pose_entries">
+        <item>في اليد</item>
+        <item>في الجيب</item>
+        <item>مسطّح على حامل أو طاولة</item>
+    </string-array>
 </resources>

@@ -1,5 +1,6 @@
 package com.loclab.freelocation.xposed
 
+import com.loclab.freelocation.sensor.DeviceCarryPose
 import com.loclab.freelocation.data.model.BluetoothSample
 import com.loclab.freelocation.data.model.CellSample
 import com.loclab.freelocation.data.model.WifiSample
@@ -28,6 +29,9 @@ internal data class BridgeConfig(
         val mockGpsSignal: Boolean = false,
         val mockSim: Boolean = false,
         val mockBarometer: Boolean = false,
+        /** 加速度计步态，默认关；[accelPose] 是 DeviceCarryPose 的序号。 */
+        val mockAccel: Boolean = false,
+        val accelPose: Int = 0,
         val mockBluetooth: Boolean = false,
         val cellsEnabled: Boolean = false,
         val cellMcc: Int = 0,
@@ -131,6 +135,8 @@ internal object XposedConfigReader {
             mockGpsSignal = runCatching { p.getBoolean("mock_gps_signal", false) }.getOrDefault(false),
             mockSim = mockSim,
             mockBarometer = runCatching { p.getBoolean("mock_baro", false) }.getOrDefault(false),
+            mockAccel = runCatching { p.getBoolean("mock_accel", false) }.getOrDefault(false),
+            accelPose = DeviceCarryPose.fromId(runCatching { p.getString("accel_pose", null) }.getOrNull()).ordinal,
             mockBluetooth = runCatching { p.getBoolean("mock_bt", false) }.getOrDefault(false),
             cellsEnabled = runCatching { p.getBoolean("cells_enabled", false) }.getOrDefault(false),
             cellMcc = runCatching { p.getInt("cell_mcc", 0) }.getOrDefault(0),
@@ -196,6 +202,8 @@ internal object RootConfigCodec {
             mockGpsSignal = root.optBoolean("mockGpsSignal", false),
             mockSim = root.optBoolean("mockSim", false),
             mockBarometer = root.optBoolean("mockBarometer", false),
+            mockAccel = root.optBoolean("mockAccel", false),
+            accelPose = DeviceCarryPose.fromId(root.optString("accelPose", "")).ordinal,
             mockBluetooth = root.optBoolean("mockBluetooth", false),
             cellsEnabled = root.optBoolean("cellsMockEnabled", false),
             cellMcc = cell?.optInt("mcc", 0) ?: 0,

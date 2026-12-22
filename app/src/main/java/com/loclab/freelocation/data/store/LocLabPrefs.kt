@@ -105,6 +105,16 @@ class LocLabPrefs(context: Context) {
         get() = raw.getBoolean(KEY_MOCK_BAROMETER, false)
         set(value) = raw.edit().putBoolean(KEY_MOCK_BAROMETER, value).apply()
 
+    /** 加速度计步态：移动时给真实加速度读数叠加走路/跑步的颠簸，默认关。 */
+    var mockAccel: Boolean
+        get() = raw.getBoolean(KEY_MOCK_ACCEL, false)
+        set(value) = raw.edit().putBoolean(KEY_MOCK_ACCEL, value).apply()
+
+    /** 步态的手机姿态：handheld / pocket / flat。 */
+    var accelPose: String
+        get() = raw.getString(KEY_ACCEL_POSE, "handheld") ?: "handheld"
+        set(value) = raw.edit().putString(KEY_ACCEL_POSE, value).apply()
+
     /** 蓝牙模拟：模拟期间挡住真实 BLE 扫描结果，套用了快照时回放快照里的 BLE 设备，默认关。 */
     var mockBluetooth: Boolean
         get() = raw.getBoolean(KEY_MOCK_BLUETOOTH, false)
@@ -348,6 +358,8 @@ class LocLabPrefs(context: Context) {
         const val KEY_MOCK_DRIFT = "mock_gps_float_enable"
         const val KEY_MOCK_GPS_SIGNAL_ROOT = "mock_gps_status_enable"
         const val KEY_MOCK_BAROMETER = "mock_barometer_enable"
+        const val KEY_MOCK_ACCEL = "mock_accel_enable"
+        const val KEY_ACCEL_POSE = "mock_accel_pose"
         const val KEY_MOCK_BLUETOOTH = "mock_bluetooth_enable"
         const val KEY_ALLOW_GPS_SEARCH_NOROOT = "mock_allow_search_gps_enable"
         const val KEY_EXTERNAL_API = "is_mock_api_enabled"

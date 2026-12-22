@@ -615,4 +615,7 @@
     <string name="cell_online_hint">Used only when the offline database has no tower for your carrier nearby. One request per ~500 m area, cached for 30 minutes. Offline or timeout: synthesized towers are used. The key is encrypted on this device.</string>
     <string name="cell_online_ok">Key works: %1$d towers found nearby</string>
     <string name="cell_online_failed">Lookup failed (%1$s)</string>
+    <string name="pref_mock_accel">Accelerometer gait (ROOT)</string>
+    <string name="pref_mock_accel_summary">While the mock location is moving, add walking or running bounces to the real accelerometer readings. Standing still changes nothing.</string>
+    <string name="pref_accel_pose">Phone position</string>
 </resources>

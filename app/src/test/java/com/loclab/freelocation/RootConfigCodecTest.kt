@@ -1,5 +1,6 @@
 package com.loclab.freelocation
 
+import com.loclab.freelocation.sensor.DeviceCarryPose
 import com.loclab.freelocation.xposed.RootConfigCodec
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -18,7 +19,7 @@ class RootConfigCodecTest {
              "mockGpsSignal":true,"mockSim":true,"cellsMockEnabled":true,
              "cell":{"mcc":460,"mnc":0,"mncStr":"00","iso":"cn","op":"CMCC","tac":1234,"ci":5678,"pci":101,
                      "earfcn":1850,"band":3,"rsrp":-85,"rsrq":-9,"ta":3,"neighbors":""},
-             "stepsActive":true,"mockSteps":4321,
+             "stepsActive":true,"mockSteps":4321,"mockAccel":true,"accelPose":"pocket",
              "targetedPackages":[" com.example.maps ","",  "com.example.chat"]}
             """.trimIndent()
         )
@@ -31,6 +32,8 @@ class RootConfigCodecTest {
         assertTrue(cfg.hasMockCell)
         assertEquals("46000", cfg.plmnNumeric)
         assertEquals(4321L, cfg.mockSteps)
+        assertTrue(cfg.mockAccel)
+        assertEquals(DeviceCarryPose.POCKET_VERTICAL.ordinal, cfg.accelPose)
         assertEquals(setOf("com.example.maps", "com.example.chat"), cfg.targetedPackages)
     }
 
@@ -44,5 +47,7 @@ class RootConfigCodecTest {
         assertEquals(2437, cfg.wifiFreq)
         assertEquals(-55, cfg.wifiLevel)
         assertTrue(cfg.targetedPackages.isEmpty())
+        assertFalse(cfg.mockAccel)
+        assertEquals(DeviceCarryPose.HANDHELD_PORTRAIT.ordinal, cfg.accelPose)
     }
 }

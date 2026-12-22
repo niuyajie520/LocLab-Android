@@ -2,6 +2,8 @@ package com.loclab.freelocation.xposed
 
 import android.hardware.Sensor
 import android.util.SparseArray
+import com.loclab.freelocation.sensor.DeviceCarryPose
+import com.loclab.freelocation.sensor.GaitAccelSynthesizer
 import com.loclab.freelocation.util.Barometer
 import de.robv.android.xposed.XC_MethodHook
 import de.robv.android.xposed.XposedHelpers
@@ -120,18 +122,31 @@ internal object GnssAndSensorHooks {
                         val cfg = XposedConfigReader.forPackage(pkg) ?: return
                         val wantSteps = cfg.stepsActive && cfg.mockSteps > 0L
                         val wantBaro = cfg.locActive && cfg.mockBarometer
-                        if (!wantSteps && !wantBaro) return
+                        val wantAccel = cfg.locActive && cfg.mockAccel &&
+                            cfg.speed >= GaitAccelSynthesizer.STATIONARY_THRESHOLD_MPS
+                        if (!wantSteps && !wantBaro && !wantAccel) return
                         val handle = param.args.getOrNull(0) as? Int ?: return
                         val eventQueue = param.thisObject ?: return
                         val values = param.args.getOrNull(1) as? FloatArray ?: return
                         if (values.isEmpty()) return
-                        when (sensorType(eventQueue, handle)) {
+                        when (val type = sensorType(eventQueue, handle)) {
                             Sensor.TYPE_STEP_COUNTER -> if (wantSteps && values[0] >= 0f) {
                                 values[0] = values[0] + cfg.mockSteps.toFloat()
                             }
                             // 气压计：按模拟海拔给 ISA 气压 + 慢漂移，和定位里的海拔一致
                             Sensor.TYPE_PRESSURE -> if (wantBaro) {
                                 values[0] = Barometer.simulatedHpa(cfg.alt, System.currentTimeMillis())
+                            }
+                            // 加速度计：移动时叠加步态，静止不改；真实朝向保留
+                            Sensor.TYPE_ACCELEROMETER, Sensor.TYPE_LINEAR_ACCELERATION -> if (wantAccel) {
+                                val tsNanos = param.args.getOrNull(3) as? Long ?: 0L
+                                AccelerometerHooks.applyToSensorEvent(
+                                    sensorType = type,
+                                    values = values,
+                                    speedMps = cfg.speed,
+                                    timestampMs = tsNanos / 1_000_000L,
+                                    pose = DeviceCarryPose.fromOrdinal(cfg.accelPose)
+                                )
                             }
                         }
                     }
