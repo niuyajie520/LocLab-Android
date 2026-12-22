@@ -452,4 +452,35 @@
     <string name="update_unknown_sources_msg">请允许 LocLab「安装未知应用」，返回后会自动继续安装。</string>
     <string name="update_done_title">已更新到 %1$s</string>
     <string name="update_done_reboot_msg">LSPosed 在系统框架里加载的还是旧版本，重启手机后才会换成新版。现在重启吗？</string>
+    <!-- 环境快照 -->
+    <string name="menu_environment">环境快照</string>
+    <string name="env_active_label">套用中的环境</string>
+    <string name="env_none_active">未套用</string>
+    <string name="env_active_counts">%1$d 个 Wi‑Fi · %2$d 个基站 · %3$d 个蓝牙</string>
+    <string name="env_capture">采集当前环境</string>
+    <string name="env_clear_active">停止套用</string>
+    <string name="env_saved_label">已保存的快照</string>
+    <string name="env_empty">还没有快照。到某个地方点「采集当前环境」，LocLab 会记下周围真实的 Wi‑Fi、基站和蓝牙；以后套用它，就能连同位置一起把整套环境回放出来。</string>
+    <string name="env_root_notice">回放 Wi‑Fi 和基站需要 ROOT / LSPosed 模式，免 ROOT 模式下只模拟位置。</string>
+    <string name="env_stop_mock_first">请先停止模拟，否则采到的坐标会是模拟出来的。</string>
+    <string name="env_permission_denied">需要定位权限才能扫描 Wi‑Fi 和基站。</string>
+    <string name="env_scanning">正在扫描附近的 Wi‑Fi、基站和蓝牙…</string>
+    <string name="env_no_location">没能拿到真实位置。请打开系统定位，或换个信号好的地方再试。</string>
+    <string name="env_nothing_found">什么都没扫到。请打开 Wi‑Fi 和蓝牙后再试。</string>
+    <string name="env_skipped_wifi_off">Wi‑Fi 没开，没有记录热点。</string>
+    <string name="env_skipped_bt_off">蓝牙没开，没有记录蓝牙设备。</string>
+    <string name="env_skipped_bt_permission">没有蓝牙权限，没有记录蓝牙设备。</string>
+    <string name="env_name_title">给快照起个名字</string>
+    <string name="env_default_name">快照 %1$s</string>
+    <string name="env_saved">已保存：%1$s</string>
+    <string name="env_apply">一键套用全套环境</string>
+    <string name="env_applied">已套用「%1$s」：位置、Wi‑Fi 和基站都来自这份快照。</string>
+    <string name="env_applied_noroot">正在模拟「%1$s」的位置。Wi‑Fi 和基站回放需要 ROOT / LSPosed 模式。</string>
+    <string name="env_rename">重命名</string>
+    <string name="env_delete_confirm">删除快照「%1$s」？</string>
+    <string name="env_detail_wifi">Wi‑Fi（%1$d）</string>
+    <string name="env_detail_cells">基站（%1$d）</string>
+    <string name="env_detail_bt">蓝牙（%1$d）</string>
+    <string name="env_detail_none">无</string>
+    <string name="env_far_hint">只在模拟位置距离采集点 3 公里以内时回放。</string>
 </resources>

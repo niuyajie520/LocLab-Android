@@ -1,10 +1,14 @@
 package com.loclab.freelocation
 
+import com.loclab.freelocation.data.model.CellSample
+import com.loclab.freelocation.data.model.CellType
+import com.loclab.freelocation.data.model.EnvironmentSnapshot
 import com.loclab.freelocation.data.model.MockLocationItem
 import com.loclab.freelocation.data.model.MockRouteItem
 import com.loclab.freelocation.data.model.MockWifiItem
 import com.loclab.freelocation.data.model.RoutePoint
 import com.loclab.freelocation.data.model.TargetAppItem
+import com.loclab.freelocation.data.model.WifiSample
 import com.loclab.freelocation.data.store.BackupBundle
 import com.loclab.freelocation.data.store.BackupJsonCodec
 import org.json.JSONObject
@@ -29,18 +33,45 @@ class BackupJsonCodecTest {
             )
         ),
         wifis = listOf(MockWifiItem(ssid = "Cafe", bssid = "AA:BB:CC:DD:EE:FF", frequency = 5180, level = -48)),
-        targetApps = listOf(TargetAppItem("com.example.maps", "Maps"))
+        targetApps = listOf(TargetAppItem("com.example.maps", "Maps")),
+        snapshots = listOf(
+            EnvironmentSnapshot(
+                label = "Office", latitude = 31.23, longitude = 121.47, createdAt = 1234L,
+                wifi = listOf(WifiSample("Office", "aa:bb:cc:dd:ee:10", -55, 5745)),
+                cells = listOf(CellSample(CellType.LTE, "460", "00", 1, 2L, 3, 1850, -90, registered = true))
+            )
+        )
     )
 
     @Test
     fun roundTripKeepsEveryField() {
         val json = BackupJsonCodec.encode(sample, exportedAt = 1L)
-        assertEquals(BackupJsonCodec.FORMAT_V1, JSONObject(json).getString("format"))
+        assertEquals(BackupJsonCodec.FORMAT_V2, JSONObject(json).getString("format"))
         val back = BackupJsonCodec.decode(json)
         assertEquals(sample.locations.map { it.copy(createdAt = 0, updatedAt = 0) }, back.locations.map { it.copy(createdAt = 0, updatedAt = 0) })
         assertEquals(sample.routes.map { it.copy(createdAt = 0) }, back.routes.map { it.copy(createdAt = 0) })
         assertEquals(sample.wifis.map { it.copy(createdAt = 0) }, back.wifis.map { it.copy(createdAt = 0) })
         assertEquals(sample.targetApps, back.targetApps)
+        assertEquals(sample.snapshots, back.snapshots)
+    }
+
+    @Test
+    fun v1BackupHasNoSnapshotsAndStillDecodes() {
+        val v1 = JSONObject(BackupJsonCodec.encode(sample, exportedAt = 1L)).apply {
+            put("format", BackupJsonCodec.FORMAT_V1)
+            remove("snapshots")
+        }.toString()
+        val b = BackupJsonCodec.decode(v1)
+        assertEquals(sample.locations.size, b.locations.size)
+        assertTrue(b.snapshots.isEmpty())
+    }
+
+    @Test
+    fun mergeSkipsSnapshotsAlreadyPresent() {
+        val dup = sample.snapshots.single().copy(id = 99)
+        val other = dup.copy(createdAt = 5678L)
+        val fresh = BackupJsonCodec.newItemsOnly(sample, BackupBundle(snapshots = listOf(dup, other, other)))
+        assertEquals(listOf(5678L), fresh.snapshots.map { it.createdAt })
     }
 
     @Test

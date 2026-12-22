@@ -96,4 +96,6 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
     // Android 的 org.json 在本地 JVM 单测里是空桩，测 JSON 解析需要真实实现
     testImplementation("org.json:json:20240303")
+    // 用真 SQLite 跑一遍 1.x → 2.0 的数据库迁移（只在单测里用，不进 APK）
+    testImplementation("org.xerial:sqlite-jdbc:3.46.1.3")
 }

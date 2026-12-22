@@ -210,6 +210,10 @@ class MockLocationFragment : Fragment(), MainFabHandler {
             b.emptyState.visibility = if (list.isEmpty()) View.VISIBLE else View.GONE
             selectedTarget = target
             renderTarget(target)
+            if (arguments?.getBoolean(ARG_AUTO_START) == true) {
+                arguments?.remove(ARG_AUTO_START)
+                if (target != null && !app.controller.snapshot.value.isMockingLocation) beginStartFlow()
+            }
         }
     }
 
@@ -480,6 +484,15 @@ class MockLocationFragment : Fragment(), MainFabHandler {
         val ctx = requireContext()
         return ContextCompat.checkSelfPermission(ctx, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
             ContextCompat.checkSelfPermission(ctx, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+    }
+
+    companion object {
+        private const val ARG_AUTO_START = "auto_start"
+
+        /** [autoStart]：显示出来后立刻开始模拟当前选中的位置（环境快照「一键套用」用）。 */
+        fun newInstance(autoStart: Boolean = false) = MockLocationFragment().apply {
+            if (autoStart) arguments = Bundle().apply { putBoolean(ARG_AUTO_START, true) }
+        }
     }
 
     override fun onDestroyView() {

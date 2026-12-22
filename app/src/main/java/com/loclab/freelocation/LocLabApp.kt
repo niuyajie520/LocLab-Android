@@ -5,14 +5,17 @@ import android.content.ComponentCallbacks2
 import android.content.Context
 import androidx.appcompat.app.AppCompatDelegate
 import com.loclab.freelocation.data.store.LocLabDatabase
-import com.loclab.freelocation.data.store.LocLabRepository
-import com.loclab.freelocation.util.LanguageTags
 import com.loclab.freelocation.data.store.LocLabPrefs
+import com.loclab.freelocation.data.store.LocLabRepository
 import com.loclab.freelocation.engine.MockEngineController
+import com.loclab.freelocation.env.ActiveEnvironment
+import com.loclab.freelocation.util.AppDispatchers
 import com.loclab.freelocation.util.AppIconCache
 import com.loclab.freelocation.util.DiagnosticLogger
+import com.loclab.freelocation.util.LanguageTags
 import com.loclab.freelocation.util.MapTileSources
 import com.loclab.freelocation.util.TileHttp
+import kotlinx.coroutines.launch
 
 class LocLabApp : Application() {
 
@@ -42,6 +45,18 @@ class LocLabApp : Application() {
         // so the first map screen does not pay DNS + handshake for every tile.
         MapTileSources.ensureInitialized(this)
         TileHttp.prewarm(prefs.defaultMap)
+        restoreActiveEnvironment()
+    }
+
+    /** 进程重启（比如开机自动恢复模拟）后，把上次套用的环境快照读回内存。 */
+    private fun restoreActiveEnvironment() {
+        val id = prefs.activeSnapshotId
+        if (id <= 0L) return
+        AppDispatchers.appScope.launch {
+            val snap = repo.snapshot(id)
+            if (snap == null) prefs.activeSnapshotId = -1L
+            if (ActiveEnvironment.get() == null) ActiveEnvironment.set(snap)
+        }
     }
 
     override fun onTrimMemory(level: Int) {

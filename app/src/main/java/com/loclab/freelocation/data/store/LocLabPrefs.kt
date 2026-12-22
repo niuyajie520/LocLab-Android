@@ -171,6 +171,11 @@ class LocLabPrefs(context: Context) {
         get() = raw.getLong(KEY_SELECTED_WIFI_ID, -1L)
         set(value) = raw.edit().putLong(KEY_SELECTED_WIFI_ID, value).apply()
 
+    /** 正在套用的环境快照 id；-1 表示没有套用，Wi‑Fi/基站按原来的方式处理。 */
+    var activeSnapshotId: Long
+        get() = raw.getLong(KEY_ACTIVE_SNAPSHOT_ID, -1L)
+        set(value) = raw.edit().putLong(KEY_ACTIVE_SNAPSHOT_ID, value).apply()
+
     var routeSpeedMps: Float
         get() = raw.getFloat(KEY_ROUTE_SPEED_MPS, 5.0f).coerceIn(0.5f, 100f)
         set(value) = raw.edit().putFloat(KEY_ROUTE_SPEED_MPS, value.coerceIn(0.5f, 100f)).apply()
@@ -348,6 +353,7 @@ class LocLabPrefs(context: Context) {
         const val KEY_SELECTED_LOCATION_ID = "selected_location_id"
         const val KEY_SELECTED_ROUTE_ID = "selected_route_id"
         const val KEY_SELECTED_WIFI_ID = "selected_wifi_id"
+        const val KEY_ACTIVE_SNAPSHOT_ID = "active_snapshot_id"
         const val KEY_ROUTE_SPEED_MPS = "route_speed_mps"
         const val KEY_ROUTE_REPEAT = "route_repeat"
         const val KEY_JOYSTICK_SPEED_MPS = "joystick_speed_mps"

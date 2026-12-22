@@ -24,6 +24,7 @@ import com.loclab.freelocation.R
 import com.loclab.freelocation.data.model.RunMode
 import com.loclab.freelocation.databinding.ActivityMainBinding
 import com.loclab.freelocation.databinding.DialogRunModeBinding
+import com.loclab.freelocation.ui.env.EnvironmentFragment
 import com.loclab.freelocation.ui.home.MockLocationFragment
 import com.loclab.freelocation.ui.route.MockRouteFragment
 import com.loclab.freelocation.ui.settings.RootDiagnosticsActivity
@@ -186,6 +187,7 @@ class MainActivity : AppCompatActivity(), NavigationView.OnNavigationItemSelecte
             R.id.nav_mock_location,
             R.id.nav_mock_route,
             R.id.nav_mock_wifi,
+            R.id.nav_environment,
             R.id.nav_mock_targeted,
             R.id.nav_view_gps,
             R.id.nav_view_cell,
@@ -221,13 +223,19 @@ class MainActivity : AppCompatActivity(), NavigationView.OnNavigationItemSelecte
         }
     }
 
-    private fun selectPage(navId: Int) {
+    /** 切到「模拟定位」页并对当前选中的位置走一遍正常的开始流程（权限、模式检查都照旧）。 */
+    fun openLocationAndStart() {
+        selectPage(R.id.nav_mock_location, autoStart = true)
+    }
+
+    private fun selectPage(navId: Int, autoStart: Boolean = false) {
         currentNavId = navId
         binding.navigationView.setCheckedItem(navId)
         val fragment: Fragment = when (navId) {
-            R.id.nav_mock_location -> MockLocationFragment()
+            R.id.nav_mock_location -> MockLocationFragment.newInstance(autoStart)
             R.id.nav_mock_route -> MockRouteFragment()
             R.id.nav_mock_wifi -> MockWifiFragment()
+            R.id.nav_environment -> EnvironmentFragment()
             R.id.nav_mock_targeted -> MockTargetedFragment()
             R.id.nav_view_gps -> ViewGpsFragment()
             R.id.nav_view_cell -> ViewCellFragment()
@@ -245,6 +253,7 @@ class MainActivity : AppCompatActivity(), NavigationView.OnNavigationItemSelecte
             R.id.nav_mock_location -> R.string.app_name to R.drawable.ic_add
             R.id.nav_mock_route -> R.string.menu_mock_route to R.drawable.ic_add
             R.id.nav_mock_wifi -> R.string.menu_mock_wifi to R.drawable.ic_add
+            R.id.nav_environment -> R.string.menu_environment to R.drawable.ic_add
             R.id.nav_mock_targeted -> R.string.menu_mock_targeted to R.drawable.ic_add
             R.id.nav_view_gps -> R.string.menu_gps_location to R.drawable.ic_refresh
             R.id.nav_view_cell -> R.string.menu_nearby_cell to R.drawable.ic_refresh

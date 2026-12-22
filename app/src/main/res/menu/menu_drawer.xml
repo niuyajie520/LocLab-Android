@@ -14,6 +14,10 @@
             android:icon="@drawable/ic_wifi"
             android:title="@string/menu_mock_wifi" />
         <item
+            android:id="@+id/nav_environment"
+            android:icon="@drawable/ic_environment"
+            android:title="@string/menu_environment" />
+        <item
             android:id="@+id/nav_mock_targeted"
             android:icon="@drawable/ic_target"
             android:title="@string/menu_mock_targeted" />

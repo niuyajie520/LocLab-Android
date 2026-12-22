@@ -10,6 +10,7 @@ import com.loclab.freelocation.data.model.MockWifiItem
 import com.loclab.freelocation.data.model.RunMode
 import com.loclab.freelocation.data.store.LocLabDatabase
 import com.loclab.freelocation.data.store.LocLabPrefs
+import com.loclab.freelocation.env.ActiveEnvironment
 import com.loclab.freelocation.util.CellTowerSynthesizer
 import com.loclab.freelocation.util.DiagnosticLogger
 import com.loclab.freelocation.util.GeoMath
@@ -106,6 +107,18 @@ object RootHookBridge {
         db.getTargetApps().forEach { pkgs.put(it.packageName) }
         root.put("targetedPackages", pkgs)
 
+        val env = currentLocation?.let { ActiveEnvironment.payloadFor(it.latitude, it.longitude) }
+        if (env != null) {
+            root.put(
+                "environment",
+                JSONObject()
+                    .put("id", env.id)
+                    .put("wifi", JSONArray(env.wifiJson))
+                    .put("cells", JSONArray(env.cellJson))
+                    .put("bluetooth", JSONArray(env.btJson))
+            )
+        }
+
         return root.toString(2)
     }
 
@@ -166,6 +179,7 @@ object RootHookBridge {
                     emptyList()
                 }
                 val serving = cellCluster.firstOrNull()
+                val env = currentLocation?.let { ActiveEnvironment.payloadFor(it.latitude, it.longitude) }
                 val editor = sp.edit()
                     .putBoolean("loc_active", locationMocking)
                     .putString("lat", (currentLocation?.latitude ?: 0.0).toString())
@@ -185,6 +199,10 @@ object RootHookBridge {
                     .putBoolean("steps_active", stepsActive)
                     .putLong("mock_steps", prefs.dailyStepsCount)
                     .putString("targeted_packages", pkgsCsv)
+                    .putLong("env_id", env?.id ?: -1L)
+                    .putString("env_wifi", env?.wifiJson.orEmpty())
+                    .putString("env_cells", env?.cellJson.orEmpty())
+                    .putString("env_bt", env?.btJson.orEmpty())
                 if (serving != null) {
                     editor.putInt("cell_mcc", serving.mcc)
                         .putInt("cell_mnc", serving.mnc)

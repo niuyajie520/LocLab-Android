@@ -4,6 +4,7 @@ import android.content.ContentValues
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
+import com.loclab.freelocation.data.model.EnvironmentSnapshot
 import com.loclab.freelocation.data.model.MockLocationItem
 import com.loclab.freelocation.data.model.MockRouteItem
 import com.loclab.freelocation.data.model.MockWifiItem
@@ -18,72 +19,12 @@ class LocLabDatabase(context: Context) :
     }
 
     override fun onCreate(db: SQLiteDatabase) {
-        db.execSQL(
-            """
-            CREATE TABLE $TBL_LOCATIONS (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                name TEXT NOT NULL,
-                address TEXT NOT NULL DEFAULT '',
-                city TEXT NOT NULL DEFAULT '',
-                country TEXT NOT NULL DEFAULT '',
-                latitude REAL NOT NULL,
-                longitude REAL NOT NULL,
-                altitude REAL NOT NULL DEFAULT 0.0,
-                accuracy REAL NOT NULL DEFAULT 1.2,
-                pinned INTEGER NOT NULL DEFAULT 0,
-                created_at INTEGER NOT NULL,
-                updated_at INTEGER NOT NULL
-            )
-            """.trimIndent()
-        )
-        db.execSQL(
-            """
-            CREATE TABLE $TBL_ROUTES (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                name TEXT NOT NULL,
-                start_name TEXT NOT NULL,
-                start_lat REAL NOT NULL,
-                start_lng REAL NOT NULL,
-                end_name TEXT NOT NULL,
-                end_lat REAL NOT NULL,
-                end_lng REAL NOT NULL,
-                waypoints_json TEXT NOT NULL DEFAULT '[]',
-                speed_mps REAL NOT NULL DEFAULT 5.0,
-                repeat_flag INTEGER NOT NULL DEFAULT 0,
-                pinned INTEGER NOT NULL DEFAULT 0,
-                created_at INTEGER NOT NULL
-            )
-            """.trimIndent()
-        )
-        db.execSQL(
-            """
-            CREATE TABLE $TBL_WIFIS (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                ssid TEXT NOT NULL,
-                bssid TEXT NOT NULL,
-                frequency INTEGER NOT NULL DEFAULT 2437,
-                level INTEGER NOT NULL DEFAULT -55,
-                capabilities TEXT NOT NULL DEFAULT '[WPA2-PSK-CCMP][ESS]',
-                pinned INTEGER NOT NULL DEFAULT 0,
-                created_at INTEGER NOT NULL
-            )
-            """.trimIndent()
-        )
-        db.execSQL(
-            """
-            CREATE TABLE $TBL_TARGET_APPS (
-                package_name TEXT PRIMARY KEY,
-                app_name TEXT NOT NULL
-            )
-            """.trimIndent()
-        )
-        db.execSQL("CREATE INDEX idx_locations_order ON $TBL_LOCATIONS(pinned DESC, updated_at DESC)")
-        db.execSQL("CREATE INDEX idx_routes_order ON $TBL_ROUTES(pinned DESC, created_at DESC)")
-        db.execSQL("CREATE INDEX idx_wifis_order ON $TBL_WIFIS(pinned DESC, created_at DESC)")
+        LocLabSchema.create().forEach(db::execSQL)
     }
 
+    /** 迁移语句见 [LocLabSchema.upgrade]：只加表/列，不动已有数据。 */
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        // Reserved for future migrations
+        LocLabSchema.upgrade(oldVersion).forEach(db::execSQL)
     }
 
     // ---- Locations ----
@@ -388,10 +329,60 @@ class LocLabDatabase(context: Context) :
         return out
     }
 
+    // ---- Environment snapshots ----
+
+    fun insertSnapshot(s: EnvironmentSnapshot): Long {
+        val cv = ContentValues().apply {
+            put("label", s.label)
+            put("latitude", s.latitude)
+            put("longitude", s.longitude)
+            put("wifi_json", SnapshotCodec.encodeWifi(s.wifi))
+            put("cell_json", SnapshotCodec.encodeCells(s.cells))
+            put("bt_json", SnapshotCodec.encodeBluetooth(s.bluetooth))
+            put("created_at", s.createdAt)
+        }
+        return writableDatabase.insert(TBL_SNAPSHOTS, null, cv)
+    }
+
+    fun renameSnapshot(id: Long, label: String) {
+        val cv = ContentValues().apply { put("label", label) }
+        writableDatabase.update(TBL_SNAPSHOTS, cv, "id=?", arrayOf(id.toString()))
+    }
+
+    fun deleteSnapshot(id: Long) {
+        writableDatabase.delete(TBL_SNAPSHOTS, "id=?", arrayOf(id.toString()))
+    }
+
+    fun getSnapshotById(id: Long): EnvironmentSnapshot? {
+        if (id <= 0L) return null
+        readableDatabase.rawQuery("SELECT * FROM $TBL_SNAPSHOTS WHERE id=? LIMIT 1", arrayOf(id.toString())).use { c ->
+            return if (c.moveToFirst()) readSnapshot(c) else null
+        }
+    }
+
+    fun getAllSnapshots(): List<EnvironmentSnapshot> {
+        val out = mutableListOf<EnvironmentSnapshot>()
+        readableDatabase.rawQuery("SELECT * FROM $TBL_SNAPSHOTS ORDER BY created_at DESC", null).use { c ->
+            while (c.moveToNext()) out += readSnapshot(c)
+        }
+        return out
+    }
+
+    private fun readSnapshot(c: android.database.Cursor): EnvironmentSnapshot = EnvironmentSnapshot(
+        id = c.getLong(c.getColumnIndexOrThrow("id")),
+        label = c.getString(c.getColumnIndexOrThrow("label")),
+        latitude = c.getDouble(c.getColumnIndexOrThrow("latitude")),
+        longitude = c.getDouble(c.getColumnIndexOrThrow("longitude")),
+        wifi = SnapshotCodec.decodeWifi(c.getString(c.getColumnIndexOrThrow("wifi_json"))),
+        cells = SnapshotCodec.decodeCells(c.getString(c.getColumnIndexOrThrow("cell_json"))),
+        bluetooth = SnapshotCodec.decodeBluetooth(c.getString(c.getColumnIndexOrThrow("bt_json"))),
+        createdAt = c.getLong(c.getColumnIndexOrThrow("created_at"))
+    )
+
     // ---- Counts & Cleanup ----
 
     fun countHistoryItems(): Int =
-        countTable(TBL_LOCATIONS) + countTable(TBL_ROUTES) + countTable(TBL_WIFIS)
+        countTable(TBL_LOCATIONS) + countTable(TBL_ROUTES) + countTable(TBL_WIFIS) + countTable(TBL_SNAPSHOTS)
 
     fun countTargetApps(): Int = countTable(TBL_TARGET_APPS)
 
@@ -402,6 +393,7 @@ class LocLabDatabase(context: Context) :
             db.delete(TBL_LOCATIONS, null, null)
             db.delete(TBL_ROUTES, null, null)
             db.delete(TBL_WIFIS, null, null)
+            db.delete(TBL_SNAPSHOTS, null, null)
             db.setTransactionSuccessful()
         } finally {
             db.endTransaction()
@@ -424,7 +416,8 @@ class LocLabDatabase(context: Context) :
                 locations = getAllLocations(),
                 routes = getAllRoutes(),
                 wifis = getAllWifis(),
-                targetApps = getTargetApps()
+                targetApps = getTargetApps(),
+                snapshots = getAllSnapshots()
             ).also { db.setTransactionSuccessful() }
         } finally {
             db.endTransaction()
@@ -439,6 +432,7 @@ class LocLabDatabase(context: Context) :
             bundle.locations.forEach { insertLocation(it, maxHistory) }
             bundle.routes.forEach { insertRoute(it) }
             bundle.wifis.forEach { insertWifi(it) }
+            bundle.snapshots.forEach { insertSnapshot(it) }
             bundle.targetApps.forEach { app ->
                 val cv = ContentValues().apply {
                     put("package_name", app.packageName)
@@ -455,10 +449,11 @@ class LocLabDatabase(context: Context) :
 
     companion object {
         const val DB_NAME = "loclab.db"
-        const val DB_VERSION = 1
+        const val DB_VERSION = 2
         const val TBL_LOCATIONS = "history_locations"
         const val TBL_ROUTES = "history_routes"
         const val TBL_WIFIS = "history_wifis"
         const val TBL_TARGET_APPS = "targeted_apps"
+        const val TBL_SNAPSHOTS = "environment_snapshots"
     }
 }

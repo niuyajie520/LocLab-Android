@@ -2,11 +2,49 @@ package com.loclab.freelocation.xposed
 
 import android.net.wifi.ScanResult
 import android.os.Build
+import com.loclab.freelocation.data.model.WifiSample
 import de.robv.android.xposed.XC_MethodHook
 import de.robv.android.xposed.XposedHelpers
 
 /** Wi‑Fi：当前连接的 WifiInfo、附近扫描结果 ScanResults、NetworkCapabilities 的 TransportInfo。 */
 internal object WifiHooks {
+
+    /**
+     * 模拟期间 App 看到的附近 Wi‑Fi：
+     * - 模拟连接了某个 Wi‑Fi：它排第一；
+     * - 套用了环境快照：快照里采到的整片热点；
+     * - 都没有：空列表，防止高德/百度/钉钉用真实热点反查出真实位置。
+     */
+    private fun mockScanResults(cfg: BridgeConfig, real: Any?): List<ScanResult> {
+        val out = ArrayList<ScanResult>()
+        val connectedBssid = cfg.wifiBssid.lowercase()
+        if (cfg.wifiActive && cfg.wifiSsid.isNotBlank()) {
+            val sample = WifiSample(cfg.wifiSsid, cfg.wifiBssid, cfg.wifiLevel, cfg.wifiFreq, "[WPA2-PSK-CCMP][ESS]")
+            val sr = HookObjects.scanResult(sample) ?: reuseFirst(real, cfg)
+            if (sr != null) out += sr
+        }
+        if (cfg.useEnvWifi) {
+            cfg.envWifi.asSequence()
+                .filter { it.bssid.lowercase() != connectedBssid }
+                .mapNotNull(HookObjects::scanResult)
+                .forEach { out += it }
+        }
+        return out
+    }
+
+    /** 造不出新 ScanResult 时的老办法：改写真实结果里的第一条。 */
+    private fun reuseFirst(real: Any?, cfg: BridgeConfig): ScanResult? {
+        @Suppress("UNCHECKED_CAST")
+        val sr = (real as? List<ScanResult>)?.firstOrNull() ?: return null
+        return runCatching {
+            @Suppress("DEPRECATION")
+            sr.SSID = cfg.wifiSsid
+            sr.BSSID = cfg.wifiBssid.ifBlank { sr.BSSID }
+            sr.frequency = cfg.wifiFreq
+            sr.level = cfg.wifiLevel
+            sr
+        }.getOrNull()
+    }
 
     fun install(pkg: String, cl: ClassLoader) {
         val wifiCls = "android.net.wifi.WifiInfo"
@@ -47,24 +85,7 @@ internal object WifiHooks {
                     override fun afterHookedMethod(param: MethodHookParam) {
                         val cfg = XposedConfigReader.forPackage(pkg) ?: return
                         if (!cfg.locActive && !cfg.wifiActive) return
-                        if (!cfg.wifiActive || cfg.wifiSsid.isBlank()) {
-                            // Prevent AMap / DingTalk / Baidu from geolocating via real nearby Wi-Fi APs.
-                            param.setResult(emptyList<ScanResult>())
-                            return
-                        }
-                        @Suppress("UNCHECKED_CAST")
-                        val results = (param.getResult() as? List<ScanResult>)?.toMutableList() ?: return
-                        if (results.isNotEmpty()) {
-                            val sr = results[0]
-                            runCatching {
-                                @Suppress("DEPRECATION")
-                                sr.SSID = cfg.wifiSsid
-                                sr.BSSID = cfg.wifiBssid.ifBlank { sr.BSSID }
-                                sr.frequency = cfg.wifiFreq
-                                sr.level = cfg.wifiLevel
-                            }
-                            param.setResult(listOf(sr))
-                        }
+                        param.setResult(mockScanResults(cfg, param.getResult()))
                     }
                 }
             )

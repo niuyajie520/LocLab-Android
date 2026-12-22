@@ -7,6 +7,7 @@ import android.telephony.CellInfoLte
 import android.telephony.CellSignalStrengthLte
 import android.telephony.TelephonyManager
 import com.loclab.freelocation.util.CellTowerSynthesizer
+import com.loclab.freelocation.xposed.HookObjects.setFieldIfExists
 import de.robv.android.xposed.XC_MethodHook
 import de.robv.android.xposed.XposedBridge
 import de.robv.android.xposed.XposedHelpers
@@ -18,18 +19,6 @@ internal object CellAndSimHooks {
 
     private val hookedPhoneListenerClasses = ConcurrentHashMap.newKeySet<String>()
     private val hookedTelephonyCallbackClasses = ConcurrentHashMap.newKeySet<String>()
-
-    private fun setFieldIfExists(target: Any, name: String, value: Any?) {
-        runCatching { XposedHelpers.findFieldIfExists(target.javaClass, name) }.getOrNull() ?: return
-        runCatching {
-            when (value) {
-                is Int -> XposedHelpers.setIntField(target, name, value)
-                is Long -> XposedHelpers.setLongField(target, name, value)
-                is Boolean -> XposedHelpers.setBooleanField(target, name, value)
-                else -> XposedHelpers.setObjectField(target, name, value)
-            }
-        }
-    }
 
     private fun buildSingleCellInfoLte(
         cfg: BridgeConfig,
@@ -83,8 +72,17 @@ internal object CellAndSimHooks {
         info
     }.getOrNull()
 
+    /** 套用了环境快照就回放快照里的真实小区（各制式），否则按坐标合成 LTE 小区簇。 */
+    private fun buildCellInfoList(cfg: BridgeConfig, cl: ClassLoader?): List<Any> {
+        if (cfg.useEnvCells) {
+            val env = cfg.envCells.mapNotNull { HookObjects.cellInfo(it, cl) }
+            if (env.isNotEmpty()) return env
+        }
+        return buildCellInfoLteList(cfg)
+    }
+
     private fun buildCellInfoLteList(cfg: BridgeConfig): List<Any> {
-        if (!cfg.hasMockCell) return emptyList()
+        if (!cfg.locActive || !cfg.cellsEnabled || cfg.cellMcc <= 0) return emptyList()
         val out = ArrayList<Any>(3)
         buildSingleCellInfoLte(
             cfg = cfg,
@@ -112,8 +110,12 @@ internal object CellAndSimHooks {
     }
 
     @Suppress("DEPRECATION")
-    private fun buildGsmCellLocation(cfg: BridgeConfig): android.telephony.gsm.GsmCellLocation =
-        android.telephony.gsm.GsmCellLocation().apply { setLacAndCid(cfg.cellTac, cfg.cellCi) }
+    private fun buildGsmCellLocation(cfg: BridgeConfig): android.telephony.gsm.GsmCellLocation {
+        val serving = cfg.envServingCell?.takeIf { cfg.useEnvCells }
+        val lac = serving?.area ?: cfg.cellTac
+        val cid = serving?.cid?.and(0xFFFFFFFL)?.toInt() ?: cfg.cellCi
+        return android.telephony.gsm.GsmCellLocation().apply { setLacAndCid(lac, cid) }
+    }
 
     private fun hookPhoneStateListenerClass(pkg: String, listener: Any) {
         val cls = listener.javaClass
@@ -125,7 +127,7 @@ internal object CellAndSimHooks {
                     val cfg = XposedConfigReader.forPackage(pkg) ?: return
                     if (!cfg.hasMockCell) return
                     if (param.args.isNotEmpty()) {
-                        param.args[0] = buildCellInfoLteList(cfg)
+                        param.args[0] = buildCellInfoList(cfg, cls.classLoader)
                     }
                 }
             })
@@ -153,12 +155,16 @@ internal object CellAndSimHooks {
                     val cfg = XposedConfigReader.forPackage(pkg) ?: return
                     if (!cfg.hasMockCell) return
                     if (param.args.isNotEmpty()) {
-                        param.args[0] = buildCellInfoLteList(cfg)
+                        param.args[0] = buildCellInfoList(cfg, cls.classLoader)
                     }
                 }
             })
         }
     }
+
+    /** SIM 运营商信息跟着网络侧一起改：快照基站，或者开了基站/SIM 模拟且有合成基站。 */
+    private fun simSpoofed(cfg: BridgeConfig): Boolean =
+        cfg.locActive && (cfg.useEnvCells || ((cfg.cellsEnabled || cfg.mockSim) && cfg.cellMcc > 0))
 
     fun install(pkg: String, cl: ClassLoader) {
         val tmCls = "android.telephony.TelephonyManager"
@@ -173,7 +179,7 @@ internal object CellAndSimHooks {
                 override fun afterHookedMethod(param: MethodHookParam) {
                     val cfg = XposedConfigReader.forPackage(pkg) ?: return
                     if (cfg.hasMockCell) {
-                        val cells = buildCellInfoLteList(cfg)
+                        val cells = buildCellInfoList(cfg, cl)
                         if (cells.isNotEmpty()) param.setResult(cells)
                     }
                 }
@@ -205,7 +211,7 @@ internal object CellAndSimHooks {
                                 if (!cfg.hasMockCell) return
                                 val executor = param.args.getOrNull(0) as? Executor ?: return
                                 val callback = param.args.getOrNull(1) ?: return
-                                val cells = buildCellInfoLteList(cfg)
+                                val cells = buildCellInfoList(cfg, cl)
                                 executor.execute {
                                     runCatching {
                                         XposedHelpers.callMethod(callback, "onCellInfo", cells)
@@ -233,7 +239,7 @@ internal object CellAndSimHooks {
                 XposedBridge.hookAllMethods(tmClass, "getNetworkOperatorName", object : XC_MethodHook() {
                     override fun afterHookedMethod(param: MethodHookParam) {
                         val cfg = XposedConfigReader.forPackage(pkg) ?: return
-                        if (cfg.hasMockCell && cfg.cellOp.isNotBlank()) param.setResult(cfg.cellOp)
+                        if (cfg.hasMockCell && cfg.operatorName.isNotBlank()) param.setResult(cfg.operatorName)
                     }
                 })
             }
@@ -241,7 +247,7 @@ internal object CellAndSimHooks {
                 XposedBridge.hookAllMethods(tmClass, "getNetworkCountryIso", object : XC_MethodHook() {
                     override fun afterHookedMethod(param: MethodHookParam) {
                         val cfg = XposedConfigReader.forPackage(pkg) ?: return
-                        if (cfg.hasMockCell && cfg.cellIso.isNotBlank()) param.setResult(cfg.cellIso)
+                        if (cfg.hasMockCell && cfg.countryIso.isNotBlank()) param.setResult(cfg.countryIso)
                     }
                 })
             }
@@ -249,7 +255,7 @@ internal object CellAndSimHooks {
                 XposedBridge.hookAllMethods(tmClass, "getSimOperator", object : XC_MethodHook() {
                     override fun afterHookedMethod(param: MethodHookParam) {
                         val cfg = XposedConfigReader.forPackage(pkg) ?: return
-                        if ((cfg.cellsEnabled || cfg.mockSim) && cfg.locActive && cfg.cellMcc > 0 && cfg.plmnNumeric.isNotBlank()) {
+                        if (simSpoofed(cfg) && cfg.plmnNumeric.isNotBlank()) {
                             param.setResult(cfg.plmnNumeric)
                         }
                     }
@@ -259,8 +265,8 @@ internal object CellAndSimHooks {
                 XposedBridge.hookAllMethods(tmClass, "getSimOperatorName", object : XC_MethodHook() {
                     override fun afterHookedMethod(param: MethodHookParam) {
                         val cfg = XposedConfigReader.forPackage(pkg) ?: return
-                        if ((cfg.cellsEnabled || cfg.mockSim) && cfg.locActive && cfg.cellMcc > 0 && cfg.cellOp.isNotBlank()) {
-                            param.setResult(cfg.cellOp)
+                        if (simSpoofed(cfg) && cfg.operatorName.isNotBlank()) {
+                            param.setResult(cfg.operatorName)
                         }
                     }
                 })
@@ -269,8 +275,8 @@ internal object CellAndSimHooks {
                 XposedBridge.hookAllMethods(tmClass, "getSimCountryIso", object : XC_MethodHook() {
                     override fun afterHookedMethod(param: MethodHookParam) {
                         val cfg = XposedConfigReader.forPackage(pkg) ?: return
-                        if ((cfg.cellsEnabled || cfg.mockSim) && cfg.locActive && cfg.cellMcc > 0 && cfg.cellIso.isNotBlank()) {
-                            param.setResult(cfg.cellIso)
+                        if (simSpoofed(cfg) && cfg.countryIso.isNotBlank()) {
+                            param.setResult(cfg.countryIso)
                         }
                     }
                 })

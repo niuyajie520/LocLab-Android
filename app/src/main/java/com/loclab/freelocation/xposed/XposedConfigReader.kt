@@ -1,5 +1,9 @@
 package com.loclab.freelocation.xposed
 
+import com.loclab.freelocation.data.model.BluetoothSample
+import com.loclab.freelocation.data.model.CellSample
+import com.loclab.freelocation.data.model.WifiSample
+import com.loclab.freelocation.data.store.SnapshotCodec
 import de.robv.android.xposed.XSharedPreferences
 import org.json.JSONObject
 import java.io.File
@@ -40,10 +44,28 @@ internal data class BridgeConfig(
         val cellNeighbors: String = "",
         val stepsActive: Boolean = false,
         val mockSteps: Long = 0L,
-        val targetedPackages: Set<String> = emptySet()
+        val targetedPackages: Set<String> = emptySet(),
+        /** 套用中的环境快照（模拟位置在快照附近时 App 才会写入，否则为空）。 */
+        val envWifi: List<WifiSample> = emptyList(),
+        val envCells: List<CellSample> = emptyList(),
+        val envBluetooth: List<BluetoothSample> = emptyList()
     ) {
-        val hasMockCell: Boolean get() = locActive && cellsEnabled && cellMcc > 0
-        val plmnNumeric: String get() = "$cellMcc$cellMncStr"
+        /** 快照里有基站时优先用快照的真实基站，否则才用按坐标合成的。 */
+        val useEnvCells: Boolean get() = locActive && envCells.isNotEmpty()
+        val useEnvWifi: Boolean get() = locActive && envWifi.isNotEmpty()
+        val envServingCell: CellSample? get() = envCells.firstOrNull { it.registered } ?: envCells.firstOrNull()
+
+        val hasMockCell: Boolean get() = useEnvCells || (locActive && cellsEnabled && cellMcc > 0)
+
+        val plmnNumeric: String
+            get() = envServingCell?.takeIf { useEnvCells }?.let { it.mcc + it.mnc } ?: "$cellMcc$cellMncStr"
+
+        val operatorName: String
+            get() = envServingCell?.takeIf { useEnvCells }?.operator?.ifBlank { null } ?: cellOp
+
+        /** 快照基站没有国家码，按 MCC 推：460 → cn，其余沿用合成基站的设置。 */
+        val countryIso: String
+            get() = envServingCell?.takeIf { useEnvCells }?.let { if (it.mcc == "460") "cn" else cellIso.ifBlank { "" } } ?: cellIso
     }
 
 internal object XposedConfigReader {
@@ -51,6 +73,7 @@ internal object XposedConfigReader {
     @Volatile private var prefs: XSharedPreferences? = null
     @Volatile private var lastReloadMs: Long = 0L
     @Volatile private var cachedCfg: BridgeConfig = BridgeConfig()
+    private val envCache = EnvDecodeCache()
 
     /** 当前配置（不考虑目标 App 过滤）。 */
     fun read(): BridgeConfig {
@@ -122,7 +145,10 @@ internal object XposedConfigReader {
             cellNeighbors = runCatching { p.getString("cell_neighbors", "").orEmpty() }.getOrDefault(""),
             stepsActive = stepsActive,
             mockSteps = mockSteps,
-            targetedPackages = targets
+            targetedPackages = targets,
+            envWifi = envCache.wifi(runCatching { p.getString("env_wifi", "") }.getOrNull()),
+            envCells = envCache.cells(runCatching { p.getString("env_cells", "") }.getOrNull()),
+            envBluetooth = envCache.bluetooth(runCatching { p.getString("env_bt", "") }.getOrNull())
         )
     }
 
@@ -149,6 +175,7 @@ internal object RootConfigCodec {
             }
         }
         val cell = root.optJSONObject("cell")
+        val env = root.optJSONObject("environment")
         return BridgeConfig(
             locActive = loc?.optBoolean("active", false) ?: false,
             lat = loc?.optDouble("lat", 0.0) ?: 0.0,
@@ -181,7 +208,38 @@ internal object RootConfigCodec {
             cellNeighbors = cell?.optString("neighbors", "").orEmpty(),
             stepsActive = root.optBoolean("stepsActive", false),
             mockSteps = root.optLong("mockSteps", 0L),
-            targetedPackages = pkgs
+            targetedPackages = pkgs,
+            envWifi = SnapshotCodec.decodeWifi(env?.optJSONArray("wifi")?.toString()),
+            envCells = SnapshotCodec.decodeCells(env?.optJSONArray("cells")?.toString()),
+            envBluetooth = SnapshotCodec.decodeBluetooth(env?.optJSONArray("bluetooth")?.toString())
         )
+    }
+}
+
+/** 快照 JSON 只在内容变化时重新解析；Hook 进程每 250 ms 重读一次配置，大多数时候内容不变。 */
+internal class EnvDecodeCache {
+    private var wifiRaw: String? = null
+    private var wifiVal: List<WifiSample> = emptyList()
+    private var cellRaw: String? = null
+    private var cellVal: List<CellSample> = emptyList()
+    private var btRaw: String? = null
+    private var btVal: List<BluetoothSample> = emptyList()
+
+    @Synchronized
+    fun wifi(raw: String?): List<WifiSample> {
+        if (raw != wifiRaw) { wifiRaw = raw; wifiVal = SnapshotCodec.decodeWifi(raw) }
+        return wifiVal
+    }
+
+    @Synchronized
+    fun cells(raw: String?): List<CellSample> {
+        if (raw != cellRaw) { cellRaw = raw; cellVal = SnapshotCodec.decodeCells(raw) }
+        return cellVal
+    }
+
+    @Synchronized
+    fun bluetooth(raw: String?): List<BluetoothSample> {
+        if (raw != btRaw) { btRaw = raw; btVal = SnapshotCodec.decodeBluetooth(raw) }
+        return btVal
     }
 }

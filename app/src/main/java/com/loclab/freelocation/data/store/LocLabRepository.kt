@@ -1,5 +1,6 @@
 package com.loclab.freelocation.data.store
 
+import com.loclab.freelocation.data.model.EnvironmentSnapshot
 import com.loclab.freelocation.data.model.MockLocationItem
 import com.loclab.freelocation.data.model.MockRouteItem
 import com.loclab.freelocation.data.model.MockWifiItem
@@ -48,6 +49,13 @@ class LocLabRepository(
     suspend fun replaceTargetApps(apps: List<TargetAppItem>) = io { db.replaceTargetApps(apps) }
     suspend fun removeTargetApp(packageName: String) = io { db.removeTargetApp(packageName) }
     suspend fun clearTargetApps() = io { db.clearTargetApps() }
+
+    // ---- 环境快照 ----
+    suspend fun snapshots(): List<EnvironmentSnapshot> = io { db.getAllSnapshots() }
+    suspend fun snapshot(id: Long): EnvironmentSnapshot? = io { db.getSnapshotById(id) }
+    suspend fun addSnapshot(s: EnvironmentSnapshot): Long = io { db.insertSnapshot(s) }
+    suspend fun renameSnapshot(id: Long, label: String) = io { db.renameSnapshot(id, label) }
+    suspend fun deleteSnapshot(id: Long) = io { db.deleteSnapshot(id) }
 
     // ---- 统计与清理 ----
     suspend fun countHistoryItems(): Int = io { db.countHistoryItems() }
