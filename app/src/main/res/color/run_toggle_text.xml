@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 校园跑分段按钮的文字色：选中用正文色（深浅色下都清楚），未选用弱化色 -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:color="?attr/loclabTextPrimary" android:state_checked="true" />
+    <item android:color="?attr/loclabTextMuted" />
+</selector>

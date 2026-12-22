@@ -26,7 +26,6 @@ import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 import com.loclab.freelocation.LocLabApp
 import com.loclab.freelocation.R
-import com.loclab.freelocation.ui.settings.SetupGuideActivity
 import com.loclab.freelocation.data.model.MockRouteItem
 import com.loclab.freelocation.data.model.RunMode
 import com.loclab.freelocation.data.parser.CoordinateParser
@@ -37,15 +36,17 @@ import com.loclab.freelocation.engine.NoRootMockEngine
 import com.loclab.freelocation.engine.RouteRecordingService
 import com.loclab.freelocation.ui.MainFabHandler
 import com.loclab.freelocation.ui.map.MapPickerActivity
+import com.loclab.freelocation.ui.run.CampusRunActivity
+import com.loclab.freelocation.ui.settings.SetupGuideActivity
 import com.loclab.freelocation.util.AppDispatchers
 import com.loclab.freelocation.util.GeoMath
 import com.loclab.freelocation.util.GpxCodec
+import java.util.Locale
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.util.Locale
 
 class MockRouteFragment : Fragment(), MainFabHandler {
 
@@ -89,6 +90,9 @@ class MockRouteFragment : Fragment(), MainFabHandler {
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        _binding?.cardCampusRun?.setOnClickListener {
+            startActivity(Intent(requireContext(), CampusRunActivity::class.java))
+        }
         // 录制服务存好一条轨迹后刷新列表（drop(1) 跳过订阅时的当前值）
         viewLifecycleOwner.lifecycleScope.launch {
             RouteRecordingService.saved.drop(1).collect {

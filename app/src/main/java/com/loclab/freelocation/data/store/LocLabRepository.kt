@@ -20,8 +20,13 @@ import kotlinx.coroutines.withContext
  */
 class LocLabRepository(
     private val db: LocLabDatabase,
+    private val extras: BackupExtrasStore? = null,
     private val historySize: () -> Int
 ) {
+
+    /** 数据库条目 + 设置项，导出 / 同步都用这一份 */
+    private fun fullBundle(includeTrashed: Boolean = false): BackupBundle =
+        db.readBackupBundle(includeTrashed).copy(extras = extras?.read() ?: BackupExtras())
 
     private suspend inline fun <T> io(crossinline block: () -> T): T = withContext(AppDispatchers.io) { block() }
 
@@ -80,7 +85,7 @@ class LocLabRepository(
 
     // ---- 备份 ----
 
-    suspend fun exportJson(): String = io { BackupJsonCodec.encode(db.readBackupBundle()) }
+    suspend fun exportJson(): String = io { BackupJsonCodec.encode(fullBundle()) }
 
     /**
      * 合并导入：已存在的记录（判重规则见 [BackupJsonCodec.newItemsOnly]）跳过，不覆盖也不删除现有数据。
@@ -88,8 +93,9 @@ class LocLabRepository(
      */
     suspend fun importJson(json: String): ImportResult = io {
         val incoming = BackupJsonCodec.decode(json)
-        val fresh = BackupJsonCodec.newItemsOnly(db.readBackupBundle(), incoming)
+        val fresh = BackupJsonCodec.newItemsOnly(fullBundle(), incoming)
         val added = db.insertBundle(fresh, historySize())
+        extras?.fillMissing(fresh.extras)
         ImportResult(total = incoming.size, added = added)
     }
 
@@ -98,9 +104,10 @@ class LocLabRepository(
      * 返回写入后的完整备份 JSON（只含正常条目），用来推回云端。远端为空时 [remoteJson] 传 null。
      */
     suspend fun mergeRemote(remoteJson: String?): MergeOutcome = io {
-        val plan = BackupMerger.plan(db.readBackupBundle(includeTrashed = true), remoteJson)
+        val plan = BackupMerger.plan(fullBundle(includeTrashed = true), remoteJson)
         val added = if (plan.toInsert.size > 0) db.insertBundle(plan.toInsert, historySize()) else 0
-        val merged = db.readBackupBundle()
+        extras?.fillMissing(plan.toInsert.extras)
+        val merged = fullBundle()
         MergeOutcome(
             remoteTotal = plan.remoteTotal,
             addedLocally = added,

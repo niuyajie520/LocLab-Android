@@ -12,6 +12,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.IBinder
+import android.os.Looper
 import android.os.PowerManager
 import android.os.Process
 import androidx.core.app.NotificationCompat
@@ -21,12 +22,14 @@ import com.loclab.freelocation.R
 import com.loclab.freelocation.data.model.MockLocationItem
 import com.loclab.freelocation.data.model.MockRouteItem
 import com.loclab.freelocation.data.model.RoutePoint
+import com.loclab.freelocation.run.CampusRunEngine
+import com.loclab.freelocation.run.CampusRunSession
 import com.loclab.freelocation.ui.MainActivity
-import com.loclab.freelocation.util.LocaleContext
-import com.loclab.freelocation.util.DiagnosticLogger
 import com.loclab.freelocation.util.AltitudeJitter
+import com.loclab.freelocation.util.DiagnosticLogger
 import com.loclab.freelocation.util.GeoMath
 import com.loclab.freelocation.util.HumanMotionModel
+import com.loclab.freelocation.util.LocaleContext
 import java.util.Locale
 
 class MockLocationService : Service() {
@@ -56,6 +59,8 @@ class MockLocationService : Service() {
     private var lastTickMs: Long = 0L
     private var lastNotifUpdateMs: Long = 0L
     private val motionModel = HumanMotionModel()
+    /** 校园跑引擎；不为 null 时 tick 走校园跑分支 */
+    private var runEngine: CampusRunEngine? = null
     private val altJitter = AltitudeJitter()
 
     /** 有海拔时加几米缓慢漂移，像真实 GPS 的垂直误差；海拔为 0（未知）时不动。 */
@@ -69,6 +74,13 @@ class MockLocationService : Service() {
             val now = System.currentTimeMillis()
             val dtSec = ((now - lastTickMs).coerceAtLeast(100L)) / 1000.0
             lastTickMs = now
+
+            val run = runEngine
+            if (run != null) {
+                tickCampusRun(app, engine, run, now, dtSec)
+                workerHandler?.postDelayed(this, app.prefs.mockIntervalMs.coerceIn(100L, 1000L))
+                return
+            }
 
             if (isRouteMode && routePoints.size >= 2) {
                 if (isPaused) {
@@ -159,6 +171,49 @@ class MockLocationService : Service() {
         }
     }
 
+    /**
+     * 校园跑一帧：位置、速度、步数都来自 [CampusRunEngine]；暂停时位置跟摇杆走。
+     * 当前段的运动参数放进 [CampusRunSession.spec]，随桥接配置下发给 Hook。
+     */
+    private fun tickCampusRun(app: LocLabApp, engine: MockEngine, run: CampusRunEngine, now: Long, dtSec: Double) {
+        val paused = run.phase == CampusRunEngine.Phase.PAUSED
+        val manual = if (paused) app.controller.liveLocation else null
+        if (paused) run.syncPausedSteps(app.prefs.dailyStepsCount)
+        val f = run.frame(now, manual?.latitude, manual?.longitude)
+        CampusRunSession.spec = run.motionSpec(run.plan.syncSensors)
+        if (f.totalSteps > app.prefs.dailyStepsCount) app.prefs.dailyStepsCount = f.totalSteps
+        isPaused = paused
+        val item = MockLocationItem(
+            name = routeName,
+            latitude = f.lat,
+            longitude = f.lng,
+            altitude = jitterAlt(f.alt, dtSec)
+        )
+        currentTarget = item
+        engine.updateLocation(item, speedMps = f.speedMps.toFloat(), bearingDeg = f.bearing)
+        app.controller.onServiceStateChanged(
+            isMockingLocation = false,
+            isMockingRoute = true,
+            isRoutePaused = paused,
+            currentLocation = item,
+            activeRouteName = routeName,
+            routeDist = f.courseMeters,
+            routeTotal = f.targetMeters,
+            routeSpeed = f.speedMps.toFloat(),
+            simulatedSteps = app.prefs.dailyStepsCount
+        )
+        CampusRunSession.publish(f)
+        if (now - lastNotifUpdateMs >= 1000L) {
+            lastNotifUpdateMs = now
+            val text = when (f.phase) {
+                CampusRunEngine.Phase.FINISHED -> getString(R.string.run_notif_done_fmt, f.courseMeters / 1000.0, f.runSteps)
+                CampusRunEngine.Phase.PAUSED -> getString(R.string.notif_route_paused_fmt, f.courseMeters / 1000.0, f.targetMeters / 1000.0)
+                else -> getString(R.string.run_notif_fmt, f.courseMeters / 1000.0, f.targetMeters / 1000.0, f.runSteps)
+            }
+            updateNotification(text, showPause = f.phase != CampusRunEngine.Phase.FINISHED)
+        }
+    }
+
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onCreate() {
@@ -213,7 +268,10 @@ class MockLocationService : Service() {
                 return START_NOT_STICKY
             }
             ACTION_TOGGLE_PAUSE -> {
-                if (isRunning && isRouteMode) {
+                val run = runEngine
+                if (isRunning && run != null) {
+                    workerHandler?.post { toggleCampusRunPause(app, run) }
+                } else if (isRunning && isRouteMode) {
                     isPaused = !isPaused
                     app.controller.onServiceStateChanged(
                         isMockingLocation = false,
@@ -233,6 +291,15 @@ class MockLocationService : Service() {
                     lastNotifUpdateMs = System.currentTimeMillis()
                     updateNotification(text, showPause = true)
                 }
+            }
+            ACTION_START_CAMPUS_RUN -> {
+                val pending = CampusRunSession.takePending()
+                if (pending == null) {
+                    app.controller.completePendingStart(EngineResult.Error("NO_RUN", "Campus run request missing"))
+                    stopSelf()
+                    return START_NOT_STICKY
+                }
+                startRouteMock(app, pending.route, pending)
             }
             ACTION_START_ROUTE -> {
                 val routeId = intent.getLongExtra(EXTRA_ROUTE_ID, -1L)
@@ -267,6 +334,23 @@ class MockLocationService : Service() {
             }
         }
         return START_STICKY
+    }
+
+    /** 跑步中 → 暂停（摇杆接管）；暂停 → 继续（先走回暂停点），继续时收起摇杆 */
+    private fun toggleCampusRunPause(app: LocLabApp, run: CampusRunEngine) {
+        val now = System.currentTimeMillis()
+        when (run.phase) {
+            CampusRunEngine.Phase.RUNNING -> run.pause(now)
+            CampusRunEngine.Phase.PAUSED -> {
+                val here = app.controller.liveLocation ?: currentTarget
+                if (here != null) run.resume(now, here.latitude, here.longitude, app.prefs.dailyStepsCount)
+                if (app.prefs.joystickEnabled) {
+                    Handler(Looper.getMainLooper()).post { app.controller.setJoystickActive(false) }
+                }
+            }
+            else -> return
+        }
+        lastNotifUpdateMs = 0L
     }
 
     private fun acquireWakeLock() {
@@ -312,6 +396,10 @@ class MockLocationService : Service() {
 
         handler.post {
             handler.removeCallbacks(tickRunnable)
+            if (runEngine != null) {
+                runEngine = null
+                CampusRunSession.end()
+            }
             val engine = app.controller.activeEngine()
             if (isRunning && activeEngine === engine) {
                 isRouteMode = false
@@ -383,7 +471,7 @@ class MockLocationService : Service() {
         }
     }
 
-    private fun startRouteMock(app: LocLabApp, route: MockRouteItem) {
+    private fun startRouteMock(app: LocLabApp, route: MockRouteItem, campus: CampusRunSession.Pending? = null) {
         val handler = workerHandler ?: return
         handler.removeCallbacks(tickRunnable)
         val pts = route.allPoints()
@@ -432,6 +520,7 @@ class MockLocationService : Service() {
                 routeName = route.name
                 currentTarget = first
                 lastTickMs = System.currentTimeMillis()
+                attachCampusRun(app, campus, lastTickMs)
                 val hotRes = engine.updateLocationImmediate(first, speedMps = 0f, bearingDeg = initBearing)
                 if (hotRes is EngineResult.Ok) {
                     DiagnosticLogger.log(
@@ -468,6 +557,7 @@ class MockLocationService : Service() {
             routeRepeat = app.prefs.routeRepeat || route.repeat
             routeName = route.name
             currentTarget = first
+            attachCampusRun(app, campus, System.currentTimeMillis())
 
             when (val res = engine.startLocationMock(this, first)) {
                 is EngineResult.Ok -> {
@@ -511,7 +601,27 @@ class MockLocationService : Service() {
         }
     }
 
+    /** 普通路线清掉校园跑；校园跑按此刻建引擎，计步从今日已有步数接着数 */
+    private fun attachCampusRun(app: LocLabApp, campus: CampusRunSession.Pending?, startMs: Long) {
+        if (campus == null) {
+            if (runEngine != null) CampusRunSession.end()
+            runEngine = null
+            return
+        }
+        val run = campus.create(startMs, app.prefs.dailyStepsCount)
+        runEngine = run
+        CampusRunSession.spec = run.motionSpec(run.plan.syncSensors)
+        DiagnosticLogger.log(
+            "MockService",
+            "Campus run: mode=${run.track.mode}, lap=${run.track.lapLength.toInt()}m, target=${run.targetMeters.toInt()}m, pace=${run.plan.paceSecPerKm}s/km"
+        )
+    }
+
     private fun stopInternal(app: LocLabApp) {
+        if (runEngine != null || CampusRunSession.isActive) {
+            runEngine = null
+            CampusRunSession.end()
+        }
         isRunning = false
         isPaused = false
         workerHandler?.removeCallbacks(tickRunnable)
@@ -591,6 +701,7 @@ class MockLocationService : Service() {
         const val NOTIF_ID = 1001
         const val ACTION_START_SINGLE = "com.loclab.freelocation.service.START_SINGLE"
         const val ACTION_START_ROUTE = "com.loclab.freelocation.service.START_ROUTE"
+        const val ACTION_START_CAMPUS_RUN = "com.loclab.freelocation.service.START_CAMPUS_RUN"
         const val ACTION_TOGGLE_PAUSE = "com.loclab.freelocation.service.TOGGLE_PAUSE"
         const val ACTION_STOP = "com.loclab.freelocation.service.STOP"
         const val EXTRA_LAT = "lat"
@@ -616,6 +727,13 @@ class MockLocationService : Service() {
                 putExtra(EXTRA_ROUTE_ID, route.id)
             }
             ContextCompat.startForegroundService(context, intent)
+        }
+
+        fun startCampusRun(context: Context) {
+            ContextCompat.startForegroundService(
+                context,
+                Intent(context, MockLocationService::class.java).apply { action = ACTION_START_CAMPUS_RUN }
+            )
         }
 
         fun togglePause(context: Context) {

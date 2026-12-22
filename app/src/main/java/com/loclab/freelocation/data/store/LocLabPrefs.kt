@@ -3,6 +3,7 @@ package com.loclab.freelocation.data.store
 import android.content.Context
 import android.content.SharedPreferences
 import com.loclab.freelocation.data.model.RunMode
+import com.loclab.freelocation.run.CampusRunPlan
 import com.loclab.freelocation.util.CoordSystem
 
 class LocLabPrefs(context: Context) {
@@ -109,6 +110,36 @@ class LocLabPrefs(context: Context) {
     var mockAccel: Boolean
         get() = raw.getBoolean(KEY_MOCK_ACCEL, false)
         set(value) = raw.edit().putBoolean(KEY_MOCK_ACCEL, value).apply()
+
+    /** 校园跑设定（JSON） */
+    var campusRunPlan: CampusRunPlan
+        get() = CampusRunPlan.fromJsonString(raw.getString(KEY_CAMPUS_RUN_PLAN, null))
+        set(value) = raw.edit().putString(KEY_CAMPUS_RUN_PLAN, value.sanitized().toJson().toString()).apply()
+
+    /** 用户改过校园跑设定没有（备份只带改过的方案，免得用默认值占住别处的设定） */
+    val hasCampusRunPlan: Boolean get() = raw.contains(KEY_CAMPUS_RUN_PLAN)
+
+    /** 给备份用的设置读写 */
+    val backupExtras: BackupExtrasStore = object : BackupExtrasStore {
+        override fun read(): BackupExtras =
+            BackupExtras.portable(if (hasCampusRunPlan) campusRunPlan else null, gaitTemplate)
+
+        override fun fillMissing(incoming: BackupExtras): Int {
+            var n = 0
+            if (incoming.campusRunPlan.isNotEmpty() && !hasCampusRunPlan) {
+                campusRunPlan = CampusRunPlan.fromJsonString(incoming.campusRunPlan); n++
+            }
+            if (incoming.gaitTemplate.isNotEmpty() && gaitTemplate.isEmpty()) {
+                gaitTemplate = incoming.gaitTemplate; n++
+            }
+            return n
+        }
+    }
+
+    /** 录制的个人步态模板（GaitTemplate.encode()），空 = 用内置波形 */
+    var gaitTemplate: String
+        get() = raw.getString(KEY_GAIT_TEMPLATE, "").orEmpty()
+        set(value) = raw.edit().putString(KEY_GAIT_TEMPLATE, value).apply()
 
     /** 步态的手机姿态：handheld / pocket / flat。 */
     var accelPose: String
@@ -359,6 +390,8 @@ class LocLabPrefs(context: Context) {
         const val KEY_MOCK_GPS_SIGNAL_ROOT = "mock_gps_status_enable"
         const val KEY_MOCK_BAROMETER = "mock_barometer_enable"
         const val KEY_MOCK_ACCEL = "mock_accel_enable"
+        const val KEY_CAMPUS_RUN_PLAN = "campus_run_plan"
+        const val KEY_GAIT_TEMPLATE = "gait_template"
         const val KEY_ACCEL_POSE = "mock_accel_pose"
         const val KEY_MOCK_BLUETOOTH = "mock_bluetooth_enable"
         const val KEY_ALLOW_GPS_SEARCH_NOROOT = "mock_allow_search_gps_enable"

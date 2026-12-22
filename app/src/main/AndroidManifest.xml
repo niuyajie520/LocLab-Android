@@ -152,6 +152,19 @@
             android:label="@string/title_cell_data" />
 
         <activity
+            android:name=".ui.run.CampusRunActivity"
+            android:exported="false"
+            android:label="@string/title_campus_run"
+            android:windowSoftInputMode="adjustResize" />
+
+        <activity
+            android:name=".ui.run.GaitRecordActivity"
+            android:exported="false"
+            android:label="@string/title_gait_record"
+            android:screenOrientation="portrait"
+            tools:ignore="LockedOrientationActivity" />
+
+        <activity
             android:name=".ui.sync.TrashActivity"
             android:exported="false"
             android:label="@string/title_trash" />

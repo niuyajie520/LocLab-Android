@@ -34,7 +34,7 @@ class LocLabApp : Application() {
         instance = this
         prefs = LocLabPrefs(this)
         db = LocLabDatabase(this)
-        repo = LocLabRepository(db) { prefs.historySize }
+        repo = LocLabRepository(db, prefs.backupExtras) { prefs.historySize }
         controller = MockEngineController(this, prefs, db)
 
         applyTheme(prefs.themeMode)

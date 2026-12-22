@@ -53,6 +53,7 @@ class RouteRecordingService : Service() {
     private var thinner = RouteThinner()
     private var lm: LocationManager? = null
     private var lastNotifyMs = 0L
+    private var lastDraftMs = 0L
 
     private val listener = LocationListener { loc -> onLocation(loc) }
 
@@ -111,6 +112,10 @@ class RouteRecordingService : Service() {
         if (!thinner.offer(loc.latitude, loc.longitude, alt, acc, loc.time)) return
         _state.value = State(true, thinner.points.size, thinner.distanceM)
         val now = System.currentTimeMillis()
+        if (now - lastDraftMs >= DRAFT_INTERVAL_MS) {
+            lastDraftMs = now
+            RecordingDraft.write(this, thinner.points.toList())
+        }
         if (now - lastNotifyMs >= 3000L) {
             lastNotifyMs = now
             val text = getString(R.string.record_notif_progress, thinner.points.size, formatDistance(thinner.distanceM))
@@ -121,6 +126,7 @@ class RouteRecordingService : Service() {
     private fun finishAndSave() {
         runCatching { lm?.removeUpdates(listener) }
         val pts = thinner.finish()
+        RecordingDraft.clear(this)
         val speed = thinner.averageSpeedMps()
         val distance = thinner.distanceM
         _state.value = State()
@@ -192,6 +198,7 @@ class RouteRecordingService : Service() {
         private const val TAG = "RouteRecord"
         private const val CHANNEL_ID = "loclab_record_channel"
         private const val NOTIF_ID = 4202
+        private const val DRAFT_INTERVAL_MS = 10_000L
         private const val ACTION_STOP = "com.loclab.freelocation.action.STOP_RECORDING"
 
         private val _state = MutableStateFlow(State())

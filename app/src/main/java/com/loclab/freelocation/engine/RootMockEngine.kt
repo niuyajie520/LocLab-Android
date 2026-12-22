@@ -5,13 +5,14 @@ import android.os.Handler
 import android.os.Looper
 import android.widget.Toast
 import com.loclab.freelocation.R
+import com.loclab.freelocation.cell.CellTowerResolver
 import com.loclab.freelocation.data.model.MockLocationItem
 import com.loclab.freelocation.data.model.MockWifiItem
 import com.loclab.freelocation.data.model.RunMode
 import com.loclab.freelocation.data.store.LocLabDatabase
 import com.loclab.freelocation.data.store.LocLabPrefs
-import com.loclab.freelocation.cell.CellTowerResolver
 import com.loclab.freelocation.env.ActiveEnvironment
+import com.loclab.freelocation.run.CampusRunSession
 import com.loclab.freelocation.util.CellTowerSynthesizer
 import com.loclab.freelocation.util.DiagnosticLogger
 import com.loclab.freelocation.util.GeoMath
@@ -84,6 +85,9 @@ object RootHookBridge {
             }
             root.put("cell", cellObj)
         }
+
+        val run = CampusRunSession.spec
+        if (run.active) root.put("run", run.toJson())
 
         val locObj = JSONObject()
         locObj.put("active", locationMocking)
@@ -212,6 +216,7 @@ object RootHookBridge {
                     .putString("env_wifi", env?.wifiJson.orEmpty())
                     .putString("env_cells", env?.cellJson.orEmpty())
                     .putString("env_bt", env?.btJson.orEmpty())
+                    .putString("run_spec", CampusRunSession.spec.takeIf { it.active }?.toJson()?.toString().orEmpty())
                 if (serving != null) {
                     editor.putInt("cell_mcc", serving.mcc)
                         .putInt("cell_mnc", serving.mnc)

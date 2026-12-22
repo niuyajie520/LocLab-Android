@@ -1,0 +1,110 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="?attr/loclabWindowBg"
+    android:keepScreenOn="true"
+    android:orientation="vertical">
+
+    <androidx.appcompat.widget.Toolbar
+        android:id="@+id/toolbar"
+        android:layout_width="match_parent"
+        android:layout_height="?attr/actionBarSize"
+        android:background="?attr/loclabHeaderBg"
+        app:navigationIcon="@drawable/ic_back"
+        app:title="@string/title_gait_record"
+        app:titleTextColor="?attr/loclabHeaderText" />
+
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:padding="12dp">
+
+            <com.google.android.material.card.MaterialCardView style="@style/RunCard">
+
+                <LinearLayout style="@style/RunCardBody">
+
+                    <TextView style="@style/SyncCardTitle" android:text="@string/gait_how_title" />
+
+                    <TextView style="@style/SyncCardBody" android:text="@string/gait_how_body" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
+            <com.google.android.material.card.MaterialCardView style="@style/RunCard">
+
+                <LinearLayout
+                    style="@style/RunCardBody"
+                    android:gravity="center_horizontal">
+
+                    <TextView
+                        android:id="@+id/tvBig"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:textColor="?attr/loclabTextStrong"
+                        android:textDirection="ltr"
+                        android:textSize="56sp"
+                        android:textStyle="bold"
+                        tools:text="3" />
+
+                    <TextView
+                        android:id="@+id/tvStatus"
+                        style="@style/SyncCardBody"
+                        android:gravity="center"
+                        tools:text="@string/gait_status_ready" />
+
+                    <com.google.android.material.progressindicator.LinearProgressIndicator
+                        android:id="@+id/progress"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:max="1000"
+                        app:indicatorColor="?attr/loclabPrimary"
+                        app:trackCornerRadius="3dp"
+                        app:trackThickness="6dp" />
+
+                    <TextView
+                        android:id="@+id/tvResult"
+                        style="@style/SyncCardHint"
+                        android:gravity="center"
+                        android:visibility="gone"
+                        tools:text="Cadence 112 SPM · 9 strides"
+                        tools:visibility="visible" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+        </LinearLayout>
+    </ScrollView>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:padding="12dp">
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnSecondary"
+            style="@style/SyncTextButton"
+            android:layout_marginStart="0dp"
+            android:text="@string/action_cancel" />
+
+        <View
+            android:layout_width="0dp"
+            android:layout_height="1dp"
+            android:layout_weight="1" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnPrimary"
+            style="@style/TealPillButton"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/gait_start" />
+    </LinearLayout>
+</LinearLayout>

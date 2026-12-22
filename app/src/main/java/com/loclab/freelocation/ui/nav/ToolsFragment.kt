@@ -10,8 +10,9 @@ import com.loclab.freelocation.R
 import com.loclab.freelocation.databinding.FragmentNavListBinding
 import com.loclab.freelocation.ui.MainActivity
 import com.loclab.freelocation.ui.ai.AiChatActivity
+import com.loclab.freelocation.ui.run.CampusRunActivity
 
-/** 「环境与工具」标签：环境快照、Wi‑Fi 模拟、独立模拟、查看类页面和 AI 助手的入口。 */
+/** 「环境与工具」标签：校园跑、环境快照、Wi‑Fi 模拟、独立模拟、查看类页面和 AI 助手的入口。 */
 class ToolsFragment : Fragment() {
 
     private var _binding: FragmentNavListBinding? = null
@@ -28,6 +29,9 @@ class ToolsFragment : Fragment() {
         val main = activity as? MainActivity
 
         NavSection.add(b.listContainer, inflater, null).apply {
+            row(R.drawable.ic_run, getString(R.string.nav_campus_run), getString(R.string.nav_campus_run_desc)) {
+                startActivity(Intent(requireContext(), CampusRunActivity::class.java))
+            }
             row(R.drawable.ic_environment, getString(R.string.menu_environment), getString(R.string.sum_environment)) {
                 main?.openSubPage(R.id.nav_environment)
             }
