@@ -284,10 +284,15 @@ class RootMockEngine(
 
     override fun startLocationMock(context: Context, initial: MockLocationItem): EngineResult {
         var pureLsp = isPureLspActive()
-        val hookedApps: Set<String>? = if (pureLsp) LsposedScope.readHookedApps(context) else null
-        if (pureLsp && hookedApps?.isEmpty() == true) {
-            // Pure LSPosed mode only reaches apps in the module scope. With an empty scope no app
-            // is hooked, so fall back to system test providers instead of silently doing nothing.
+        val rawScope: Set<String>? = if (pureLsp) LsposedScope.readScope(context) else null
+        val systemHooked = pureLsp && (
+            LocLabXposedStatus.isSystemHookActive(context) || LsposedScope.containsSystemScope(rawScope)
+        )
+        val hookedApps: Set<String>? = LsposedScope.hookedAppsFromScope(rawScope, context.packageName)
+        if (pureLsp && !systemHooked && hookedApps?.isEmpty() == true) {
+            // Pure LSPosed mode only reaches apps in the module scope (or system_server). When neither
+            // system framework nor any app is scoped, fall back to system test providers instead of
+            // silently doing nothing.
             pureLsp = false
             DiagnosticLogger.log("RootEngine", "LSPosed scope is empty; falling back to system mock providers")
             showToast(context, R.string.lsp_scope_empty_fallback)
@@ -306,7 +311,7 @@ class RootMockEngine(
         }
 
         activePureLspMode = pureLsp
-        hasSystemFrameworkScope = pureLsp && ("android" in hookedApps.orEmpty())
+        hasSystemFrameworkScope = pureLsp && systemHooked
         lastDeliveryMode = if (pureLsp) "pure_lsp" else "root_provider"
         lastHookedApps = if (pureLsp) hookedApps.orEmpty() else emptySet()
         isLocationActive = true

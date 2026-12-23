@@ -15,10 +15,10 @@ internal object WifiHooks {
      * - 套用了环境快照：快照里采到的整片热点；
      * - 都没有：空列表，防止高德/百度/钉钉用真实热点反查出真实位置。
      */
-    private fun effectiveBssid(cfg: BridgeConfig): String =
+    internal fun effectiveBssid(cfg: BridgeConfig): String =
         cfg.wifiBssid.ifBlank { OuiMacGenerator.generate(cfg.wifiSsid.hashCode().toLong(), 0) }
 
-    private fun mockScanResults(cfg: BridgeConfig, real: Any?): List<ScanResult> {
+    internal fun mockScanResults(cfg: BridgeConfig, real: Any?): List<ScanResult> {
         val out = ArrayList<ScanResult>()
         val connectedBssid = if (cfg.wifiActive && cfg.wifiSsid.isNotBlank()) effectiveBssid(cfg).lowercase() else cfg.wifiBssid.lowercase()
         if (cfg.wifiActive && cfg.wifiSsid.isNotBlank()) {

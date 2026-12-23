@@ -30,13 +30,34 @@ internal object LocationHooks {
             bearing = cfg.bearing
             time = System.currentTimeMillis()
             elapsedRealtimeNanos = SystemClock.elapsedRealtimeNanos()
-            setVerticalAcc(this, cfg)
+            setAccuracies(this, cfg)
         }
 
-    /** 有海拔时同时给垂直精度，真实 GPS 的垂直误差一般是水平误差的 1.5 倍左右。 */
-    private fun setVerticalAcc(loc: Location, cfg: BridgeConfig) {
-        if (cfg.alt != 0.0 && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
-            runCatching { loc.verticalAccuracyMeters = (cfg.accuracy * 1.5f).coerceAtLeast(2f) }
+    /** 补齐垂直精度、速度精度与航向精度，避免只有平面坐标被 SDK 识别为异常定位。 */
+    private fun setAccuracies(loc: Location, cfg: BridgeConfig) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            runCatching { loc.verticalAccuracyMeters = (cfg.accuracy * 1.5f).coerceAtLeast(3.0f) }
+            runCatching { loc.speedAccuracyMetersPerSecond = 0.5f }
+            runCatching { loc.bearingAccuracyDegrees = if (cfg.speed > 0.3f) 10.0f else 90.0f }
+        }
+    }
+
+    /** 生成随时间轻微波动的可用卫星数（9..16），避免固定值且保证高于 SDK 过滤阈值。 */
+    internal fun computeSatelliteCount(nowMs: Long = System.currentTimeMillis()): Int {
+        val bucket = nowMs / 20_000L
+        var h = bucket * -0x61c8864680b583ebL // 0x9E3779B97F4A7C15L
+        h = h xor (h ushr 29)
+        return 9 + ((h ushr 3) and 7L).toInt()
+    }
+
+    /** 构造接近真实 GNSS 芯片输出的 extras（satellites / maxCn0 / meanCn0），且剥离 mock 相关字段。 */
+    internal fun buildGpsExtras(existing: Bundle? = null, nowMs: Long = System.currentTimeMillis()): Bundle {
+        var sats = runCatching { existing?.getInt("satellites", 0) ?: 0 }.getOrDefault(0)
+        if (sats < 6) sats = computeSatelliteCount(nowMs)
+        return Bundle().apply {
+            putInt("satellites", sats)
+            putFloat("maxCn0", 38f + (sats % 5) * 1.5f)
+            putFloat("meanCn0", 26f + (sats % 4) * 1.25f)
         }
     }
 
@@ -49,7 +70,7 @@ internal object LocationHooks {
         loc.bearing = cfg.bearing
         loc.time = System.currentTimeMillis()
         loc.elapsedRealtimeNanos = SystemClock.elapsedRealtimeNanos()
-        setVerticalAcc(loc, cfg)
+        setAccuracies(loc, cfg)
     }
 
     /** system_server 里改写位置：套用模拟值，并去掉一切「来自模拟定位源」的标记。 */
@@ -60,12 +81,16 @@ internal object LocationHooks {
             runCatching { XposedHelpers.callMethod(loc, "setMock", false) }
         }
         runCatching {
-            val extras = loc.extras
-            if (extras != null && (extras.containsKey("mockLocation") || extras.containsKey("noGPSLocation"))) {
-                val copy = Bundle(extras)
-                copy.remove("mockLocation")
-                copy.remove("noGPSLocation")
-                loc.extras = copy
+            if (loc.provider == "gps") {
+                loc.extras = buildGpsExtras(loc.extras)
+            } else {
+                val extras = loc.extras
+                if (extras != null && (extras.containsKey("mockLocation") || extras.containsKey("noGPSLocation"))) {
+                    val copy = Bundle(extras)
+                    copy.remove("mockLocation")
+                    copy.remove("noGPSLocation")
+                    loc.extras = copy
+                }
             }
         }
     }

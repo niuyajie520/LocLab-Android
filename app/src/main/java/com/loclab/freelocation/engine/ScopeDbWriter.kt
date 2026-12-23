@@ -23,6 +23,9 @@ object ScopeDbWriter {
     }
 
     private fun run(args: Array<String>): String {
+        if (args.firstOrNull() == "--remove") {
+            return remove(args.drop(1))
+        }
         if (args.size < 5) return "ERR usage: <db> <module_pkg> <apk_path> <user_id> <pkg...>"
         val dbPath = args[0]
         val modulePkg = args[1]
@@ -57,6 +60,37 @@ object ScopeDbWriter {
                 }
                 it.setTransactionSuccessful()
                 return "OK mid=$mid added=$added"
+            } finally {
+                it.endTransaction()
+            }
+        }
+    }
+
+    private fun remove(args: List<String>): String {
+        if (args.size < 4) return "ERR usage: --remove <db> <module_pkg> <user_id> <pkg...>"
+        val dbPath = args[0]
+        val modulePkg = args[1]
+        val userId = args[2].toInt()
+        val apps = args.drop(3)
+
+        val db = SQLiteDatabase.openDatabase(dbPath, null, SQLiteDatabase.OPEN_READWRITE)
+        db.use {
+            it.beginTransaction()
+            try {
+                val mid = findMid(it, modulePkg) ?: run {
+                    it.setTransactionSuccessful()
+                    return "OK mid=none removed=0"
+                }
+                var removed = 0
+                for (app in apps) {
+                    removed += it.delete(
+                        "scope",
+                        "mid = ? AND app_pkg_name = ? AND user_id = ?",
+                        arrayOf(mid.toString(), app, userId.toString())
+                    )
+                }
+                it.setTransactionSuccessful()
+                return "OK mid=$mid removed=$removed"
             } finally {
                 it.endTransaction()
             }

@@ -17,15 +17,23 @@ object LsposedScope {
 
     private const val CONFIG_DB = "/data/adb/lspd/config/modules_config.db"
 
-    /** Scope entries that never receive location hooks. */
-    private val IGNORED = setOf("system")
+    /** Scope entries that never receive regular app location hooks. */
+    private val IGNORED = setOf(SYSTEM_SCOPE, "android", PHONE_SCOPE)
+
+    /** 作用域里是否包含系统框架（LSPosed 数据库里记作 "system"，manifest 里记作 "android"）。 */
+    fun containsSystemScope(scope: Set<String>?): Boolean =
+        scope != null && (SYSTEM_SCOPE in scope || "android" in scope)
+
+    /** 从原始作用域里剔除系统框架和自身，得到被注入的普通 App 包名集合。 */
+    fun hookedAppsFromScope(scope: Set<String>?, selfPkg: String): Set<String>? =
+        scope?.let { it - IGNORED - selfPkg }
 
     /**
      * Returns the hooked app packages for [context]'s module, or null when the scope cannot be
      * read (no root, no LSPosed database, unexpected schema).
      */
     fun readHookedApps(context: Context): Set<String>? =
-        readScope(context)?.let { it - IGNORED - context.packageName }
+        hookedAppsFromScope(readScope(context), context.packageName)
 
     /**
      * 原样读出本模块的作用域（含 "system" 即系统框架、含自身）。读不到（无 root、没装 LSPosed、表结构不同）返回 null；
@@ -122,10 +130,39 @@ object LsposedScope {
         return SetupResult(ok, scope, cli != null, msg)
     }
 
+    /**
+     * 用 root 从作用域里移除会因框架注入而闪退的 App（例如工银e生活、建行生活）。
+     * Vector 走 `scope rm` 立即生效；官方 LSPosed 等直写 SQLite，需重启后生效。
+     */
+    fun removeFromScope(context: Context, packages: Collection<String>): SetupResult {
+        val targets = packages.filter { it.isNotBlank() }.distinct()
+        if (targets.isEmpty()) return SetupResult(true, emptyList(), true, "")
+        val user = Process.myUid() / 100000
+        val pkg = context.packageName
+        val cli = findCli()
+        val res = if (cli != null) {
+            val args = targets.joinToString(" ") { "'$it/$user'" }
+            RootShell.execRoot("'$cli' scope rm '$pkg' $args 2>&1", timeoutSec = 30)
+        } else {
+            val apk = context.applicationInfo.sourceDir
+            val args = targets.joinToString(" ") { "'$it'" }
+            RootShell.execRoot(
+                "CLASSPATH='$apk' app_process /system/bin ${ScopeDbWriter::class.java.name} " +
+                    "--remove '$CONFIG_DB' '$pkg' $user $args 2>&1",
+                timeoutSec = 30
+            )
+        }
+        val after = readScope(context)
+        val ok = after != null && targets.none { it in after }
+        val msg = (res.stdout + "\n" + res.stderr).trim()
+        return SetupResult(ok, targets, cli != null, msg)
+    }
+
     /** 重启手机让系统框架作用域生效。 */
     fun rebootViaRoot(): ShellResult = RootShell.execRoot("svc power reboot || reboot", timeoutSec = 10)
 
     const val SYSTEM_SCOPE = "system"
+    const val PHONE_SCOPE = "com.android.phone"
     private const val CLI_VECTOR = "/data/adb/modules/zygisk_vector/cli"
     private const val CLI_LSPD = "/data/adb/lspd/cli"
 

@@ -274,16 +274,25 @@ class SetupGuideActivity : AppCompatActivity() {
         }
     }
 
-    /** 勾进作用域会自检闪退的 App，提醒取消勾选。 */
+    /** 勾进作用域会自检闪退的 App，提醒取消勾选（支持自动写作用域时提供一键取消勾选）。 */
     private fun buildUntickStep(f: Facts): Step? {
         val bad = InjectionPolicy.shouldUntick(f.scope)
         if (bad.isEmpty()) return null
-        return Step(
-            getString(R.string.setup_untick_title),
-            getString(R.string.setup_untick_desc, appLabels(bad)),
-            State.TODO,
-            getString(R.string.setup_action_open_manager)
-        ) { openManager() }
+        return if (f.canAutoScope) {
+            Step(
+                getString(R.string.setup_untick_title),
+                getString(R.string.setup_untick_desc, appLabels(bad)),
+                State.TODO,
+                getString(R.string.setup_action_untick)
+            ) { untickCrashingApps(bad) }
+        } else {
+            Step(
+                getString(R.string.setup_untick_title),
+                getString(R.string.setup_untick_desc, appLabels(bad)),
+                State.TODO,
+                getString(R.string.setup_action_open_manager)
+            ) { openManager() }
+        }
     }
 
     private fun render(steps: List<Step>) {
@@ -349,8 +358,23 @@ class SetupGuideActivity : AppCompatActivity() {
         }
     }
 
+    private fun untickCrashingApps(packages: List<String>) {
+        untickTask = true
+        runRootTask {
+            val res = LsposedScope.removeFromScope(this, packages)
+            when {
+                !res.ok -> getString(R.string.setup_msg_untick_failed)
+                else -> {
+                    pendingRebootPrompt = res.needsReboot
+                    null
+                }
+            }
+        }
+    }
+
     private var pendingRebootPrompt = false
     private var scopeTask = false
+    private var untickTask = false
 
     /** 在后台跑一个 root 操作，返回 null 表示成功，否则是要提示的错误。完成后自动重新检测。 */
     private fun runRootTask(task: suspend () -> String?) {
@@ -366,12 +390,15 @@ class SetupGuideActivity : AppCompatActivity() {
                 Toast.makeText(this@SetupGuideActivity, error, Toast.LENGTH_LONG).show()
             } else if (pendingRebootPrompt) {
                 confirmReboot()
+            } else if (untickTask) {
+                Toast.makeText(this@SetupGuideActivity, R.string.setup_msg_apps_removed, Toast.LENGTH_LONG).show()
             } else if (scopeTask) {
                 // Vector 命令行立即生效：只补了几个 App 的话，重开那些 App 就行
                 Toast.makeText(this@SetupGuideActivity, R.string.setup_msg_apps_added, Toast.LENGTH_LONG).show()
             }
             pendingRebootPrompt = false
             scopeTask = false
+            untickTask = false
             refresh()
         }
     }

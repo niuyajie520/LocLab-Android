@@ -77,6 +77,7 @@
     <!-- Recommended LSPosed scope: System Framework (android) enables global spoofing for all apps; add specific apps for extra Wi-Fi/NMEA/GNSS stealth. -->
     <string-array name="xposed_scope" translatable="false">
         <item>android</item>
+        <item>com.android.phone</item>
         <item>com.google.android.apps.maps</item>
         <item>com.google.android.gms</item>
         <item>com.autonavi.minimap</item>

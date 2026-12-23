@@ -212,11 +212,15 @@ object RootShell {
     /**
      * Atomically writes the root bridge config to /data/local/tmp/loclab_root_config.json
      * using base64 encoding so quoting/special characters in SSIDs or addresses never break shell.
+     * Labels it `system_data_file` so `system_server` (SystemServerHooks / LocLabGpsPump) can read
+     * it even while SELinux is Enforcing (default `shell_data_file` is denied to system_server).
      */
     fun writeRootConfig(json: String): ShellResult {
         val b64 = Base64.encodeToString(json.toByteArray(Charsets.UTF_8), Base64.NO_WRAP)
         val tmpPath = "$ROOT_CONFIG_PATH.tmp"
-        val cmd = "echo '$b64' | base64 -d > $tmpPath && chmod 644 $tmpPath && mv $tmpPath $ROOT_CONFIG_PATH"
+        val cmd = "echo '$b64' | base64 -d > $tmpPath && chmod 644 $tmpPath && " +
+            "(chcon u:object_r:system_data_file:s0 $tmpPath 2>/dev/null || true) && " +
+            "mv $tmpPath $ROOT_CONFIG_PATH"
         return execRoot(cmd, timeoutSec = 6)
     }
 

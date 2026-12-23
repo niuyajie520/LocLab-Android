@@ -42,6 +42,14 @@ public final class XposedHelpers {
         throw new UnsupportedOperationException("stub");
     }
 
+    public static int getIntField(Object obj, String fieldName) {
+        throw new UnsupportedOperationException("stub");
+    }
+
+    public static int getStaticIntField(Class<?> clazz, String fieldName) {
+        throw new UnsupportedOperationException("stub");
+    }
+
     public static Object newInstance(Class<?> clazz, Object... args) {
         throw new UnsupportedOperationException("stub");
     }

@@ -399,7 +399,10 @@
     <string name="setup_apps_desc_auto">Not in scope yet: %1$s. They will keep their real location until added.</string>
     <string name="setup_apps_desc_manual">Not in scope yet: %1$s. Tick them under Modules → LocLab in the LSPosed manager.</string>
     <string name="setup_untick_title">Apps to untick</string>
-    <string name="setup_untick_desc">%1$s may close on launch when ticked in the scope. Untick them under Modules → LocLab; they will use the system-level mock location instead.</string>
+    <string name="setup_untick_desc">%1$s may crash on launch when ticked because LSPosed/Vector injects into the process before module code runs. Untick them and rely on the system-framework mock location instead.</string>
+    <string name="setup_action_untick">Untick now</string>
+    <string name="setup_msg_apps_removed">Removed from scope. Force-stop and reopen those apps.</string>
+    <string name="setup_msg_untick_failed">Could not remove from scope. Please untick manually in the LSPosed/Vector manager.</string>
     <string name="setup_battery_title">Battery optimization (optional)</string>
     <string name="setup_battery_desc">Allow LocLab to run in the background so the system does not stop the mock.</string>
     <string name="setup_battery_ok">Not restricted</string>

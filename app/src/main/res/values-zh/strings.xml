@@ -399,7 +399,10 @@
     <string name="setup_apps_desc_auto">还没加入作用域：%1$s。加入前它们看到的仍是真实位置。</string>
     <string name="setup_apps_desc_manual">还没加入作用域：%1$s。请到 LSPosed 管理器 → 模块 → LocLab 里勾选。</string>
     <string name="setup_untick_title">需要取消勾选的 App</string>
-    <string name="setup_untick_desc">%1$s 勾进作用域后可能一打开就闪退。请到 LSPosed 管理器 → 模块 → LocLab 里取消勾选，它们改用系统层的模拟位置。</string>
+    <string name="setup_untick_desc">%1$s 勾进作用域后，LSPosed/Vector 会在模块代码运行前就注入进程，导致一打开就闪退。请取消勾选它们，改用「系统框架」一层的模拟位置。</string>
+    <string name="setup_action_untick">一键取消勾选</string>
+    <string name="setup_msg_apps_removed">已从作用域移除。把这些 App 强行停止后重新打开即可。</string>
+    <string name="setup_msg_untick_failed">移除失败，请到 LSPosed/Vector 管理器里手动取消勾选。</string>
     <string name="setup_battery_title">电池优化（可选）</string>
     <string name="setup_battery_desc">允许 LocLab 后台运行，免得系统把模拟停掉。</string>
     <string name="setup_battery_ok">未受限制</string>

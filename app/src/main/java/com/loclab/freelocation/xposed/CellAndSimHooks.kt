@@ -73,7 +73,7 @@ internal object CellAndSimHooks {
     }.getOrNull()
 
     /** 套用了环境快照就回放快照里的真实小区（各制式），否则按坐标合成 LTE 小区簇。 */
-    private fun buildCellInfoList(cfg: BridgeConfig, cl: ClassLoader?): List<Any> {
+    internal fun buildCellInfoList(cfg: BridgeConfig, cl: ClassLoader?): List<Any> {
         if (cfg.useEnvCells) {
             val env = cfg.envCells.mapNotNull { HookObjects.cellInfo(it, cl) }
             HookObjects.logOnce(
@@ -114,7 +114,7 @@ internal object CellAndSimHooks {
     }
 
     @Suppress("DEPRECATION")
-    private fun buildGsmCellLocation(cfg: BridgeConfig): android.telephony.gsm.GsmCellLocation {
+    internal fun buildGsmCellLocation(cfg: BridgeConfig): android.telephony.gsm.GsmCellLocation {
         val serving = cfg.envServingCell?.takeIf { cfg.useEnvCells }
         val lac = serving?.area ?: cfg.cellTac
         val cid = serving?.cid?.and(0xFFFFFFFL)?.toInt() ?: cfg.cellCi

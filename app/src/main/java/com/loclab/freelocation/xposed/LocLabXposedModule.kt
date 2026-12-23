@@ -34,10 +34,20 @@ class LocLabXposedModule : IXposedHookLoadPackage {
             return
         }
 
-        if (pkg == "android") {
+        if (pkg == "android" || pkg == "system") {
+            inCoreProcess = true
             guarded("sys") { SystemServerHooks.install(cl) }
             return
         }
+
+        if (pkg == "com.android.phone") {
+            inCoreProcess = true
+            guarded("phone") { PhoneServiceHooks.install(cl) }
+            return
+        }
+
+        // 系统核心进程里的其他包（com.android.location.fused 等）：不装任何普通 App 的 Hook
+        if (inCoreProcess || InjectionPolicy.isCoreProcess(lpparam.processName)) return
 
         // 会自检闪退的 App：进程内什么都不装，只靠系统框架那一层
         if (!InjectionPolicy.allowsInProcessHooks(pkg)) return
@@ -72,6 +82,9 @@ class LocLabXposedModule : IXposedHookLoadPackage {
             LateClassLoaderHook.install { late -> ChinaMapSdkHooks.installAll(late, state) }
         }
     }
+
+    /** 当前进程是 system_server 或 com.android.phone；每个进程各有一份模块实例。 */
+    @Volatile private var inCoreProcess = false
 
     private inline fun guarded(tag: String, block: () -> Unit) {
         runCatching(block).onFailure { e -> runCatching { XposedBridge.log("LocLab $tag: ${e.message}") } }
