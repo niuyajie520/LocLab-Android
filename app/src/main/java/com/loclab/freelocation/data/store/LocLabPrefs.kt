@@ -151,6 +151,11 @@ class LocLabPrefs(context: Context) {
         get() = raw.getBoolean(KEY_MOCK_BLUETOOTH, false)
         set(value) = raw.edit().putBoolean(KEY_MOCK_BLUETOOTH, value).apply()
 
+    /** 系统层隐藏 VPN（Binder 过滤），默认关，不向目标 App 进程注入。 */
+    var hideVpn: Boolean
+        get() = raw.getBoolean(KEY_HIDE_VPN, false)
+        set(value) = raw.edit().putBoolean(KEY_HIDE_VPN, value).apply()
+
     var mockGpsSignalRoot: Boolean
         get() = raw.getBoolean(KEY_MOCK_GPS_SIGNAL_ROOT, true)
         set(value) = raw.edit().putBoolean(KEY_MOCK_GPS_SIGNAL_ROOT, value).apply()
@@ -396,6 +401,7 @@ class LocLabPrefs(context: Context) {
         const val KEY_GAIT_TEMPLATE = "gait_template"
         const val KEY_ACCEL_POSE = "mock_accel_pose"
         const val KEY_MOCK_BLUETOOTH = "mock_bluetooth_enable"
+        const val KEY_HIDE_VPN = "hide_vpn_enable"
         const val KEY_ALLOW_GPS_SEARCH_NOROOT = "mock_allow_search_gps_enable"
         const val KEY_EXTERNAL_API = "is_mock_api_enabled"
         const val KEY_MOCK_SIM_ROOT = "mock_siminfo_enable"

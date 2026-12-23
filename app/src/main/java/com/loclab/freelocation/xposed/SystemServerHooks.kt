@@ -216,6 +216,8 @@ internal object SystemServerHooks {
         val vendor = SystemServiceHooks.initializeFromBuild()
         runCatching { installMockLocationGrant(cl) }
             .onFailure { runCatching { XposedBridge.log("LocLab mockgrant: ${it.message}") } }
+        runCatching { VpnHideHooks.install() }
+            .onFailure { runCatching { XposedBridge.log("LocLab sysvpn: ${it.message}") } }
 
         val lmsCls = SystemServiceHooks.findClass(SystemComponent.LOCATION_MANAGER_SERVICE, cl, vendor)
         if (lmsCls != null) {
@@ -511,7 +513,7 @@ internal object SystemServerHooks {
                 val orig = param.getResult() ?: return
                 if (orig !is NetworkCapabilities) return
                 val cfg = XposedConfigReader.read()
-                if (!cfg.locActive && !cfg.wifiActive) return
+                if (!cfg.locActive && !cfg.wifiActive && !cfg.hideVpn) return
                 val args = param.args ?: return
                 var pkg: String? = null
                 val ints = ArrayList<Int>(4)
@@ -528,9 +530,18 @@ internal object SystemServerHooks {
                     ints.size == 1 -> ints[0]
                     else -> Binder.getCallingUid()
                 }
-                if (!shouldSpoofSystemCaller(uid, pkg, cfg, vendor, requireWifiOrLoc = true)) return
-                val masked = maskNetworkCapabilities(orig, cfg) ?: return
-                param.setResult(masked)
+                var updated: NetworkCapabilities? = null
+                if ((cfg.locActive || cfg.wifiActive) &&
+                    shouldSpoofSystemCaller(uid, pkg, cfg, vendor, requireWifiOrLoc = true)
+                ) {
+                    updated = maskNetworkCapabilities(orig, cfg)
+                }
+                if (VpnHideHooks.shouldHideVpnForUid(uid, cfg, pkg)) {
+                    val baseNc = updated ?: orig
+                    val vpnCleaned = VpnHideHooks.sanitizeNetworkCapabilities(baseNc)
+                    if (vpnCleaned != null) updated = vpnCleaned
+                }
+                if (updated != null) param.setResult(updated)
             }
         }
         var count = 0

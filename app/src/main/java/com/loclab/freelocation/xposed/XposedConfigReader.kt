@@ -34,6 +34,7 @@ internal data class BridgeConfig(
         val mockAccel: Boolean = false,
         val accelPose: Int = 0,
         val mockBluetooth: Boolean = false,
+        val hideVpn: Boolean = false,
         val cellsEnabled: Boolean = false,
         val cellMcc: Int = 0,
         val cellMnc: Int = 0,
@@ -112,8 +113,9 @@ internal object XposedConfigReader {
         val wifiActive = runCatching { p.getBoolean("wifi_active", false) }.getOrDefault(false)
         val mockSim = runCatching { p.getBoolean("mock_sim", false) }.getOrDefault(false)
         val stepsActive = runCatching { p.getBoolean("steps_active", false) }.getOrDefault(false)
+        val hideVpn = runCatching { p.getBoolean("hide_vpn", false) }.getOrDefault(false)
         val latStr = runCatching { p.getString("lat", null) }.getOrNull()
-        if (latStr == null && !locActive && !wifiActive && !mockSim && !stepsActive) return null
+        if (latStr == null && !locActive && !wifiActive && !mockSim && !stepsActive && !hideVpn) return null
 
         val mockSteps = runCatching { p.getLong("mock_steps", 0L) }
             .getOrElse {
@@ -141,6 +143,7 @@ internal object XposedConfigReader {
             mockAccel = runCatching { p.getBoolean("mock_accel", false) }.getOrDefault(false),
             accelPose = DeviceCarryPose.fromId(runCatching { p.getString("accel_pose", null) }.getOrNull()).ordinal,
             mockBluetooth = runCatching { p.getBoolean("mock_bt", false) }.getOrDefault(false),
+            hideVpn = hideVpn,
             cellsEnabled = runCatching { p.getBoolean("cells_enabled", false) }.getOrDefault(false),
             cellMcc = runCatching { p.getInt("cell_mcc", 0) }.getOrDefault(0),
             cellMnc = runCatching { p.getInt("cell_mnc", 0) }.getOrDefault(0),
@@ -209,6 +212,7 @@ internal object RootConfigCodec {
             mockAccel = root.optBoolean("mockAccel", false),
             accelPose = DeviceCarryPose.fromId(root.optString("accelPose", "")).ordinal,
             mockBluetooth = root.optBoolean("mockBluetooth", false),
+            hideVpn = root.optBoolean("hideVpn", false),
             cellsEnabled = root.optBoolean("cellsMockEnabled", false),
             cellMcc = cell?.optInt("mcc", 0) ?: 0,
             cellMnc = cell?.optInt("mnc", 0) ?: 0,

@@ -870,4 +870,6 @@
     <string name="device_model_real">Real model</string>
     <string name="msg_device_model_saved">Saved. Fully close and reopen the apps in the LSPosed scope to see it</string>
     <string name="msg_device_model_failed">Could not save the device model</string>
+    <string name="pref_hide_vpn">Hide VPN (System Framework)</string>
+    <string name="pref_hide_vpn_summary">Strip VPN transport and interface details in system_server without injecting into target apps. For native/port hiding, pair with VpnHide.</string>
 </resources>

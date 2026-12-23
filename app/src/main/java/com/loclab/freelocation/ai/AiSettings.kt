@@ -89,6 +89,7 @@ object AiSettings {
         bool(LocLabPrefs.KEY_MOCK_ACCEL, R.string.pref_mock_accel, false),
         choice(LocLabPrefs.KEY_ACCEL_POSE, R.string.pref_accel_pose, "handheld", R.array.accel_pose_entries, R.array.accel_pose_values),
         bool(LocLabPrefs.KEY_MOCK_BLUETOOTH, R.string.pref_mock_bluetooth, false),
+        bool(LocLabPrefs.KEY_HIDE_VPN, R.string.pref_hide_vpn, false, ToolRisk.RISKY),
         bool(LocLabPrefs.KEY_STEPS_DAILY_RESET, R.string.pref_steps_reset, false),
         number(LocLabPrefs.KEY_SYS_READY_TIME, R.string.pref_sys_ready_time, "180000", 0.0..600000.0, ToolRisk.RISKY, "毫秒"),
         bool(LocLabPrefs.KEY_SELINUX_AUTO_ENFORCING, R.string.pref_selinux_auto, true, ToolRisk.RISKY),
@@ -168,7 +169,7 @@ object AiSettings {
         }
         when (spec.key) {
             LocLabPrefs.KEY_MOCK_BAROMETER, LocLabPrefs.KEY_MOCK_BLUETOOTH, LocLabPrefs.KEY_MOCK_ACCEL,
-            LocLabPrefs.KEY_ACCEL_POSE, LocLabPrefs.KEY_CHINA_CELL_CARRIER -> app.controller.onCellConfigChanged()
+            LocLabPrefs.KEY_HIDE_VPN, LocLabPrefs.KEY_ACCEL_POSE, LocLabPrefs.KEY_CHINA_CELL_CARRIER -> app.controller.onCellConfigChanged()
             LocLabPrefs.KEY_LOGCAT_ENABLED -> if (value.toBoolean()) DiagnosticLogger.start(app) else DiagnosticLogger.stop()
         }
         return false

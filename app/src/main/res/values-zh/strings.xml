@@ -869,4 +869,6 @@
     <string name="device_model_real">真实机型</string>
     <string name="msg_device_model_saved">已保存。作用域里的 App 完全关掉再打开后生效</string>
     <string name="msg_device_model_failed">机型没有保存成功</string>
+    <string name="pref_hide_vpn">隐藏 VPN（系统框架）</string>
+    <string name="pref_hide_vpn_summary">在 system_server 层过滤 VPN 传输标记与隧道接口，不注入目标 App 进程；如需端口/原生层隐藏，可搭配 VpnHide 模块。</string>
 </resources>

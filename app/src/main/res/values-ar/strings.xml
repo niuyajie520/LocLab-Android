@@ -874,4 +874,6 @@
     <string name="device_model_real">الطراز الحقيقي</string>
     <string name="msg_device_model_saved">تم الحفظ. أغلق التطبيقات ضمن نطاق LSPosed تمامًا ثم أعد فتحها</string>
     <string name="msg_device_model_failed">تعذر حفظ طراز الجهاز</string>
+    <string name="pref_hide_vpn">إخفاء VPN (إطار النظام)</string>
+    <string name="pref_hide_vpn_summary">يزيل علامات VPN وواجهات النفق داخل system_server دون حقن التطبيقات المستهدفة. لإخفاء المنافذ استخدم VpnHide.</string>
 </resources>

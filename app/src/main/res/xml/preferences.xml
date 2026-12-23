@@ -167,6 +167,11 @@
             android:title="@string/pref_mock_bluetooth" />
         <SwitchPreferenceCompat
             android:defaultValue="false"
+            android:key="hide_vpn_enable"
+            android:summary="@string/pref_hide_vpn_summary"
+            android:title="@string/pref_hide_vpn" />
+        <SwitchPreferenceCompat
+            android:defaultValue="false"
             android:key="mock_steps_day_reset_enable"
             android:summary="@string/pref_steps_reset_summary"
             android:title="@string/pref_steps_reset" />
