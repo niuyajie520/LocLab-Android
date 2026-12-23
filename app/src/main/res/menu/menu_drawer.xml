@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- 只放常用入口；云同步、备份、回收站、基站数据、诊断、更新、分享、关于都在「设置」里 -->
 <menu xmlns:android="http://schemas.android.com/apk/res/android">
     <group android:checkableBehavior="single">
         <item
@@ -26,7 +27,6 @@
             android:icon="@drawable/ic_target"
             android:title="@string/menu_mock_targeted" />
     </group>
-
     <item android:title="@string/menu_section_view">
         <menu>
             <group android:checkableBehavior="single">
@@ -45,34 +45,8 @@
             </group>
         </menu>
     </item>
-
-    <item android:title="@string/menu_section_ai">
-        <menu>
-            <item
-                android:id="@+id/nav_ai_assistant"
-                android:icon="@drawable/ic_ai"
-                android:title="@string/title_ai_assistant" />
-            <item
-                android:id="@+id/nav_cloud_sync"
-                android:icon="@drawable/ic_cloud"
-                android:title="@string/pref_cloud_sync" />
-            <item
-                android:id="@+id/nav_cell_data"
-                android:icon="@drawable/ic_cell"
-                android:title="@string/pref_cell_data" />
-            <item
-                android:id="@+id/nav_trash"
-                android:icon="@drawable/ic_delete"
-                android:title="@string/pref_trash" />
-        </menu>
-    </item>
-
     <item android:title="@string/menu_section_more">
         <menu>
-            <item
-                android:id="@+id/nav_root_diagnostics"
-                android:icon="@drawable/ic_root_diag"
-                android:title="@string/menu_root_diagnostics" />
             <item
                 android:id="@+id/nav_setup_guide"
                 android:icon="@drawable/ic_guide"
@@ -81,22 +55,6 @@
                 android:id="@+id/nav_settings"
                 android:icon="@drawable/ic_settings"
                 android:title="@string/menu_settings" />
-            <item
-                android:id="@+id/nav_check_update"
-                android:icon="@drawable/ic_update"
-                android:title="@string/update_check" />
-            <item
-                android:id="@+id/nav_data_backup"
-                android:icon="@drawable/ic_backup"
-                android:title="@string/menu_data_backup" />
-            <item
-                android:id="@+id/nav_share_app"
-                android:icon="@drawable/ic_share"
-                android:title="@string/menu_share_app" />
-            <item
-                android:id="@+id/nav_about"
-                android:icon="@drawable/ic_info"
-                android:title="@string/me_about" />
         </menu>
     </item>
 </menu>

@@ -1,0 +1,22 @@
+name: 问题反馈 / Bug report
+description: 建议先让你自己的 AI 查一遍，见 docs/fix-with-ai.md
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: 遇到了什么 / What happened
+      description: 怎么操作会出现，本来应该怎样。
+    validations:
+      required: true
+  - type: textarea
+    id: report
+    attributes:
+      label: 问题报告 / Report
+      description: App 里 设置 → 复制问题报告，粘贴到这里。坐标、WiFi 名、密钥会自动去掉，发之前请再看一眼。
+    validations:
+      required: true
+  - type: textarea
+    id: ai
+    attributes:
+      label: AI 查到的原因（可不填） / What your AI found

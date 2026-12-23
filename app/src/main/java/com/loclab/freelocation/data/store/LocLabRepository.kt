@@ -83,6 +83,10 @@ class LocLabRepository(
     suspend fun purgeExpiredTrash(nowMs: Long = System.currentTimeMillis()): Int =
         io { db.purgeTrash(TrashPolicy.expiryCutoff(nowMs)) }
 
+    // ---- 清空前留底，撤销时放回 ----
+    suspend fun backupRows(trashedOnly: Boolean = false): LocLabDatabase.RowBackup = io { db.backupRows(trashedOnly) }
+    suspend fun putBackRows(backup: LocLabDatabase.RowBackup): Int = io { db.putBackRows(backup) }
+
     // ---- 备份 ----
 
     suspend fun exportJson(): String = io { BackupJsonCodec.encode(fullBundle()) }

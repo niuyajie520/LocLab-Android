@@ -1,10 +1,11 @@
 package com.loclab.freelocation.ui.home
 
+import com.loclab.freelocation.ui.markSelected
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.ColorStateList
-import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -15,18 +16,24 @@ import android.text.TextWatcher
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.ImageView
 import android.widget.PopupMenu
+import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.appcompat.app.AlertDialog
 import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.updateLayoutParams
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
+import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialog
+import com.google.android.material.card.MaterialCardView
 import com.loclab.freelocation.LocLabApp
 import com.loclab.freelocation.R
 import com.loclab.freelocation.ui.settings.SetupGuideActivity
@@ -41,17 +48,19 @@ import com.loclab.freelocation.engine.NoRootMockEngine
 import com.loclab.freelocation.engine.RootShell
 import com.loclab.freelocation.ui.MainActivity
 import com.loclab.freelocation.ui.MainFabHandler
+import com.loclab.freelocation.ui.SkinManager
 import com.loclab.freelocation.ui.dialogs.CaptureLocationDialog
 import com.loclab.freelocation.ui.dialogs.ImportLocationDialog
 import com.loclab.freelocation.ui.map.EditLocationActivity
-import com.loclab.freelocation.ui.map.MapPickerActivity
+import com.loclab.freelocation.ui.map.MapPicking
+import com.loclab.freelocation.databinding.ItemPlaceResultBinding
+import com.loclab.freelocation.util.GeocoderService
 import com.loclab.freelocation.ui.settings.RootDiagnosticsActivity
 import com.loclab.freelocation.util.AppDispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.util.Locale
 
 class MockLocationFragment : Fragment(), MainFabHandler {
 
@@ -60,29 +69,16 @@ class MockLocationFragment : Fragment(), MainFabHandler {
     private lateinit var app: LocLabApp
     private lateinit var adapter: LocationHistoryAdapter
     private var selectedTarget: MockLocationItem? = null
-    private var mapPreview: MapPreview? = null
+    private var homeMap: HomeMap? = null
+    /** 刚在地图上点的或搜到的位置，还没保存。名字为空表示地址还在查。 */
+    private var draft: MockLocationItem? = null
+    private var draftResolved = false
+    private var addressJob: Job? = null
+    private var placeSearchJob: Job? = null
+    private var shownTarget: Pair<Double, Double>? = null
+    private var restoringCamera = false
     private var pendingStartAfterPerm = false
     private var searchJob: Job? = null
-
-    private val mapPickerLauncher =
-        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-            val data = result.data ?: return@registerForActivityResult
-            if (result.resultCode != android.app.Activity.RESULT_OK) return@registerForActivityResult
-            val lat = data.getDoubleExtra(MapPickerActivity.EXTRA_LAT, Double.NaN)
-            val lng = data.getDoubleExtra(MapPickerActivity.EXTRA_LNG, Double.NaN)
-            val name = data.getStringExtra(MapPickerActivity.EXTRA_NAME).orEmpty()
-            val addr = data.getStringExtra(MapPickerActivity.EXTRA_ADDRESS).orEmpty()
-            if (CoordinateParser.isValid(lat, lng)) {
-                saveAndSelect(
-                    MockLocationItem(
-                        name = name.ifBlank { String.format(Locale.US, "%.6f, %.6f", lat, lng) },
-                        address = addr,
-                        latitude = lat,
-                        longitude = lng
-                    )
-                )
-            }
-        }
 
     private val importFileLauncher =
         registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -121,8 +117,18 @@ class MockLocationFragment : Fragment(), MainFabHandler {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         app = LocLabApp.from(requireContext())
-        mapPreview = MapPreview(binding.mapPreviewHost).also { it.attach() }
-        binding.mapPreviewTouch.setOnClickListener { openMapPicker() }
+        restoreDraft(savedInstanceState)
+        homeMap = HomeMap(binding.mapHost, onPick = ::onMapTapped, onTargetPinClick = { clearDraft() }).also {
+            it.restoreCamera = savedInstanceState?.getDoubleArray(STATE_CAMERA)?.takeIf { c -> c.size == 3 }
+            restoringCamera = it.restoreCamera != null
+            it.attach()
+        }
+        binding.btnMapLayer.setOnClickListener { MapPicking.showLayerDialog(requireContext()) { homeMap?.applySource() } }
+        binding.btnRecenter.setOnClickListener { homeMap?.recenter() }
+        binding.btnClearPick.setOnClickListener { clearDraft() }
+        binding.btnPickSecondary.setOnClickListener {
+            if (canMoveToDraft()) app.controller.stopMock() else commitDraft()
+        }
         adapter = LocationHistoryAdapter(
             onClick = { selectTarget(it) },
             onLongClick = { anchor, item -> showItemMenu(anchor, item) }
@@ -132,47 +138,39 @@ class MockLocationFragment : Fragment(), MainFabHandler {
         binding.recyclerHistory.adapter = adapter
 
         binding.btnStartStop.setOnClickListener {
-            if (app.controller.snapshot.value.isAnyMocking) app.controller.stopMock()
-            else beginStartFlow()
+            when {
+                canMoveToDraft() -> commitDraft()
+                app.controller.snapshot.value.isAnyMocking -> app.controller.stopMock()
+                draft != null -> commitDraft { beginStartFlow() }
+                selectedTarget == null -> onMainFabClick()
+                else -> beginStartFlow()
+            }
         }
 
         binding.btnCellsToggle.setOnClickListener {
             val next = !app.prefs.cellsEnabled
             app.controller.setCellsEnabled(next)
-            updateCellsTint(next)
+            renderCellsTile(next)
             if (next && (app.prefs.runMode ?: RunMode.NOROOT) != RunMode.ROOT) {
                 Toast.makeText(requireContext(), R.string.msg_cells_require_root, Toast.LENGTH_SHORT).show()
             }
         }
 
+        binding.cardJoystickTile.setOnClickListener { toggleJoystick() }
+        binding.btnAddLocation.setOnClickListener { onMainFabClick() }
+        setUpSheet(firstTime = savedInstanceState == null)
+
         binding.btnQuickCampusRun.setOnClickListener {
             startActivity(Intent(requireContext(), com.loclab.freelocation.ui.run.CampusRunActivity::class.java))
-        }
-
-        binding.switchJoystick.setOnCheckedChangeListener { _, isChecked ->
-            if (isChecked && !Settings.canDrawOverlays(requireContext())) {
-                binding.switchJoystick.isChecked = false
-                AlertDialog.Builder(requireContext())
-                    .setTitle(R.string.dialog_overlay_title)
-                    .setMessage(R.string.dialog_overlay_msg)
-                    .setNegativeButton(R.string.action_cancel, null)
-                    .setPositiveButton(R.string.action_go_to_settings) { _, _ ->
-                        startActivity(
-                            Intent(
-                                Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                                Uri.parse("package:${requireContext().packageName}")
-                            )
-                        )
-                    }
-                    .show()
-                return@setOnCheckedChangeListener
-            }
-            app.controller.setJoystickActive(isChecked)
         }
 
         binding.btnSearchToggle.setOnClickListener {
             val visible = binding.etSearch.visibility == View.VISIBLE
             binding.etSearch.visibility = if (visible) View.GONE else View.VISIBLE
+            if (!visible) {
+                sheetBehavior().state = BottomSheetBehavior.STATE_EXPANDED
+                binding.etSearch.requestFocus()
+            }
             if (visible) {
                 binding.etSearch.setText("")
                 reloadHistory("")
@@ -194,33 +192,11 @@ class MockLocationFragment : Fragment(), MainFabHandler {
 
         viewLifecycleOwner.lifecycleScope.launch {
             app.controller.snapshot.collect { snap ->
-                val b = _binding ?: return@collect
+                if (_binding == null) return@collect
                 val active = snap.isAnyMocking
-                b.btnStartStop.setText(if (active) R.string.action_stop_mock else R.string.action_start_mock)
-                val ctx = requireContext()
-                val btnBg = if (active) {
-                    ContextCompat.getColor(ctx, R.color.errorText)
-                } else {
-                    com.loclab.freelocation.ui.SkinManager.resolveColor(ctx, R.attr.loclabPrimary, R.color.colorPrimary)
-                }
-                val btnFg = if (active) {
-                    ContextCompat.getColor(ctx, R.color.onErrorText)
-                } else {
-                    com.loclab.freelocation.ui.SkinManager.resolveColor(ctx, R.attr.loclabOnPrimary, R.color.monetOnPrimary)
-                }
-                b.btnStartStop.backgroundTintList = ColorStateList.valueOf(btnBg)
-                b.btnStartStop.setTextColor(btnFg)
-                b.btnStartStop.iconTint = ColorStateList.valueOf(btnFg)
-                val dotColor = if (active) {
-                    ContextCompat.getColor(ctx, R.color.successText)
-                } else {
-                    com.loclab.freelocation.ui.SkinManager.resolveColor(ctx, R.attr.loclabPrimary, R.color.colorPrimary)
-                }
-                (b.dotHeroBadge.background?.mutate() as? GradientDrawable)?.setColor(dotColor)
-                b.tvHeroBadge.setText(if (active) R.string.status_mocking_loc else R.string.label_target_location)
-                updateCellsTint(snap.cellsMockEnabled)
-                updateJoystickTile(snap.joystickActive)
-                if (b.switchJoystick.isChecked != snap.joystickActive) b.switchJoystick.isChecked = snap.joystickActive
+                renderStartButton(active)
+                renderCellsTile(snap.cellsMockEnabled)
+                renderJoystickTile(snap.joystickActive)
                 if (snap.lastError != null && !snap.isAnyMocking) {
                     Toast.makeText(requireContext(), snap.lastError, Toast.LENGTH_LONG).show()
                 }
@@ -230,7 +206,7 @@ class MockLocationFragment : Fragment(), MainFabHandler {
 
     override fun onResume() {
         super.onResume()
-        mapPreview?.onResume()
+        homeMap?.onResume()
         val q = binding.etSearch.text?.toString().orEmpty()
         viewLifecycleOwner.lifecycleScope.launch {
             val (list, target) = withContext(AppDispatchers.io) {
@@ -240,6 +216,7 @@ class MockLocationFragment : Fragment(), MainFabHandler {
             }
             val b = _binding ?: return@launch
             adapter.submitList(list)
+            b.emptyState.setText(if (q.isBlank()) R.string.home_empty_places else R.string.home_no_match)
             b.emptyState.visibility = if (list.isEmpty()) View.VISIBLE else View.GONE
             selectedTarget = target
             renderTarget(target)
@@ -255,7 +232,10 @@ class MockLocationFragment : Fragment(), MainFabHandler {
         val sheetBinding = DialogFabChooserBinding.inflate(layoutInflater)
         sheetBinding.optSelectMap.setOnClickListener {
             sheet.dismiss()
-            openMapPicker()
+            // 首页就是地图：把面板收起来，直接点
+            sheetBehavior().state = BottomSheetBehavior.STATE_COLLAPSED
+            // 没有目标时面板上已经写着这句提示
+            if (selectedTarget != null) Toast.makeText(requireContext(), R.string.home_tap_map_hint, Toast.LENGTH_SHORT).show()
         }
         sheetBinding.optCapture.setOnClickListener {
             sheet.dismiss()
@@ -282,17 +262,191 @@ class MockLocationFragment : Fragment(), MainFabHandler {
         sheet.show()
     }
 
-    private fun openMapPicker() {
-        val intent = Intent(requireContext(), MapPickerActivity::class.java).apply {
-            selectedTarget?.let {
-                putExtra(MapPickerActivity.EXTRA_LAT, it.latitude)
-                putExtra(MapPickerActivity.EXTRA_LNG, it.longitude)
-            }
-        }
-        mapPickerLauncher.launch(intent)
+    // ---------- 直接在地图上选点 ----------
+
+    private fun onMapTapped(lat: Double, lng: Double) {
+        // 正在搜索时点地图，先当作收起搜索
+        if (dismissSearch()) return
+        if (!CoordinateParser.isValid(lat, lng)) return
+        showDraft(MockLocationItem(name = "", latitude = lat, longitude = lng))
+        homeMap?.panToPicked()
     }
 
-    private fun saveAndSelect(item: MockLocationItem) {
+    /** 名字留空时自动去查地址。 */
+    private fun showDraft(item: MockLocationItem) {
+        draft = item
+        draftResolved = item.name.isNotBlank()
+        addressJob?.cancel()
+        if (!draftResolved) addressJob = viewLifecycleOwner.lifecycleScope.launch {
+            val address = MapPicking.addressOf(requireContext(), item.latitude, item.longitude)
+            if (draft !== item) return@launch
+            draftResolved = true
+            draft = item.copy(name = address, address = address)
+            renderHeadline()
+        }
+        renderPins()
+        renderHeadline()
+        val sheet = sheetBehavior()
+        if (sheet.state == BottomSheetBehavior.STATE_EXPANDED) sheet.state = BottomSheetBehavior.STATE_HALF_EXPANDED
+    }
+
+    private fun clearDraft() {
+        if (draft == null) return
+        dropDraft()
+        renderPins()
+        renderHeadline()
+        homeMap?.recenter()
+    }
+
+    private fun dropDraft() {
+        addressJob?.cancel()
+        draft = null
+        (activity as? MainActivity)?.clearHomeSearch()
+    }
+
+    /** 保存点出来的位置并设为目标；正在模拟单点时会直接切过去。 */
+    private fun commitDraft(then: () -> Unit = {}) {
+        val item = draft ?: return
+        val resolved = draftResolved
+        dropDraft()
+        saveAndSelect(item.copy(name = item.name.ifBlank { item.formatLatLng() })) { saved ->
+            then()
+            if (!resolved) fillAddressLater(saved)
+        }
+    }
+
+    /** 地址还没查到就保存了：先用坐标当名字，查到后补上。 */
+    private fun fillAddressLater(saved: MockLocationItem) {
+        viewLifecycleOwner.lifecycleScope.launch {
+            val address = MapPicking.addressOf(requireContext(), saved.latitude, saved.longitude)
+            if (address.isBlank()) return@launch
+            // 期间用户可能改过名字或删掉了，以数据库里的为准
+            val now = app.repo.location(saved.id)?.takeIf { it.name == saved.name } ?: return@launch
+            val named = now.copy(name = address, address = address)
+            app.repo.updateLocation(named)
+            if (_binding == null) return@launch
+            if (selectedTarget?.id == named.id) {
+                selectedTarget = named
+                renderHeadline()
+            }
+            reloadHistory(binding.etSearch.text?.toString().orEmpty())
+        }
+    }
+
+    /** 只有单点模拟能热切换；路线模拟中点地图只能保存。 */
+    private fun canMoveToDraft(): Boolean {
+        val snap = app.controller.snapshot.value
+        return draft != null && snap.isMockingLocation && !snap.isMockingRoute
+    }
+
+    private fun restoreDraft(state: Bundle?) {
+        val c = state?.getDoubleArray(STATE_DRAFT)?.takeIf { it.size == 2 } ?: return
+        val name = state.getString(STATE_DRAFT_NAME).orEmpty()
+        draft = MockLocationItem(name = name, address = name, latitude = c[0], longitude = c[1])
+        draftResolved = true
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        homeMap?.camera()?.let { outState.putDoubleArray(STATE_CAMERA, it) }
+        draft?.let {
+            outState.putDoubleArray(STATE_DRAFT, doubleArrayOf(it.latitude, it.longitude))
+            outState.putString(STATE_DRAFT_NAME, it.name)
+        }
+    }
+
+    // ---------- 顶部搜索 ----------
+
+    fun search(query: String) {
+        val q = query.trim()
+        if (q.isEmpty() || _binding == null) return
+        placeSearchJob?.cancel()
+        CoordinateParser.parse(q)?.let {
+            hideResults()
+            openPlace(MockLocationItem(name = "", latitude = it.latitude, longitude = it.longitude))
+            return
+        }
+        showResultMessage(R.string.search_in_progress)
+        placeSearchJob = viewLifecycleOwner.lifecycleScope.launch {
+            val found = GeocoderService.forwardGeocodeCandidates(requireContext(), q, MAX_RESULTS)
+            if (_binding == null) return@launch
+            val places = found.map {
+                MockLocationItem(
+                    name = it.name.ifBlank { it.address }.ifBlank { q },
+                    // 有的来源把店名也写进地址开头，列表里就重复了
+                    address = it.address.removePrefix(it.name).trimStart(',', '，', ' '),
+                    latitude = it.lat,
+                    longitude = it.lng
+                )
+            }
+            when (places.size) {
+                0 -> showResultMessage(R.string.search_no_result)
+                1 -> { hideResults(); openPlace(places[0]) }
+                else -> showResults(places)
+            }
+        }
+    }
+
+    private fun openPlace(place: MockLocationItem) {
+        showDraft(place)
+        homeMap?.recenter(minZoom = PLACE_ZOOM)
+    }
+
+    private fun showResults(places: List<MockLocationItem>) {
+        val b = _binding ?: return
+        b.searchResults.removeAllViews()
+        places.forEach { place ->
+            val row = ItemPlaceResultBinding.inflate(layoutInflater, b.searchResults, true)
+            row.tvPlaceName.text = place.name
+            row.tvPlaceAddress.text = place.address.ifBlank { place.formatLatLng() }
+            row.root.setOnClickListener { hideResults(); openPlace(place) }
+        }
+        b.searchResultsCard.visibility = View.VISIBLE
+    }
+
+    private fun showResultMessage(textRes: Int) {
+        val b = _binding ?: return
+        b.searchResults.removeAllViews()
+        val row = ItemPlaceResultBinding.inflate(layoutInflater, b.searchResults, true)
+        row.tvPlaceName.setText(textRes)
+        row.tvPlaceAddress.visibility = View.GONE
+        row.root.isClickable = false
+        b.searchResultsCard.visibility = View.VISIBLE
+    }
+
+    private fun hideResults() {
+        placeSearchJob?.cancel()
+        _binding?.searchResultsCard?.visibility = View.GONE
+    }
+
+    /** 收起键盘和搜索结果；本来就没在搜索时返回 false。 */
+    private fun dismissSearch(): Boolean {
+        val typing = (activity as? MainActivity)?.stopHomeSearchInput() == true
+        val listing = _binding?.searchResultsCard?.visibility == View.VISIBLE
+        if (listing) hideResults()
+        return typing || listing
+    }
+
+    /** 搜索框被清空：结果和还没保存的点一起收掉。 */
+    fun onSearchCleared() {
+        hideResults()
+        clearDraft()
+    }
+
+    /** 返回键：搜索 → 点出来的位置 → 面板，逐层收起。 */
+    fun handleBack(): Boolean {
+        if (_binding == null) return false
+        if (dismissSearch()) return true
+        if (draft != null) { clearDraft(); return true }
+        val sheet = sheetBehavior()
+        if (sheet.state == BottomSheetBehavior.STATE_EXPANDED) {
+            sheet.state = BottomSheetBehavior.STATE_HALF_EXPANDED
+            return true
+        }
+        return false
+    }
+
+    private fun saveAndSelect(item: MockLocationItem, then: (MockLocationItem) -> Unit = {}) {
         viewLifecycleOwner.lifecycleScope.launch {
             val saved = withContext(AppDispatchers.io) {
                 val id = app.repo.addLocation(item)
@@ -300,14 +454,18 @@ class MockLocationFragment : Fragment(), MainFabHandler {
             }
             if (!isAdded) return@launch
             selectTarget(saved)
-            reloadHistory(binding.etSearch.text?.toString().orEmpty())
+            reloadHistory(binding.etSearch.text?.toString().orEmpty(), toTop = true)
+            then(saved)
         }
     }
 
     private fun selectTarget(item: MockLocationItem) {
+        if (draft != null) dropDraft()
         selectedTarget = item
         app.prefs.selectedLocationId = item.id
         renderTarget(item)
+        val sheet = sheetBehavior()
+        if (sheet.state == BottomSheetBehavior.STATE_EXPANDED) sheet.state = BottomSheetBehavior.STATE_HALF_EXPANDED
         // 正在模拟单点时换地点：直接热切换过去，不用先停止再开始（停掉的空档里高德等会先拿到真实位置）
         val snap = app.controller.snapshot.value
         if (snap.isMockingLocation && !snap.isMockingRoute) {
@@ -317,15 +475,43 @@ class MockLocationFragment : Fragment(), MainFabHandler {
     }
 
     private fun renderTarget(item: MockLocationItem?) {
+        if (_binding == null) return
+        adapter.selectedId = item?.id
+        renderPins()
+        renderHeadline()
+        // 从别的页面回来时目标没变就不动地图，保留用户拖到的地方
+        val at = item?.let { it.latitude to it.longitude }
+        if (at != shownTarget) {
+            shownTarget = at
+            // 重建后第一次拿到目标不算变化，视野已经恢复成离开时的样子
+            if (at != null && draft == null && !restoringCamera) homeMap?.recenter()
+            restoringCamera = false
+        }
+    }
+
+    private fun renderPins() {
+        homeMap?.setPins(
+            target = selectedTarget?.let { it.latitude to it.longitude },
+            picked = draft?.let { it.latitude to it.longitude }
+        )
+    }
+
+    /** 面板最上面的地点和按钮：有刚点的位置就显示它，否则显示当前目标。 */
+    private fun renderHeadline() {
         val b = _binding ?: return
-        mapPreview?.show(item?.latitude, item?.longitude)
+        renderStartButton(app.controller.snapshot.value.isAnyMocking)
+        b.btnClearPick.visibility = if (draft != null) View.VISIBLE else View.GONE
+        val item = draft ?: selectedTarget
         if (item == null) {
             b.tvTargetTitle.setText(R.string.hint_no_target_selected)
-            b.tvTargetSubtitle.visibility = View.GONE
-            b.layoutCoordsRow.visibility = View.GONE
+            b.tvTargetSubtitle.setText(R.string.home_tap_map_hint)
+            b.tvTargetSubtitle.visibility = View.VISIBLE
+            b.tvTargetCoords.visibility = View.GONE
             return
         }
-        b.tvTargetTitle.text = item.name
+        b.tvTargetTitle.text = item.name.ifBlank {
+            getString(if (draftResolved) R.string.pick_no_address else R.string.pick_locating_address)
+        }
         val sub = item.subtitle()
         if (sub.isNotBlank() && sub != item.name) {
             b.tvTargetSubtitle.text = sub
@@ -333,61 +519,175 @@ class MockLocationFragment : Fragment(), MainFabHandler {
         } else {
             b.tvTargetSubtitle.visibility = View.GONE
         }
-        b.layoutCoordsRow.visibility = View.VISIBLE
-        b.tvTargetCoords.text = item.formatLatLng()
+        val coords = item.formatLatLng()
+        // 未命名地点的名字本身就是坐标，不重复显示
+        b.tvTargetCoords.text = coords
+        b.tvTargetCoords.visibility = if (coords == item.name || coords == sub) View.GONE else View.VISIBLE
     }
 
-    private fun updateCellsTint(enabled: Boolean) {
-        val ctx = context ?: return
+    private fun color(attr: Int, fallback: Int): Int = SkinManager.resolveColor(requireContext(), attr, fallback)
+
+    /** 主按钮：没选位置 → 选择位置；已选 → 开始；模拟中 → 停止；模拟中又点了新位置 → 移到这里。 */
+    private fun renderStartButton(mocking: Boolean) {
+        val button = _binding?.btnStartStop ?: return
+        val moving = canMoveToDraft()
+        val active = mocking && !moving
+        _binding?.btnPickSecondary?.let {
+            it.visibility = if (draft != null) View.VISIBLE else View.GONE
+            it.setText(if (moving) R.string.action_stop_short else R.string.action_save)
+            it.setTextColor(
+                if (moving) ContextCompat.getColor(requireContext(), R.color.errorText)
+                else color(R.attr.loclabPrimary, R.color.colorPrimary)
+            )
+        }
+        button.setText(
+            when {
+                moving -> R.string.action_move_here
+                active -> R.string.action_stop_mock
+                draft == null && selectedTarget == null -> R.string.action_choose_location
+                else -> R.string.action_start_mock
+            }
+        )
+        button.setIconResource(if (active) R.drawable.ic_close else R.drawable.ic_pin)
+        val bg = if (active) ContextCompat.getColor(requireContext(), R.color.errorText)
+        else color(R.attr.loclabPrimary, R.color.colorPrimary)
+        val fg = if (active) ContextCompat.getColor(requireContext(), R.color.onErrorText)
+        else color(R.attr.loclabOnPrimary, R.color.monetOnPrimary)
+        button.backgroundTintList = ColorStateList.valueOf(bg)
+        button.setTextColor(fg)
+        button.iconTint = ColorStateList.valueOf(fg)
+    }
+
+    private fun renderCellsTile(enabled: Boolean) {
         val b = _binding ?: return
-        val bg = if (enabled) {
-            com.loclab.freelocation.ui.SkinManager.resolveColor(ctx, R.attr.loclabSecondaryContainer, R.color.monetSecondaryContainer)
-        } else {
-            com.loclab.freelocation.ui.SkinManager.resolveColor(ctx, R.attr.loclabCardBg, R.color.cardBackground)
-        }
-        val iconColor = if (enabled) {
-            com.loclab.freelocation.ui.SkinManager.resolveColor(ctx, R.attr.loclabOnSecondaryContainer, R.color.monetOnSecondaryContainer)
-        } else {
-            com.loclab.freelocation.ui.SkinManager.resolveColor(ctx, R.attr.loclabTextMuted, R.color.textMuted)
-        }
-        val subColor = if (enabled) iconColor else com.loclab.freelocation.ui.SkinManager.resolveColor(ctx, R.attr.loclabTextMuted, R.color.textMuted)
-        b.btnCellsToggle.setCardBackgroundColor(bg)
-        b.btnCellsToggle.strokeWidth = if (enabled) 0 else (resources.displayMetrics.density).toInt().coerceAtLeast(1)
-        b.ivCellsIcon.setColorFilter(iconColor)
-        b.tvCellsStatus.setText(if (enabled) R.string.status_on else R.string.status_off)
-        b.tvCellsStatus.setTextColor(subColor)
+        renderTile(b.btnCellsToggle, b.ivCellsIcon, b.tvCellsLabel, b.tvCellsStatus, enabled)
     }
 
-    private fun updateJoystickTile(enabled: Boolean) {
-        val ctx = context ?: return
+    private fun renderJoystickTile(enabled: Boolean) {
         val b = _binding ?: return
-        val bg = if (enabled) {
-            com.loclab.freelocation.ui.SkinManager.resolveColor(ctx, R.attr.loclabSecondaryContainer, R.color.monetSecondaryContainer)
-        } else {
-            com.loclab.freelocation.ui.SkinManager.resolveColor(ctx, R.attr.loclabCardBg, R.color.cardBackground)
-        }
-        val subColor = if (enabled) {
-            com.loclab.freelocation.ui.SkinManager.resolveColor(ctx, R.attr.loclabOnSecondaryContainer, R.color.monetOnSecondaryContainer)
-        } else {
-            com.loclab.freelocation.ui.SkinManager.resolveColor(ctx, R.attr.loclabTextMuted, R.color.textMuted)
-        }
-        b.cardJoystickTile.setCardBackgroundColor(bg)
-        b.cardJoystickTile.strokeWidth = if (enabled) 0 else (resources.displayMetrics.density).toInt().coerceAtLeast(1)
-        b.tvJoystickStatus.setText(if (enabled) R.string.status_on else R.string.status_off)
-        b.tvJoystickStatus.setTextColor(subColor)
+        renderTile(b.cardJoystickTile, b.ivJoystickIcon, b.tvJoystickLabel, b.tvJoystickStatus, enabled)
     }
 
-    private fun reloadHistory(query: String) {
+    private fun renderTile(card: MaterialCardView, icon: ImageView, label: TextView, status: TextView, enabled: Boolean) {
+        val onColor = color(R.attr.loclabOnPrimaryContainer, R.color.monetOnPrimaryContainer)
+        card.setCardBackgroundColor(
+            if (enabled) color(R.attr.loclabPrimaryContainer, R.color.monetPrimaryContainer)
+            else color(R.attr.loclabCardBg, R.color.cardBackground)
+        )
+        card.strokeWidth = if (enabled) 0 else resources.displayMetrics.density.toInt().coerceAtLeast(1)
+        icon.imageTintList = ColorStateList.valueOf(
+            if (enabled) onColor else color(R.attr.loclabTextSecondary, R.color.textSecondary)
+        )
+        label.setTextColor(if (enabled) onColor else color(R.attr.loclabTextStrong, R.color.textStrong))
+        status.setTextColor(if (enabled) onColor else color(R.attr.loclabTextMuted, R.color.textMuted))
+        status.setText(if (enabled) R.string.status_on else R.string.status_off)
+        ViewCompat.setStateDescription(card, status.text)
+    }
+
+    private fun toggleJoystick() {
+        val next = !app.controller.snapshot.value.joystickActive
+        if (next && !Settings.canDrawOverlays(requireContext())) {
+            MaterialAlertDialogBuilder(requireContext())
+                .setTitle(R.string.dialog_overlay_title)
+                .setMessage(R.string.dialog_overlay_msg)
+                .setNegativeButton(R.string.action_cancel, null)
+                .setPositiveButton(R.string.action_go_to_settings) { _, _ ->
+                    startActivity(
+                        Intent(
+                            Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                            Uri.parse("package:${requireContext().packageName}")
+                        )
+                    )
+                }
+                .show()
+            return
+        }
+        app.controller.setJoystickActive(next)
+    }
+
+    // ---------- 底部面板 ----------
+
+    private fun sheetBehavior() = BottomSheetBehavior.from(binding.homeSheet)
+
+    /** 面板三档：收起（地点和开始按钮）、半开（加磁贴和第一条历史）、全开（整个列表）。 */
+    private fun setUpSheet(firstTime: Boolean) {
+        val behavior = sheetBehavior()
+        behavior.isFitToContents = false
+        if (firstTime) behavior.state = BottomSheetBehavior.STATE_HALF_EXPANDED
+        behavior.addBottomSheetCallback(object : BottomSheetBehavior.BottomSheetCallback() {
+            override fun onStateChanged(bottomSheet: View, newState: Int) = syncWithSheet()
+            override fun onSlide(bottomSheet: View, slideOffset: Float) = syncWithSheet()
+        })
+        val relayout = View.OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+            _binding?.root?.post { updateSheetSize() }
+        }
+        binding.root.addOnLayoutChangeListener(relayout)
+        binding.recyclerHistory.addOnLayoutChangeListener(relayout)
+        binding.historyHeader.addOnLayoutChangeListener(relayout)
+        // 必须 post：布局进行中面板的 top 还没归位，直接用会让地图来回重排、停不下来
+        binding.homeSheet.addOnLayoutChangeListener(relayout)
+    }
+
+    private fun updateSheetSize() {
+        val b = _binding ?: return
+        val height = b.root.height
+        if (height == 0 || b.historyHeader.bottom == 0) return
+        val density = resources.displayMetrics.density
+        val top = topBarBottom()
+        // 拉到顶时停在搜索栏下面
+        if (b.homeSheet.layoutParams.height != height - top) {
+            b.homeSheet.updateLayoutParams { this.height = height - top }
+        }
+        b.mapControls.translationY = top + 4 * density
+        b.searchResultsCard.translationY = top.toFloat()
+
+        val collapsed = b.actionRow.bottom + (12 * density).toInt()
+        // 第一条历史完整露出来，地址占两行时也不切掉
+        val firstRow = b.recyclerHistory.getChildAt(0)?.let { it.height + (12 * density).toInt() } ?: 0
+        val half = (b.historyHeader.bottom + maxOf((LIST_PEEK_DP * density).toInt(), firstRow))
+            .coerceAtMost((height * 0.66f).toInt())
+            .coerceAtLeast(collapsed + 1)
+        val behavior = sheetBehavior()
+        if (behavior.expandedOffset != top) behavior.expandedOffset = top
+        if (behavior.peekHeight != collapsed) behavior.peekHeight = collapsed
+        val ratio = (half.toFloat() / height).coerceIn(0.01f, 0.99f)
+        if (kotlin.math.abs(behavior.halfExpandedRatio - ratio) > 0.0005f) {
+            behavior.halfExpandedRatio = ratio
+            b.homeSheet.requestLayout()
+        }
+        syncWithSheet()
+    }
+
+    private fun topBarBottom(): Int {
+        val statusBar = ViewCompat.getRootWindowInsets(binding.root)
+            ?.getInsets(WindowInsetsCompat.Type.systemBars())?.top ?: 0
+        return statusBar + (TOP_BAR_DP * resources.displayMetrics.density).toInt()
+    }
+
+    /** 地图跟着面板一起动：选中的点始终在搜索栏和面板之间居中。 */
+    private fun syncWithSheet() {
+        val b = _binding ?: return
+        val height = b.root.height
+        val behavior = sheetBehavior()
+        if (height == 0 || behavior.peekHeight <= 0) return
+        val halfTop = (height * (1 - behavior.halfExpandedRatio)).toInt()
+        val collapsedTop = height - behavior.peekHeight
+        val sheetTop = b.homeSheet.top.coerceIn(minOf(halfTop, collapsedTop), collapsedTop)
+        homeMap?.setCenterOffset((topBarBottom() + sheetTop) / 2 - height / 2)
+    }
+
+    private fun reloadHistory(query: String, toTop: Boolean = false) {
         viewLifecycleOwner.lifecycleScope.launch {
             val list = app.repo.locations(query)
             val b = _binding ?: return@launch
-            adapter.submitList(list)
+            adapter.submitList(list) { if (toTop) _binding?.recyclerHistory?.scrollToPosition(0) }
+            b.emptyState.setText(if (query.isBlank()) R.string.home_empty_places else R.string.home_no_match)
             b.emptyState.visibility = if (list.isEmpty()) View.VISIBLE else View.GONE
         }
     }
 
     private fun showItemMenu(anchor: View, item: MockLocationItem) {
-        val popup = PopupMenu(requireContext(), anchor)
+        val popup = PopupMenu(requireContext(), anchor, android.view.Gravity.END)
         popup.menu.add(0, 1, 0, if (item.pinned) R.string.action_unpin else R.string.action_pin_to_top)
         popup.menu.add(0, 2, 1, R.string.action_edit)
         popup.menu.add(0, 3, 2, R.string.action_delete)
@@ -468,7 +768,7 @@ class MockLocationFragment : Fragment(), MainFabHandler {
                 if (!isAdded) return@launch
                 app.controller.updateRootStatus(env.summaryLine())
                 if (!env.hasRootAccess) {
-                    AlertDialog.Builder(requireContext())
+                    MaterialAlertDialogBuilder(requireContext())
                         .setTitle(R.string.dialog_root_unavailable_title)
                         .setMessage(R.string.dialog_root_unavailable_msg)
                         .setNegativeButton(R.string.action_open_diagnostics) { _, _ ->
@@ -487,7 +787,7 @@ class MockLocationFragment : Fragment(), MainFabHandler {
         }
 
         if (!NoRootMockEngine.isMockLocationPermitted(requireContext())) {
-            AlertDialog.Builder(requireContext())
+            MaterialAlertDialogBuilder(requireContext())
                 .setTitle(R.string.dialog_mock_perm_title)
                 .setMessage(R.string.dialog_mock_perm_msg)
                 .setNegativeButton(R.string.action_cancel, null)
@@ -500,7 +800,7 @@ class MockLocationFragment : Fragment(), MainFabHandler {
 
         if (!NoRootMockEngine.hasUsageAccess(requireContext()) && !app.prefs.usageAccessAsked) {
             app.prefs.usageAccessAsked = true
-            AlertDialog.Builder(requireContext())
+            MaterialAlertDialogBuilder(requireContext())
                 .setTitle(R.string.dialog_usage_access_title)
                 .setMessage(R.string.dialog_usage_access_msg)
                 .setNegativeButton(R.string.action_skip) { _, _ -> showAuthorizationOrStart(target) }
@@ -521,7 +821,7 @@ class MockLocationFragment : Fragment(), MainFabHandler {
             return
         }
         val authBinding = DialogAuthConfirmBinding.inflate(layoutInflater)
-        AlertDialog.Builder(requireContext())
+        MaterialAlertDialogBuilder(requireContext())
             .setTitle(R.string.dialog_auth_title)
             .setView(authBinding.root)
             .setNegativeButton(R.string.action_cancel, null)
@@ -538,7 +838,7 @@ class MockLocationFragment : Fragment(), MainFabHandler {
         val pm = requireContext().getSystemService(PowerManager::class.java) ?: return
         if (pm.isIgnoringBatteryOptimizations(requireContext().packageName)) return
         app.prefs.batteryTipShown = true
-        AlertDialog.Builder(requireContext())
+        MaterialAlertDialogBuilder(requireContext())
             .setTitle(R.string.dialog_battery_title)
             .setMessage(R.string.dialog_battery_msg)
             .setNegativeButton(R.string.action_cancel, null)
@@ -556,6 +856,13 @@ class MockLocationFragment : Fragment(), MainFabHandler {
 
     companion object {
         private const val ARG_AUTO_START = "auto_start"
+        private const val TOP_BAR_DP = 72
+        private const val LIST_PEEK_DP = 72
+        private const val MAX_RESULTS = 5
+        private const val PLACE_ZOOM = 16.0
+        private const val STATE_DRAFT = "draft"
+        private const val STATE_CAMERA = "camera"
+        private const val STATE_DRAFT_NAME = "draft_name"
 
         /** [autoStart]：显示出来后立刻开始模拟当前选中的位置（环境快照「一键套用」用）。 */
         fun newInstance(autoStart: Boolean = false) = MockLocationFragment().apply {
@@ -564,13 +871,15 @@ class MockLocationFragment : Fragment(), MainFabHandler {
     }
 
     override fun onPause() {
-        mapPreview?.onPause()
+        homeMap?.onPause()
         super.onPause()
     }
 
     override fun onDestroyView() {
-        mapPreview?.onDestroyView()
-        mapPreview = null
+        homeMap?.onDestroyView()
+        homeMap = null
+        addressJob?.cancel()
+        placeSearchJob?.cancel()
         searchJob?.cancel()
         super.onDestroyView()
         _binding = null
@@ -582,6 +891,15 @@ private class LocationHistoryAdapter(
     private val onLongClick: (View, MockLocationItem) -> Unit
 ) : ListAdapter<MockLocationItem, LocationHistoryAdapter.VH>(DIFF) {
 
+    /** 当前目标，在列表里用描边标出来。 */
+    var selectedId: Long? = null
+        set(value) {
+            if (field == value) return
+            val changed = setOf(field, value)
+            field = value
+            currentList.forEachIndexed { i, item -> if (item.id in changed) notifyItemChanged(i) }
+        }
+
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH =
         VH(ItemHistoryCardBinding.inflate(LayoutInflater.from(parent.context), parent, false))
 
@@ -590,8 +908,11 @@ private class LocationHistoryAdapter(
         holder.binding.tvTitle.text = item.name
         holder.binding.tvSubValue.text = item.formatLatLng()
         holder.binding.tvPinned.visibility = if (item.pinned) View.VISIBLE else View.GONE
+        holder.binding.markSelected(item.id == selectedId)
         holder.binding.root.setOnClickListener { onClick(item) }
         holder.binding.root.setOnLongClickListener { onLongClick(it, item); true }
+        holder.binding.btnMore.setOnClickListener { onLongClick(it, item) }
+        holder.binding.tvSubLabel.visibility = View.GONE
     }
 
     class VH(val binding: ItemHistoryCardBinding) : RecyclerView.ViewHolder(binding.root)

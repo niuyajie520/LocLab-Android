@@ -92,7 +92,7 @@
 
             <Button
                 android:id="@+id/btnFetchModels"
-                style="@style/Widget.MaterialComponents.Button.TextButton"
+                style="@style/LocLabTextButton"
                 android:layout_width="wrap_content"
                 android:layout_height="40dp"
                 android:minWidth="0dp"
@@ -108,6 +108,12 @@
 
         <EditText
             android:id="@+id/etModelFilter"
+            android:layout_marginTop="8dp"
+            android:layout_marginBottom="4dp"
+            android:background="@drawable/bg_floating_bar"
+            android:paddingStart="16dp"
+            android:paddingEnd="16dp"
+            android:textColorHint="?attr/loclabTextMuted"
             android:layout_width="match_parent"
             android:layout_height="44dp"
             android:hint="@string/ai_models_filter"
@@ -132,6 +138,10 @@
 
             <EditText
                 android:id="@+id/etAddModel"
+            android:background="@drawable/bg_floating_bar"
+            android:paddingStart="16dp"
+            android:paddingEnd="16dp"
+            android:textColorHint="?attr/loclabTextMuted"
                 android:layout_width="0dp"
                 android:layout_height="44dp"
                 android:layout_weight="1"
@@ -143,7 +153,7 @@
 
             <Button
                 android:id="@+id/btnAddModel"
-                style="@style/Widget.MaterialComponents.Button.TextButton"
+                style="@style/LocLabTextButton"
                 android:layout_width="wrap_content"
                 android:layout_height="40dp"
                 android:minWidth="0dp"
@@ -194,5 +204,31 @@
             android:text="@string/ai_web_search_desc"
             android:textSize="12sp"
             android:alpha="0.7" />
+
+        <!-- 外部工具（MCP） -->
+        <TextView
+            style="@style/AiSettingsLabel"
+            android:text="@string/ai_tools" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/ai_tools_desc"
+            android:textSize="12sp"
+            android:alpha="0.7" />
+
+        <LinearLayout
+            android:id="@+id/llTools"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical" />
+
+        <Button
+            android:id="@+id/btnAddTool"
+            style="@style/LocLabTextButton"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:minHeight="48dp"
+            android:text="@string/ai_tools_add" />
     </LinearLayout>
 </ScrollView>

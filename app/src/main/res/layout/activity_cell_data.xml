@@ -24,7 +24,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:padding="12dp">
+            android:padding="16dp">
 
             <TextView
                 android:layout_width="match_parent"
@@ -117,7 +117,7 @@
                     android:orientation="vertical"
                     android:padding="16dp">
 
-                    <com.google.android.material.switchmaterial.SwitchMaterial
+                    <com.google.android.material.materialswitch.MaterialSwitch
                         android:id="@+id/swOnline"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"

@@ -21,7 +21,7 @@
         android:orientation="horizontal"
         android:paddingStart="14dp"
         android:paddingTop="12dp"
-        android:paddingEnd="14dp"
+        android:paddingEnd="4dp"
         android:paddingBottom="12dp">
 
         <ImageView
@@ -54,7 +54,7 @@
                     android:layout_weight="1"
                     android:ellipsize="end"
                     android:fontFamily="sans-serif-medium"
-                    android:maxLines="1"
+                    android:maxLines="2"
                     android:textColor="?attr/loclabTextStrong"
                     android:textDirection="firstStrongLtr"
                     android:textSize="15sp"
@@ -73,7 +73,7 @@
                     android:paddingBottom="2dp"
                     android:text="PIN"
                     android:textColor="@color/successText"
-                    android:textSize="10sp"
+                    android:textSize="12sp"
                     android:textStyle="bold"
                     android:visibility="gone" />
             </LinearLayout>
@@ -86,9 +86,9 @@
 
                 <TextView
                     android:id="@+id/tvSubLabel"
+                    android:layout_marginEnd="5dp"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="@string/label_lat_lng"
                     android:textColor="?attr/loclabTextMuted"
                     android:textSize="12sp" />
 
@@ -96,15 +96,19 @@
                     android:id="@+id/tvSubValue"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginStart="5dp"
                     android:ellipsize="end"
-                    android:fontFamily="monospace"
                     android:fontFeatureSettings="tnum"
                     android:maxLines="1"
-                    android:textColor="?attr/loclabPrimary"
+                    android:textColor="?attr/loclabTextSecondary"
                     android:textDirection="firstStrongLtr"
-                    android:textSize="12sp" />
+                    android:textSize="13sp" />
             </LinearLayout>
         </LinearLayout>
+
+        <ImageButton
+            android:id="@+id/btnMore"
+            style="@style/LocLabIconButton"
+            android:contentDescription="@string/action_more"
+            android:src="@drawable/ic_more_vert" />
     </LinearLayout>
 </com.google.android.material.card.MaterialCardView>

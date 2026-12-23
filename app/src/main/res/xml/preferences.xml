@@ -26,6 +26,36 @@
         android:title="@string/pref_skin"
         app:useSimpleSummaryProvider="true" />
 
+    <PreferenceCategory android:title="@string/cat_other">
+        <Preference
+            android:key="cloud_sync"
+            android:summary="@string/pref_cloud_sync_summary"
+            android:title="@string/pref_cloud_sync" />
+        <Preference
+            android:key="trash"
+            android:summary="@string/pref_trash_summary"
+            android:title="@string/pref_trash" />
+        <Preference
+            android:key="data_export"
+            android:summary="@string/pref_data_export_summary"
+            android:title="@string/pref_data_export" />
+        <Preference
+            android:key="data_import"
+            android:summary="@string/pref_data_import_summary"
+            android:title="@string/pref_data_import" />
+        <EditTextPreference
+            android:defaultValue="100"
+            android:digits="0123456789"
+            android:inputType="number"
+            android:key="history_size"
+            android:title="@string/pref_history_size"
+            app:useSimpleSummaryProvider="true" />
+        <Preference
+            android:key="clear_cache"
+            android:summary="@string/pref_clear_cache_summary"
+            android:title="@string/pref_clear_cache" />
+    </PreferenceCategory>
+
     <PreferenceCategory android:title="@string/cat_mock_location">
         <ListPreference
             android:defaultValue="auto"
@@ -135,22 +165,11 @@
             android:key="mock_bluetooth_enable"
             android:summary="@string/pref_mock_bluetooth_summary"
             android:title="@string/pref_mock_bluetooth" />
-    </PreferenceCategory>
-
-    <PreferenceCategory android:title="@string/cat_mock_steps">
         <SwitchPreferenceCompat
             android:defaultValue="false"
             android:key="mock_steps_day_reset_enable"
             android:summary="@string/pref_steps_reset_summary"
             android:title="@string/pref_steps_reset" />
-    </PreferenceCategory>
-
-    <PreferenceCategory android:title="@string/cat_multi_platform">
-        <SwitchPreferenceCompat
-            android:defaultValue="false"
-            android:key="abi_x86_enable"
-            android:summary="@string/pref_x86_abi_summary"
-            android:title="@string/pref_x86_abi" />
     </PreferenceCategory>
 
     <PreferenceCategory android:title="@string/cat_debug">
@@ -186,6 +205,10 @@
             android:summary="@string/pref_logcat_summary"
             android:title="@string/pref_logcat" />
         <Preference
+            android:key="bug_report"
+            android:summary="@string/pref_bug_report_desc"
+            android:title="@string/pref_bug_report" />
+        <Preference
             android:key="open_root_diag"
             android:summary="@string/pref_open_root_diag_summary"
             android:title="@string/pref_open_root_diag" />
@@ -193,36 +216,11 @@
             android:key="clearEnv"
             android:summary="@string/pref_cleanup_env_summary"
             android:title="@string/pref_cleanup_env" />
-    </PreferenceCategory>
-
-    <PreferenceCategory android:title="@string/cat_other">
-        <EditTextPreference
-            android:defaultValue="100"
-            android:digits="0123456789"
-            android:inputType="number"
-            android:key="history_size"
-            android:title="@string/pref_history_size"
-            app:useSimpleSummaryProvider="true" />
-        <Preference
-            android:key="clear_cache"
-            android:summary="@string/pref_clear_cache_summary"
-            android:title="@string/pref_clear_cache" />
-        <Preference
-            android:key="cloud_sync"
-            android:summary="@string/pref_cloud_sync_summary"
-            android:title="@string/pref_cloud_sync" />
-        <Preference
-            android:key="trash"
-            android:summary="@string/pref_trash_summary"
-            android:title="@string/pref_trash" />
-        <Preference
-            android:key="data_export"
-            android:summary="@string/pref_data_export_summary"
-            android:title="@string/pref_data_export" />
-        <Preference
-            android:key="data_import"
-            android:summary="@string/pref_data_import_summary"
-            android:title="@string/pref_data_import" />
+        <SwitchPreferenceCompat
+            android:defaultValue="false"
+            android:key="abi_x86_enable"
+            android:summary="@string/pref_x86_abi_summary"
+            android:title="@string/pref_x86_abi" />
     </PreferenceCategory>
 
     <PreferenceCategory android:title="@string/cat_about">
@@ -239,6 +237,13 @@
             android:key="auto_update_check"
             android:summary="@string/pref_auto_update_summary"
             android:title="@string/pref_auto_update" />
+        <Preference
+            android:key="share_app"
+            android:title="@string/menu_share_app" />
+        <Preference
+            android:key="open_repo"
+            android:summary="@string/pref_open_repo_summary"
+            android:title="@string/pref_open_repo" />
     </PreferenceCategory>
 
 </PreferenceScreen>

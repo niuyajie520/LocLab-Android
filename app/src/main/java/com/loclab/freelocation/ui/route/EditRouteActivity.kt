@@ -176,7 +176,9 @@ class EditRouteActivity : AppCompatActivity() {
         }
 
         if (geoPoints.size >= 2) {
-            runCatching { map.zoomToBoundingBox(BoundingBox.fromGeoPoints(geoPoints).increaseByScale(1.35f), false) }
+            // 地图还没量出大小时缩放级别会算错（缩到整个东亚），等布局完成再定位
+            val box = BoundingBox.fromGeoPoints(geoPoints).increaseByScale(1.35f)
+            map.post { if (!isDestroyed) runCatching { map.zoomToBoundingBox(box, false) } }
         } else {
             map.controller.setCenter(geoPoints.first())
         }
@@ -209,11 +211,11 @@ class EditRouteActivity : AppCompatActivity() {
             recreate()
             return
         }
-        binding.mapViewRoute.onResume()
+        MapTileSources.resumeMap(binding.mapViewRoute)
     }
 
     override fun onPause() {
-        binding.mapViewRoute.onPause()
+        MapTileSources.pauseMap(binding.mapViewRoute)
         super.onPause()
     }
 

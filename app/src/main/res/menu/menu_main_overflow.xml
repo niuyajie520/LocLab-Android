@@ -1,25 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <menu xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto">
+    <!-- 运行模式、诊断、向导、设置都在左侧抽屉里，这里不再重复 -->
     <item
         android:id="@+id/action_ai_assistant"
         android:icon="@drawable/ic_ai"
         android:title="@string/title_ai_assistant"
         app:showAsAction="always" />
-    <item
-        android:id="@+id/action_run_mode"
-        android:title="@string/menu_run_mode"
-        app:showAsAction="never" />
-    <item
-        android:id="@+id/action_root_diag"
-        android:title="@string/menu_root_diagnostics"
-        app:showAsAction="never" />
-    <item
-        android:id="@+id/action_setup_guide"
-        android:title="@string/title_setup_guide"
-        app:showAsAction="never" />
-    <item
-        android:id="@+id/action_settings"
-        android:title="@string/menu_settings"
-        app:showAsAction="never" />
 </menu>

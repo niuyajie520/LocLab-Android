@@ -12,88 +12,104 @@
         android:layout_height="match_parent"
         android:background="?attr/loclabWindowBg">
 
-        <LinearLayout
+        <!-- 首页时内容铺到顶栏下面（地图全屏），其他页面由 MainActivity 给内容区留出顶栏高度 -->
+        <FrameLayout
+            android:id="@+id/fragmentContainer"
             android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:orientation="vertical">
+            android:layout_height="match_parent" />
 
-            <!-- Clean Edge-to-Edge M3 Top App Bar -->
-            <LinearLayout
-                android:id="@+id/headerContainer"
+        <FrameLayout
+            android:id="@+id/headerContainer"
+            android:defaultFocusHighlightEnabled="false"
+            android:focusableInTouchMode="true"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content">
+
+            <androidx.appcompat.widget.Toolbar
+                android:id="@+id/toolbar"
                 android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:background="?attr/loclabHeaderBg"
-                android:orientation="vertical">
+                android:layout_height="56dp"
+                android:background="@android:color/transparent"
+                app:contentInsetStartWithNavigation="0dp"
+                app:navigationContentDescription="@string/menu_section_more"
+                app:navigationIcon="@drawable/ic_menu"
+                app:popupTheme="@style/ThemeOverlay.AppCompat.DayNight">
 
-                <androidx.appcompat.widget.Toolbar
-                    android:id="@+id/toolbar"
+                <LinearLayout
                     android:layout_width="match_parent"
-                    android:layout_height="?attr/actionBarSize"
-                    android:background="@android:color/transparent"
-                    app:contentInsetStartWithNavigation="4dp"
-                    app:navigationContentDescription="@string/app_name"
-                    app:navigationIcon="@drawable/ic_menu"
-                    app:popupTheme="@style/ThemeOverlay.AppCompat.DayNight">
+                    android:layout_height="match_parent"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:id="@+id/tvHeaderTitle"
+                        android:layout_width="0dp"
+                        android:layout_height="match_parent"
+                        android:layout_weight="1"
+                        android:ellipsize="end"
+                        android:gravity="center_vertical"
+                        android:maxLines="1"
+                        android:textColor="?attr/loclabHeaderText"
+                        android:textSize="20sp" />
+
+                    <!-- 首页：直接在这里搜索，结果显示在地图上 -->
+                    <EditText
+                        android:id="@+id/etHomeSearch"
+                        android:layout_width="0dp"
+                        android:layout_height="match_parent"
+                        android:layout_weight="1"
+                        android:background="@null"
+                        android:hint="@string/hint_search_map"
+                        android:imeOptions="actionSearch|flagNoExtractUi"
+                        android:importantForAutofill="no"
+                        android:inputType="text"
+                        android:singleLine="true"
+                        android:textAlignment="viewStart"
+                        android:textColor="?attr/loclabTextStrong"
+                        android:textColorHint="?attr/loclabTextSecondary"
+                        android:textSize="16sp"
+                        android:visibility="gone" />
+
+                    <ImageButton
+                        android:id="@+id/btnClearHomeSearch"
+                        style="@style/LocLabIconButton"
+                        android:contentDescription="@string/action_clear_search"
+                        android:src="@drawable/ic_close"
+                        android:visibility="gone" />
 
                     <LinearLayout
-                        android:layout_width="match_parent"
+                        android:id="@+id/pillGlobalStatus"
+                        android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
+                        android:layout_marginStart="8dp"
+                        android:background="@drawable/bg_bento_pill"
                         android:gravity="center_vertical"
                         android:orientation="horizontal"
-                        android:paddingEnd="8dp">
+                        android:paddingStart="10dp"
+                        android:paddingTop="5dp"
+                        android:paddingEnd="11dp"
+                        android:paddingBottom="5dp">
+
+                        <View
+                            android:id="@+id/dotGlobalStatus"
+                            android:layout_width="7dp"
+                            android:layout_height="7dp"
+                            android:background="@drawable/bg_status_dot" />
 
                         <TextView
-                            android:id="@+id/tvHeaderTitle"
+                            android:id="@+id/tvGlobalStatus"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:ellipsize="end"
+                            android:layout_marginStart="6dp"
                             android:fontFamily="sans-serif-medium"
                             android:maxLines="1"
-                            android:text="@string/app_name"
-                            android:textColor="?attr/loclabHeaderText"
-                            android:textSize="21sp"
-                            android:textStyle="bold" />
-
-                        <LinearLayout
-                            android:id="@+id/pillGlobalStatus"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_marginStart="10dp"
-                            android:background="@drawable/bg_bento_pill"
-                            android:gravity="center_vertical"
-                            android:orientation="horizontal"
-                            android:paddingStart="9dp"
-                            android:paddingTop="4dp"
-                            android:paddingEnd="10dp"
-                            android:paddingBottom="4dp">
-
-                            <View
-                                android:id="@+id/dotGlobalStatus"
-                                android:layout_width="7dp"
-                                android:layout_height="7dp"
-                                android:background="@drawable/bg_status_dot" />
-
-                            <TextView
-                                android:id="@+id/tvGlobalStatus"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:layout_marginStart="6dp"
-                                android:maxLines="1"
-                                android:text="@string/status_idle"
-                                android:textColor="?attr/loclabTextSecondary"
-                                android:textSize="11sp"
-                                android:textStyle="bold" />
-                        </LinearLayout>
+                            android:text="@string/status_idle"
+                            android:textColor="?attr/loclabTextSecondary"
+                            android:textSize="12sp" />
                     </LinearLayout>
-                </androidx.appcompat.widget.Toolbar>
-            </LinearLayout>
-
-            <FrameLayout
-                android:id="@+id/fragmentContainer"
-                android:layout_width="match_parent"
-                android:layout_height="0dp"
-                android:layout_weight="1" />
-        </LinearLayout>
+                </LinearLayout>
+            </androidx.appcompat.widget.Toolbar>
+        </FrameLayout>
 
         <!-- Ergonomic bottom-end M3 Expressive FAB -->
         <com.google.android.material.floatingactionbutton.FloatingActionButton

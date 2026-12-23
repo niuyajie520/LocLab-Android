@@ -2,4 +2,6 @@
 <resources>
     <!-- Reserved IDs for future drawer sub-destinations -->
     <item name="tag_motion_base_scale" type="id" />
+    <item name="tag_pref_card" type="id" />
+    <item name="tag_map_camera" type="id" />
 </resources>

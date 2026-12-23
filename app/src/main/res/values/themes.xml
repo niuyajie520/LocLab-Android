@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <style name="Theme.LocLab" parent="Theme.Material3.DayNight.NoActionBar">
         <item name="colorPrimary">@color/colorPrimary</item>
         <item name="colorOnPrimary">@color/monetOnPrimary</item>
@@ -20,11 +20,22 @@
         <item name="colorOnSurface">@color/textStrong</item>
         <item name="colorOnSurfaceVariant">@color/textSecondary</item>
         <item name="colorOutlineVariant">@color/divider</item>
+        <item name="colorOutline">@color/outline</item>
+        <item name="colorSurfaceVariant">@color/surfaceMuted</item>
+        <item name="colorSurfaceContainerHighest">@color/surfaceHighest</item>
+        <item name="android:listDivider">@drawable/divider_line</item>
         <item name="android:windowBackground">@color/windowBackground</item>
         <item name="android:statusBarColor">@color/windowBackground</item>
         <item name="android:navigationBarColor">@color/windowBackground</item>
         <item name="android:windowAnimationStyle">@style/LocLabWindowAnimations</item>
-        <item name="preferenceTheme">@style/PreferenceThemeOverlay</item>
+        <!-- Android 15 默认强制全面屏；二级页面按普通标题栏布局，这里退出 -->
+        <item name="android:windowOptOutEdgeToEdgeEnforcement" tools:targetApi="35">true</item>
+        <item name="popupMenuStyle">@style/LocLabPopupMenu</item>
+        <item name="android:popupMenuStyle">@style/LocLabPopupMenu</item>
+        <item name="actionOverflowMenuStyle">@style/LocLabPopupMenu</item>
+        <item name="alertDialogTheme">@style/LocLabAlertDialog</item>
+        <item name="bottomSheetDialogTheme">@style/LocLabBottomSheetDialog</item>
+        <item name="preferenceTheme">@style/LocLabPreferenceTheme</item>
 
         <!-- Semantic skin tokens: Monet Jade / Morandi Bento -->
         <item name="loclabPrimary">@color/colorPrimary</item>
@@ -73,11 +84,22 @@
         <item name="colorOnSurface">@color/pixelTextStrong</item>
         <item name="colorOnSurfaceVariant">@color/pixelTextSecondary</item>
         <item name="colorOutlineVariant">@color/pixelDivider</item>
+        <item name="colorOutline">@color/pixelOutline</item>
+        <item name="colorSurfaceVariant">@color/pixelSurfaceMuted</item>
+        <item name="colorSurfaceContainerHighest">@color/pixelSurfaceHighest</item>
+        <item name="android:listDivider">@drawable/divider_line</item>
         <item name="android:windowBackground">?attr/colorSurfaceContainerLow</item>
         <item name="android:statusBarColor">?attr/colorSurfaceContainerLow</item>
         <item name="android:navigationBarColor">?attr/colorSurfaceContainerLow</item>
         <item name="android:windowAnimationStyle">@style/LocLabWindowAnimations</item>
-        <item name="preferenceTheme">@style/PreferenceThemeOverlay</item>
+        <!-- Android 15 默认强制全面屏；二级页面按普通标题栏布局，这里退出 -->
+        <item name="android:windowOptOutEdgeToEdgeEnforcement" tools:targetApi="35">true</item>
+        <item name="popupMenuStyle">@style/LocLabPopupMenu</item>
+        <item name="android:popupMenuStyle">@style/LocLabPopupMenu</item>
+        <item name="actionOverflowMenuStyle">@style/LocLabPopupMenu</item>
+        <item name="alertDialogTheme">@style/LocLabAlertDialog</item>
+        <item name="bottomSheetDialogTheme">@style/LocLabBottomSheetDialog</item>
+        <item name="preferenceTheme">@style/LocLabPreferenceTheme</item>
 
         <!-- Semantic skin tokens: Pixel Material 3 (Light defaults) -->
         <item name="loclabPrimary">?attr/colorPrimary</item>
@@ -137,6 +159,18 @@
         <item name="android:insetBottom">0dp</item>
         <item name="elevation">0dp</item>
     </style>
+    <!-- 聊天 / Agent 切换 -->
+    <style name="AiModeButton" parent="Widget.Material3.Button.OutlinedButton">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:minWidth">64dp</item>
+        <item name="android:minHeight">40dp</item>
+        <item name="android:insetTop">0dp</item>
+        <item name="android:insetBottom">0dp</item>
+        <item name="android:paddingStart">14dp</item>
+        <item name="android:paddingEnd">14dp</item>
+        <item name="android:textSize">13sp</item>
+    </style>
     <style name="AiSettingsLabel">
         <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">wrap_content</item>
@@ -166,7 +200,7 @@
         <item name="android:textColor">?attr/loclabTextMuted</item>
         <item name="android:textSize">12sp</item>
     </style>
-    <style name="SyncOutlinedButton" parent="Widget.MaterialComponents.Button.OutlinedButton">
+    <style name="SyncOutlinedButton" parent="LocLabOutlinedButton">
         <item name="android:layout_width">wrap_content</item>
         <item name="android:layout_height">wrap_content</item>
         <item name="android:textColor">?attr/loclabPrimary</item>
@@ -174,7 +208,7 @@
         <item name="android:textSize">13sp</item>
         <item name="cornerRadius">20dp</item>
     </style>
-    <style name="SyncTextButton" parent="Widget.MaterialComponents.Button.TextButton">
+    <style name="SyncTextButton" parent="LocLabTextButton">
         <item name="android:layout_width">wrap_content</item>
         <item name="android:layout_height">wrap_content</item>
         <item name="android:layout_marginStart">8dp</item>
@@ -261,11 +295,11 @@
         <item name="android:layout_height">wrap_content</item>
         <item name="android:layout_marginTop">2dp</item>
         <item name="android:textColor">?attr/loclabTextMuted</item>
-        <item name="android:textSize">11sp</item>
+        <item name="android:textSize">12sp</item>
         <item name="android:maxLines">1</item>
         <item name="android:ellipsize">end</item>
     </style>
-    <style name="RunToggleButton" parent="Widget.MaterialComponents.Button.OutlinedButton">
+    <style name="RunToggleButton" parent="LocLabOutlinedButton">
         <item name="android:layout_width">0dp</item>
         <item name="android:layout_height">wrap_content</item>
         <item name="android:layout_weight">1</item>
@@ -278,14 +312,166 @@
         <item name="android:paddingEnd">4dp</item>
         <item name="android:maxLines">1</item>
     </style>
-    <style name="RunActionChip" parent="Widget.MaterialComponents.Chip.Action">
+    <style name="RunActionChip" parent="Widget.Material3.Chip.Assist">
         <item name="android:layout_width">wrap_content</item>
         <item name="android:layout_height">wrap_content</item>
         <item name="chipIconTint">?attr/loclabPrimary</item>
         <item name="android:textColor">?attr/loclabTextPrimary</item>
     </style>
-    <style name="RunChip" parent="Widget.MaterialComponents.Chip.Choice">
+    <style name="RunChip" parent="Widget.Material3.Chip.Filter">
         <item name="android:layout_width">wrap_content</item>
         <item name="android:layout_height">wrap_content</item>
+        <item name="checkedIconVisible">false</item>
+    </style>
+
+    <!-- 全 App 统一的次级按钮 -->
+    <style name="LocLabOutlinedButton" parent="Widget.Material3.Button.OutlinedButton">
+        <item name="android:textColor">?attr/loclabPrimary</item>
+        <item name="android:textSize">14sp</item>
+        <item name="android:minHeight">48dp</item>
+        <item name="android:insetTop">0dp</item>
+        <item name="android:insetBottom">0dp</item>
+        <item name="strokeColor">?attr/colorOutline</item>
+    </style>
+    <style name="LocLabTextButton" parent="Widget.Material3.Button.TextButton">
+        <item name="android:textColor">?attr/loclabPrimary</item>
+        <item name="android:textSize">14sp</item>
+        <item name="android:minHeight">48dp</item>
+        <item name="android:insetTop">0dp</item>
+        <item name="android:insetBottom">0dp</item>
+    </style>
+    <style name="HomeMapButton">
+        <item name="android:layout_width">48dp</item>
+        <item name="android:layout_height">48dp</item>
+        <item name="android:background">@drawable/bg_map_button</item>
+        <item name="android:elevation">3dp</item>
+        <item name="android:defaultFocusHighlightEnabled" tools:targetApi="o">false</item>
+        <item name="android:padding">12dp</item>
+        <item name="tint">?attr/loclabTextStrong</item>
+    </style>
+    <!-- 圆形图标按钮，点击区域 48dp -->
+    <style name="LocLabIconButton">
+        <item name="android:layout_width">48dp</item>
+        <item name="android:layout_height">48dp</item>
+        <item name="android:background">?attr/selectableItemBackgroundBorderless</item>
+        <item name="android:padding">12dp</item>
+        <item name="tint">?attr/loclabTextSecondary</item>
+    </style>
+    <!-- 二级页面标题与列表分组标题 -->
+    <style name="LocLabToolbarTitle" parent="TextAppearance.Material3.TitleLarge">
+        <item name="android:textSize">20sp</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+    </style>
+    <style name="LocLabSectionLabel">
+        <item name="android:textColor">?attr/loclabTextSecondary</item>
+        <item name="android:textSize">13sp</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+    </style>
+    <!-- 空列表：图标加一句说明 -->
+    <style name="LocLabEmptyText">
+        <item name="android:gravity">center</item>
+        <item name="android:paddingStart">32dp</item>
+        <item name="android:paddingEnd">32dp</item>
+        <item name="android:drawablePadding">12dp</item>
+        <item name="android:lineSpacingMultiplier">1.15</item>
+        <item name="android:textColor">?attr/loclabTextSecondary</item>
+        <item name="android:textSize">14sp</item>
+        <item name="drawableTint">?attr/loclabPrimary</item>
+    </style>
+    <!-- 首页快捷磁贴 -->
+    <style name="HomeTile">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:clickable">true</item>
+        <item name="android:focusable">true</item>
+        <item name="cardBackgroundColor">?attr/loclabCardBg</item>
+        <item name="cardCornerRadius">?attr/loclabItemCardRadius</item>
+        <item name="cardElevation">0dp</item>
+        <item name="strokeColor">?attr/loclabDivider</item>
+        <item name="strokeWidth">1dp</item>
+    </style>
+    <style name="HomeTileBody">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:orientation">vertical</item>
+        <item name="android:padding">12dp</item>
+    </style>
+    <style name="HomeTileIcon">
+        <item name="android:layout_width">22dp</item>
+        <item name="android:layout_height">22dp</item>
+        <item name="tint">?attr/loclabTextSecondary</item>
+    </style>
+    <style name="HomeTileLabel">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginTop">8dp</item>
+        <item name="android:ellipsize">end</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:textColor">?attr/loclabTextStrong</item>
+        <item name="android:textSize">14sp</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+    </style>
+    <style name="HomeTileStatus">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:ellipsize">end</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:textColor">?attr/loclabTextMuted</item>
+        <item name="android:textSize">12sp</item>
+    </style>
+    <!-- GPS 读数 -->
+    <style name="MetricCell">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:orientation">vertical</item>
+    </style>
+    <style name="MetricLabel">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:textColor">?attr/loclabTextMuted</item>
+        <item name="android:textSize">12sp</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:ellipsize">end</item>
+    </style>
+    <style name="MetricValue">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginTop">2dp</item>
+        <item name="android:textColor">?attr/loclabTextStrong</item>
+        <item name="android:textSize">16sp</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:fontFeatureSettings">tnum</item>
+        <item name="android:textDirection">firstStrongLtr</item>
+        <item name="android:maxLines">1</item>
+    </style>
+    <!-- 设置页：开关换成 Material 3 样式，和其他页面一致 -->
+    <style name="LocLabPreferenceTheme" parent="PreferenceThemeOverlay">
+        <item name="switchPreferenceCompatStyle">@style/LocLabSwitchPreference</item>
+    </style>
+    <style name="LocLabSwitchPreference" parent="Preference.SwitchPreferenceCompat.Material">
+        <item name="android:widgetLayout">@layout/pref_switch</item>
+        <item name="widgetLayout">@layout/pref_switch</item>
+    </style>
+    <!-- 底部弹层：圆角由内容背景画，窗口透明；导航栏颜色跟随面板 -->
+    <style name="LocLabBottomSheetDialog" parent="ThemeOverlay.Material3.BottomSheetDialog">
+        <item name="bottomSheetStyle">@style/LocLabBottomSheet</item>
+        <item name="android:navigationBarColor">?attr/loclabWindowBg</item>
+        <item name="android:windowLightNavigationBar" tools:targetApi="o_mr1">@bool/light_bars</item>
+    </style>
+    <!-- 设置页的选择弹窗走 AppCompat，圆角要在这里给 -->
+    <style name="LocLabAlertDialog" parent="ThemeOverlay.Material3.Dialog.Alert">
+        <item name="android:windowBackground">@drawable/bg_alert_dialog</item>
+    </style>
+    <style name="LocLabPopupMenu" parent="Widget.Material3.PopupMenu">
+        <item name="android:popupBackground">@drawable/bg_popup_menu</item>
+        <item name="android:popupElevation">6dp</item>
+        <item name="android:dropDownHorizontalOffset">-8dp</item>
+        <item name="overlapAnchor">true</item>
+    </style>
+    <style name="LocLabBottomSheet" parent="Widget.Material3.BottomSheet.Modal">
+        <item name="backgroundTint">@android:color/transparent</item>
+        <item name="android:elevation">0dp</item>
     </style>
 </resources>

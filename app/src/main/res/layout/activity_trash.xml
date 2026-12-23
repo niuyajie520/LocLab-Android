@@ -36,19 +36,19 @@
             android:layout_width="match_parent"
             android:layout_height="match_parent"
             android:clipToPadding="false"
-            android:paddingStart="12dp"
+            android:paddingStart="16dp"
             android:paddingTop="6dp"
-            android:paddingEnd="12dp"
+            android:paddingEnd="16dp"
             android:paddingBottom="12dp" />
 
         <TextView
+            style="@style/LocLabEmptyText"
             android:id="@+id/tvEmpty"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_gravity="center"
+            app:drawableTopCompat="@drawable/ic_delete"
             android:text="@string/trash_empty"
-            android:textColor="?attr/loclabTextMuted"
-            android:textSize="14sp"
             android:visibility="gone" />
     </FrameLayout>
 </LinearLayout>

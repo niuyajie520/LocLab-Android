@@ -55,11 +55,17 @@ Clean, maintainable Android (Kotlin + Gradle) rewrite of **LocLab (`com.loclab.f
 - API key 只保存在应用私有存储里，用 AndroidKeyStore (AES-GCM) 加密，不会写进 Xposed 可读的配置。
 - AI 可以直接调用 App 功能：搜索地点、设置模拟位置，按步行/骑行/驾车走真实路网规划路线。路线卡片出现在 AI 回复下方，点「确认启动」才会开始模拟，点「不满意」可以让 AI 重新规划。
 
+- 两个模式：**聊天**能操作 LocLab 的全部功能；**Agent** 再加上外部工具（MCP）和查源码修 bug。
+- 四档权限：只看不动、每次都问、自动（有风险才问）、完全权限；大部分操作可以撤销。
+
+## 遇到 bug？让你自己的 AI 修
+看 [docs/fix-with-ai.md](docs/fix-with-ai.md)。AI 编程助手请先读 [AGENTS.md](AGENTS.md)。
+
 ## Architecture
 ```text
 app/src/main/java/com/loclab/freelocation/
 ├── LocLabApp.kt                        # App init, locale, active environment restore
-├── ai/                                 # AI chat session, OpenAI-compatible client, tools, route planning
+├── ai/                                 # AI chat session (Koog agent), OpenAI-compatible client, tools, MCP, route planning
 ├── data/
 │   ├── model/                          # Domain models (locations, routes, Wi-Fi, apps, environment snapshots)
 │   ├── parser/CoordinateParser.kt      # WGS84 lat,lng, S-Code, geo:/Google Maps URLs, GPX
@@ -89,7 +95,7 @@ xposed-stub/                            # compileOnly Xposed API stubs (not bund
 ```
 
 ## Build (macOS / Linux / Windows)
-Requirements: JDK 17 + Android SDK (`platforms/android-34`, `build-tools/34.0.0`).
+Requirements: JDK 17 + Android SDK (`platforms/android-35`).
 
 - **macOS / Linux**:
   ```bash

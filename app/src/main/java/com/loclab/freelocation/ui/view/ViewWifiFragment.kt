@@ -43,14 +43,14 @@ class ViewWifiFragment : Fragment(), MainFabHandler {
         runCatching {
             val info = wm?.connectionInfo
             if (info != null && !info.ssid.isNullOrBlank() && info.ssid != "<unknown ssid>") {
-                rows += info.ssid.trim('"') to "Connected • ${info.bssid ?: "-"} • ${info.rssi} dBm • ${info.frequency} MHz"
+                rows += info.ssid.trim('"') to "${getString(R.string.label_connected)} • ${info.bssid ?: "-"} • ${info.rssi} dBm • ${info.frequency} MHz"
             }
         }
         runCatching {
             wm?.scanResults.orEmpty()
                 .sortedByDescending { it.level }
                 .forEach { sr ->
-                    val name = sr.SSID.orEmpty().ifBlank { "(Hidden)" }
+                    val name = sr.SSID.orEmpty().ifBlank { getString(R.string.label_hidden_wifi) }
                     rows += name to "${sr.BSSID} • ${sr.level} dBm • ${sr.frequency} MHz"
                 }
         }

@@ -27,8 +27,9 @@ import kotlin.math.hypot
 
 /**
  * Global physics-based tactile press/bounce feedback for every clickable View icon, button,
- * chip, and card across `:app` screens.
+ * chip, and card across the XML/View-based `:app` screens.
  *
+ * - Skips any view hosted inside a `ComposeView` / `AndroidComposeView`.
  * - Preserves each view's original resting scale (e.g. `switchJoystick`'s `0.72f`) via a tag.
  * - Cancels gently on scroll/move so list dragging never feels sticky.
  */
@@ -84,7 +85,8 @@ object UiMotion {
                         movedPastSlop = false
                         val decor = window.decorView
                         val hit = findClickableTarget(decor, event.rawX, event.rawY)
-                        if (hit != null) {
+                        // 设置页的条目拼在同一张卡片里，单独缩放会露出缝隙
+                        if (hit != null && hit.getTag(R.id.tag_pref_card) == null) {
                             targetRef = WeakReference(hit)
                             animatePress(hit)
                         }

@@ -1,5 +1,6 @@
 package com.loclab.freelocation.ui.settings
 
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import android.Manifest
 import android.app.Activity
 import android.content.ComponentName
@@ -17,7 +18,6 @@ import android.view.View
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
@@ -165,7 +165,7 @@ class SetupGuideActivity : AppCompatActivity() {
             ) { setMode(RunMode.NOROOT) }
             else -> Step(
                 getString(R.string.setup_mode_title),
-                getString(R.string.setup_mode_desc_ok, mode.name),
+                getString(R.string.setup_mode_desc_ok, getString(if (mode == RunMode.ROOT) R.string.mode_root_title else R.string.mode_noroot_title)),
                 State.OK
             )
         }
@@ -377,7 +377,7 @@ class SetupGuideActivity : AppCompatActivity() {
     }
 
     private fun confirmReboot() {
-        AlertDialog.Builder(this)
+        MaterialAlertDialogBuilder(this)
             .setTitle(R.string.setup_reboot_title)
             .setMessage(R.string.setup_reboot_msg)
             .setNegativeButton(R.string.setup_reboot_later, null)
@@ -404,7 +404,7 @@ class SetupGuideActivity : AppCompatActivity() {
     /** 打开 LSPosed / Vector 管理器：独立 App 优先，其次寄生在 Shell 里的管理器。 */
     private fun openManager() {
         if (openXposedManager(this)) return
-        AlertDialog.Builder(this)
+        MaterialAlertDialogBuilder(this)
             .setTitle(R.string.setup_manager_not_found_title)
             .setMessage(R.string.setup_manager_not_found_msg)
             .setPositiveButton(R.string.action_confirm, null)
@@ -459,7 +459,7 @@ class SetupGuideActivity : AppCompatActivity() {
         fun warnIfSystemHookMissing(activity: Activity, onContinue: () -> Unit): Boolean {
             if (!LocLabXposedStatus.isModuleActive()) return false
             if (LocLabXposedStatus.isSystemHookActive(activity)) return false
-            AlertDialog.Builder(activity)
+            MaterialAlertDialogBuilder(activity)
                 .setTitle(R.string.setup_warn_title)
                 .setMessage(R.string.setup_warn_msg)
                 .setNegativeButton(R.string.setup_warn_continue) { _, _ -> onContinue() }

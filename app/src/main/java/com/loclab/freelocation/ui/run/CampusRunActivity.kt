@@ -1,5 +1,6 @@
 package com.loclab.freelocation.ui.run
 
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import android.Manifest
 import android.app.Activity
 import android.content.Intent
@@ -12,7 +13,6 @@ import android.view.View
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
@@ -246,7 +246,7 @@ class CampusRunActivity : AppCompatActivity() {
                 val len = runCatching { RunTrack(r.allPoints()).lapLength }.getOrNull()
                 if (len == null) r.name else "${r.name}  ·  ${len.roundToInt()} m"
             }.toTypedArray()
-            AlertDialog.Builder(this@CampusRunActivity)
+            MaterialAlertDialogBuilder(this@CampusRunActivity)
                 .setTitle(R.string.run_pick_route)
                 .setItems(labels) { _, which -> setRoute(routes[which]) }
                 .setNegativeButton(R.string.action_cancel, null)
@@ -542,7 +542,7 @@ class CampusRunActivity : AppCompatActivity() {
         b.swUseGait.setOnCheckedChangeListener { _, on -> if (!binding) update { it.copy(useGaitTemplate = on) } }
         b.btnRecordGait.setOnClickListener { recordGait.launch(Intent(this, GaitRecordActivity::class.java)) }
         b.btnDeleteGait.setOnClickListener {
-            AlertDialog.Builder(this)
+            MaterialAlertDialogBuilder(this)
                 .setMessage(R.string.run_gait_delete_confirm)
                 .setNegativeButton(R.string.action_cancel, null)
                 .setPositiveButton(R.string.action_delete) { _, _ ->
@@ -578,7 +578,7 @@ class CampusRunActivity : AppCompatActivity() {
                 return@launch
             }
             val checked = BooleanArray(all.size) { all[it].id in plan.envSnapshotIds }
-            AlertDialog.Builder(this@CampusRunActivity)
+            MaterialAlertDialogBuilder(this@CampusRunActivity)
                 .setTitle(R.string.run_pick_env)
                 .setMultiChoiceItems(all.map { it.label }.toTypedArray(), checked) { _, i, on -> checked[i] = on }
                 .setNegativeButton(R.string.action_cancel, null)
@@ -610,7 +610,7 @@ class CampusRunActivity : AppCompatActivity() {
                     .sortedBy { it.second.lowercase(Locale.ROOT) }
             }
             val labels = listOf(getString(R.string.run_restart_none_option)) + apps.map { it.second }
-            AlertDialog.Builder(this@CampusRunActivity)
+            MaterialAlertDialogBuilder(this@CampusRunActivity)
                 .setTitle(R.string.run_pick_app)
                 .setItems(labels.toTypedArray()) { _, which ->
                     update { it.copy(restartPackage = if (which == 0) "" else apps[which - 1].first) }
@@ -636,7 +636,7 @@ class CampusRunActivity : AppCompatActivity() {
         if (!hookChecked && SetupGuideActivity.warnIfSystemHookMissing(this) { startRun(hookChecked = true) }) return
         val mode = app.prefs.runMode ?: RunMode.NOROOT
         if (mode == RunMode.NOROOT && !NoRootMockEngine.isMockLocationPermitted(this)) {
-            AlertDialog.Builder(this)
+            MaterialAlertDialogBuilder(this)
                 .setTitle(R.string.dialog_mock_perm_title)
                 .setMessage(R.string.dialog_mock_perm_msg)
                 .setNegativeButton(R.string.action_cancel, null)

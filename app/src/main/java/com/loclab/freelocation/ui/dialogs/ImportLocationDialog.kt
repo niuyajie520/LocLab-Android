@@ -1,5 +1,6 @@
 package com.loclab.freelocation.ui.dialogs
 
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import android.content.Context
 import android.view.LayoutInflater
 import android.widget.Toast
@@ -25,7 +26,7 @@ object ImportLocationDialog {
             CoordSystem.BD09 -> binding.rbBd09.isChecked = true
             CoordSystem.WGS84 -> binding.rbWgs84.isChecked = true
         }
-        val dialog = AlertDialog.Builder(context)
+        val dialog = MaterialAlertDialogBuilder(context)
             .setTitle(R.string.dialog_import_title)
             .setView(binding.root)
             .setNeutralButton(R.string.action_import_from_file) { _, _ ->
@@ -70,7 +71,7 @@ object ImportLocationDialog {
             context.getString(R.string.field_altitude),
             item.altitude
         )
-        AlertDialog.Builder(context)
+        MaterialAlertDialogBuilder(context)
             .setTitle(R.string.dialog_import_confirm_title)
             .setMessage(msg)
             .setNegativeButton(R.string.action_cancel, null)

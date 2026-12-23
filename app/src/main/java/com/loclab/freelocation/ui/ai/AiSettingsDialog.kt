@@ -1,13 +1,17 @@
 package com.loclab.freelocation.ui.ai
 
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import android.os.Handler
 import android.os.Looper
 import android.text.Editable
 import android.text.TextWatcher
+import android.view.Gravity
 import android.view.View
 import android.widget.AdapterView
 import android.widget.ArrayAdapter
 import android.widget.CheckBox
+import android.widget.ImageButton
+import android.widget.LinearLayout
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
@@ -17,9 +21,15 @@ import com.loclab.freelocation.ai.AiClient
 import com.loclab.freelocation.ai.HttpStatusException
 import com.loclab.freelocation.ai.AiConfig
 import com.loclab.freelocation.ai.AiModelInfo
+import com.loclab.freelocation.ai.McpLink
+import com.loclab.freelocation.ai.McpServer
+import com.loclab.freelocation.ai.McpStore
 import com.loclab.freelocation.ai.ThinkingLevel
 import com.loclab.freelocation.databinding.DialogAiSettingsBinding
+import com.loclab.freelocation.databinding.DialogAiToolBinding
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -47,6 +57,9 @@ class AiSettingsDialog(
         var fetchedFresh: Boolean = false,
         var status: String = "",
     )
+
+    private val mcp = McpStore(activity)
+    private var servers = mcp.all()
 
     private val drafts = HashMap<String, Draft>()
     private var currentId = cfg.providerId
@@ -90,8 +103,11 @@ class AiSettingsDialog(
             }
         }
 
+        b.btnAddTool.setOnClickListener { addServer() }
+        renderServers()
+
         bindProvider()
-        AlertDialog.Builder(activity)
+        MaterialAlertDialogBuilder(activity)
             .setTitle(R.string.ai_settings)
             .setView(b.root)
             .setNegativeButton(R.string.action_cancel, null)
@@ -292,6 +308,89 @@ class AiSettingsDialog(
         }
     }
 
+    // ---------------- 外部工具（MCP） ----------------
+
+    private fun renderServers() {
+        b.llTools.removeAllViews()
+        for (s in servers) {
+            val row = LinearLayout(activity).apply { gravity = Gravity.CENTER_VERTICAL }
+            row.addView(CheckBox(activity).apply {
+                text = if (s.tools.isEmpty()) s.name else activity.getString(R.string.ai_tools_count, s.name, s.tools.size)
+                textSize = 14f
+                isChecked = s.enabled
+                setOnCheckedChangeListener { _, on -> servers = servers.map { if (it.id == s.id) it.copy(enabled = on) else it } }
+            }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            row.addView(ImageButton(activity, null, android.R.attr.borderlessButtonStyle).apply {
+                setImageResource(R.drawable.ic_delete)
+                contentDescription = activity.getString(R.string.ai_tools_remove, s.name)
+                setOnClickListener { servers = servers.filter { it.id != s.id }; renderServers() }
+            }, (48 * activity.resources.displayMetrics.density).toInt().let { LinearLayout.LayoutParams(it, it) })
+            b.llTools.addView(row)
+        }
+    }
+
+    /** 添加前先连一次，连不上也允许添加（可能只是现在没网）。 */
+    private fun addServer() {
+        val v = DialogAiToolBinding.inflate(activity.layoutInflater)
+        val dialog = MaterialAlertDialogBuilder(activity)
+            .setTitle(R.string.ai_tools_add)
+            .setView(v.root)
+            .setNegativeButton(R.string.action_cancel, null)
+            .setPositiveButton(R.string.action_add, null)
+            .create()
+        dialog.setCanceledOnTouchOutside(false) // 令牌粘贴到一半，误触外面不该丢
+        dialog.show()
+        val ok = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
+        var failed: List<McpServer>? = null
+        v.btnToolGithub.setOnClickListener {
+            v.etToolUrl.setText(McpStore.GITHUB_URL)
+            v.etToolName.setText("GitHub")
+            v.tilToolToken.helperText = activity.getString(R.string.ai_tools_github_help)
+            v.etToolToken.requestFocus()
+        }
+        fun finish(added: List<McpServer>) {
+            servers = servers + added
+            renderServers()
+            dialog.dismiss()
+        }
+        val reset = watcher {
+            failed = null
+            v.tilToolUrl.error = null
+            v.tvToolStatus.text = ""
+            ok.setText(R.string.action_add)
+        }
+        listOf(v.etToolUrl, v.etToolName, v.etToolToken).forEach { it.addTextChangedListener(reset) }
+        ok.setOnClickListener {
+            failed?.let { return@setOnClickListener finish(it) }
+            val parsed = try {
+                McpStore.parse(v.etToolUrl.text.toString(), v.etToolName.text.toString(), v.etToolToken.text.toString())
+            } catch (e: IllegalArgumentException) {
+                v.tilToolUrl.error = e.message
+                return@setOnClickListener
+            }
+            ok.isEnabled = false
+            v.tvToolStatus.setText(R.string.ai_tools_connecting)
+            val job = activity.lifecycleScope.launch {
+                var problem: String? = null
+                val ready = parsed.map { s ->
+                    try {
+                        withContext(Dispatchers.IO) { s.copy(tools = McpLink.probe(s)) }
+                    } catch (e: Exception) {
+                        if (e is CancellationException && e !is TimeoutCancellationException) throw e
+                        problem = McpLink.explain(e)
+                        s
+                    }
+                }
+                ok.isEnabled = true
+                val why = problem ?: return@launch finish(ready)
+                failed = ready
+                v.tvToolStatus.text = activity.getString(R.string.ai_tools_failed, why)
+                ok.setText(R.string.ai_tools_add_anyway)
+            }
+            dialog.setOnDismissListener { job.cancel() }
+        }
+    }
+
     // ---------------- 保存 ----------------
 
     private fun save() {
@@ -308,6 +407,7 @@ class AiSettingsDialog(
         cfg.providerId = currentId
         cfg.thinking = selectedThinking()
         cfg.webSearchEnabled = b.cbWebSearch.isChecked
+        mcp.save(servers)
         Toast.makeText(activity, R.string.ai_api_key_saved, Toast.LENGTH_SHORT).show()
         onSaved()
     }

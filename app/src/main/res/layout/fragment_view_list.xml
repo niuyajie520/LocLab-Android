@@ -12,13 +12,10 @@
         android:paddingBottom="92dp" />
 
     <TextView
+        style="@style/LocLabEmptyText"
         android:id="@+id/tvEmpty"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="center"
-        android:gravity="center"
-        android:padding="24dp"
-        android:textColor="@color/textMuted"
-        android:textSize="14sp"
         android:visibility="gone" />
 </FrameLayout>

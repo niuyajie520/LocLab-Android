@@ -1,5 +1,6 @@
 package com.loclab.freelocation.ui.dialogs
 
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import android.annotation.SuppressLint
 import android.content.Context
 import android.location.Location
@@ -8,7 +9,6 @@ import android.location.LocationManager
 import android.os.Handler
 import android.os.Looper
 import android.widget.Toast
-import androidx.appcompat.app.AlertDialog
 import com.loclab.freelocation.R
 import com.loclab.freelocation.data.model.MockLocationItem
 import com.loclab.freelocation.util.GeocoderService
@@ -30,7 +30,7 @@ object CaptureLocationDialog {
             context.getString(R.string.capture_source_network)
         )
         var picked = 0
-        AlertDialog.Builder(context)
+        MaterialAlertDialogBuilder(context)
             .setTitle(R.string.dialog_capture_title)
             .setSingleChoiceItems(sources, 0) { _, which -> picked = which }
             .setNegativeButton(R.string.action_cancel, null)

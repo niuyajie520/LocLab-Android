@@ -422,6 +422,41 @@ class LocLabDatabase(context: Context) :
             if (c.moveToFirst()) c.getInt(0) else 0
         }
 
+    // ---- 留底与还原（AI 的撤销用） ----
+
+    /** 几张表的整行内容，还原时原样放回，id 不变。 */
+    class RowBackup internal constructor(internal val rows: Map<String, List<ContentValues>>) {
+        val size: Int get() = rows.values.sumOf { it.size }
+    }
+
+    /** 留底已保存的内容；[trashedOnly] 只留回收站里的。 */
+    fun backupRows(trashedOnly: Boolean = false): RowBackup {
+        val where = if (trashedOnly) " WHERE ${LocLabSchema.COL_DELETED_AT} > 0" else ""
+        return RowBackup(LocLabSchema.SOFT_DELETE_TABLES.associateWith { table ->
+            readableDatabase.rawQuery("SELECT * FROM $table$where", null).use { c ->
+                buildList {
+                    while (c.moveToNext()) add(ContentValues().also { android.database.DatabaseUtils.cursorRowToContentValues(c, it) })
+                }
+            }
+        })
+    }
+
+    /** 把留底里现在缺的行放回去，已经在的不动。返回放回了几行。 */
+    fun putBackRows(backup: RowBackup): Int {
+        val db = writableDatabase
+        var n = 0
+        db.beginTransaction()
+        try {
+            backup.rows.forEach { (table, rows) ->
+                rows.forEach { if (db.insertWithOnConflict(table, null, it, SQLiteDatabase.CONFLICT_IGNORE) >= 0) n++ }
+            }
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+        return n
+    }
+
     // ---- Trash (soft delete) ----
 
     private fun softDelete(table: String, id: Long, nowMs: Long = System.currentTimeMillis()) {

@@ -1,5 +1,6 @@
 package com.loclab.freelocation.util
 
+import com.loclab.freelocation.R
 import android.content.Context
 import android.content.res.Configuration
 import android.graphics.Color
@@ -167,9 +168,24 @@ object MapTileSources {
         }
     }
 
-    private val DARK_DIM_FILTER: ColorMatrixColorFilter by lazy {
-        val m = ColorMatrix().apply { setScale(0.86f, 0.86f, 0.88f, 1f) }
-        ColorMatrixColorFilter(m)
+    private val DARK_MAP_FILTER: ColorMatrixColorFilter by lazy {
+        // 反色后把色相转回来：底图变深，水是蓝的、绿地还是绿的；最后压一点亮度，避免白字刺眼
+        val invert = ColorMatrix(
+            floatArrayOf(-1f, 0f, 0f, 0f, 255f, 0f, -1f, 0f, 0f, 255f, 0f, 0f, -1f, 0f, 255f, 0f, 0f, 0f, 1f, 0f)
+        )
+        val hue180 = ColorMatrix(
+            floatArrayOf(
+                -0.574f, 1.430f, 0.144f, 0f, 0f,
+                0.426f, 0.430f, 0.144f, 0f, 0f,
+                0.426f, 1.430f, -0.856f, 0f, 0f,
+                0f, 0f, 0f, 1f, 0f
+            )
+        )
+        val calm = ColorMatrix().apply { setSaturation(0.55f) }
+        val soften = ColorMatrix(
+            floatArrayOf(0.80f, 0f, 0f, 0f, 14f, 0f, 0.80f, 0f, 0f, 20f, 0f, 0f, 0.80f, 0f, 20f, 0f, 0f, 0f, 1f, 0f)
+        )
+        ColorMatrixColorFilter(invert.apply { postConcat(hue180); postConcat(calm); postConcat(soften) })
     }
 
     private fun buildCustomTileSource(template: String): ITileSource? {
@@ -249,6 +265,27 @@ object MapTileSources {
         }
     }
 
+    private class Camera(val center: IGeoPoint, val zoom: Double)
+
+    /**
+     * osmdroid 的瓦片尺寸是全局的（TileSystem 静态字段），后打开的页面换了图层就会把它改掉，
+     * 回到前一个页面时画面比例和位置都会错。离开时记住视野，回来时把尺寸和视野一起还原。
+     */
+    fun pauseMap(map: MapView, center: IGeoPoint? = null) {
+        val c = center ?: map.projection.currentCenter.let { GeoPoint(it.latitude, it.longitude) }
+        map.setTag(R.id.tag_map_camera, if (map.isLaidOut) Camera(c, map.zoomLevelDouble) else null)
+        map.onPause()
+    }
+
+    fun resumeMap(map: MapView) {
+        map.onResume()
+        map.setTilesScaledToDpi(map.isTilesScaledToDpi)
+        val cam = map.getTag(R.id.tag_map_camera) as? Camera ?: return
+        map.controller.setZoom(cam.zoom)
+        map.controller.setCenter(cam.center)
+        map.invalidate()
+    }
+
     fun configureMap(
         context: Context,
         mapView: MapView,
@@ -306,7 +343,7 @@ object MapTileSources {
         val isDark = (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
             Configuration.UI_MODE_NIGHT_YES
         val isVector = mapKey == "google_vec" || mapKey == "amap_vec" || mapKey == "osm" || mapKey == "osm_topo"
-        mapView.overlayManager.tilesOverlay.setColorFilter(if (isDark && isVector) DARK_DIM_FILTER else null)
+        mapView.overlayManager.tilesOverlay.setColorFilter(if (isDark && isVector) DARK_MAP_FILTER else null)
         mapView.invalidate()
     }
 
@@ -334,6 +371,22 @@ object MapTileSources {
         } else {
             gp.latitude to gp.longitude
         }
+    }
+
+    /** 没有目标点时的默认视野：有定位权限就用最近一次位置，否则看用户语言所在的大致区域。返回设好的中心点。 */
+    @android.annotation.SuppressLint("MissingPermission")
+    fun showDefaultRegion(context: Context, mapView: MapView): GeoPoint {
+        val lm = context.getSystemService(Context.LOCATION_SERVICE) as? android.location.LocationManager
+        val last = lm?.let { m ->
+            listOf("gps", "network", "passive").firstNotNullOfOrNull { p -> runCatching { m.getLastKnownLocation(p) }.getOrNull() }
+        }
+        if (last != null) {
+            mapView.controller.setZoom(13.0)
+            return wgs84ToMapGeoPoint(context, last.latitude, last.longitude).also { mapView.controller.setCenter(it) }
+        }
+        val chinese = context.resources.configuration.locales[0].language == "zh"
+        mapView.controller.setZoom(4.0)
+        return (if (chinese) GeoPoint(33.0, 108.0) else GeoPoint(47.0, 9.0)).also { mapView.controller.setCenter(it) }
     }
 
     fun trimMemory() {

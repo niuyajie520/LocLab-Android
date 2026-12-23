@@ -1,5 +1,7 @@
 package com.loclab.freelocation.ui.env
 
+import com.loclab.freelocation.ui.dialogs.DialogField
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Bundle
@@ -11,7 +13,6 @@ import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.appcompat.app.AlertDialog
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
@@ -143,19 +144,13 @@ class EnvironmentFragment : Fragment(), MainFabHandler {
     }.joinToString("\n")
 
     private fun askName(initial: String, onOk: (String) -> Unit) {
-        val input = EditText(requireContext()).apply {
-            inputType = InputType.TYPE_CLASS_TEXT
-            setText(initial)
-            setSelection(text.length)
-        }
-        val pad = (20 * resources.displayMetrics.density).toInt()
-        val box = FrameLayout(requireContext()).apply { setPadding(pad, pad / 2, pad, 0); addView(input) }
-        AlertDialog.Builder(requireContext())
+        val field = DialogField(requireContext(), getString(R.string.field_name), initial)
+        MaterialAlertDialogBuilder(requireContext())
             .setTitle(R.string.env_name_title)
-            .setView(box)
+            .setView(field.view)
             .setNegativeButton(R.string.action_cancel, null)
             .setPositiveButton(R.string.action_save) { _, _ ->
-                onOk(input.text?.toString()?.trim().orEmpty().ifEmpty { initial })
+                onOk(field.input.text?.toString()?.trim().orEmpty().ifEmpty { initial })
             }
             .show()
     }
@@ -187,7 +182,7 @@ class EnvironmentFragment : Fragment(), MainFabHandler {
             }
             append('\n').append(getString(R.string.env_far_hint))
         }
-        AlertDialog.Builder(requireContext())
+        MaterialAlertDialogBuilder(requireContext())
             .setTitle(s.label)
             .setMessage(msg)
             .setPositiveButton(R.string.env_apply) { _, _ -> apply(s) }
@@ -205,7 +200,7 @@ class EnvironmentFragment : Fragment(), MainFabHandler {
     }
 
     private fun confirmDelete(s: EnvironmentSnapshot) {
-        AlertDialog.Builder(requireContext())
+        MaterialAlertDialogBuilder(requireContext())
             .setMessage(getString(R.string.env_delete_confirm, s.label))
             .setNegativeButton(R.string.action_cancel, null)
             .setPositiveButton(R.string.action_delete) { _, _ ->
@@ -318,6 +313,8 @@ private class SnapshotAdapter(
         holder.binding.tvSubLabel.text = SimpleDateFormat("MM-dd HH:mm", Locale.getDefault()).format(Date(s.createdAt))
         holder.binding.tvSubValue.text = ctx.getString(R.string.env_active_counts, s.wifi.size, s.cells.size, s.bluetooth.size)
         holder.binding.root.setOnClickListener { onClick(s) }
+        // 点条目本身就会弹出操作，不需要单独的菜单按钮
+        holder.binding.btnMore.visibility = View.GONE
     }
 
     class VH(val binding: ItemHistoryCardBinding) : RecyclerView.ViewHolder(binding.root)

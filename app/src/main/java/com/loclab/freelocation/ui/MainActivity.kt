@@ -1,7 +1,13 @@
 package com.loclab.freelocation.ui
 
+import android.view.KeyEvent
+import android.view.inputmethod.EditorInfo
+import androidx.core.view.WindowInsetsControllerCompat
+import androidx.core.widget.doAfterTextChanged
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import android.content.Intent
 import android.content.res.ColorStateList
+import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Bundle
@@ -14,7 +20,6 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.core.view.GravityCompat
@@ -23,6 +28,7 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.isVisible
 import androidx.core.view.updateLayoutParams
+import androidx.core.view.updatePadding
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
 import com.google.android.material.navigation.NavigationView
@@ -37,6 +43,7 @@ import com.loclab.freelocation.ui.env.EnvironmentFragment
 import com.loclab.freelocation.ui.home.MockLocationFragment
 import com.loclab.freelocation.ui.route.MockRouteFragment
 import com.loclab.freelocation.ui.run.CampusRunActivity
+import androidx.coordinatorlayout.widget.CoordinatorLayout
 import com.loclab.freelocation.ui.settings.RootDiagnosticsActivity
 import com.loclab.freelocation.ui.settings.SettingsActivity
 import com.loclab.freelocation.ui.settings.SetupGuideActivity
@@ -65,6 +72,8 @@ class MainActivity : AppCompatActivity(), NavigationView.OnNavigationItemSelecte
     private var currentPage: Int = R.id.nav_mock_location
     private var lastFabIconRes: Int = 0
     private var appliedSkin: String = ""
+    private var statusBarTop = 0
+    private var isMockActive = false
 
     private var tvDrawerMode: TextView? = null
     private var tvDrawerStatus: TextView? = null
@@ -106,6 +115,7 @@ class MainActivity : AppCompatActivity(), NavigationView.OnNavigationItemSelecte
         bindDrawerHeader()
         SkinManager.applyPixelPolishToMain(this, binding, appliedSkin)
         applyEdgeToEdgeInsets()
+        setUpHomeSearch()
 
         binding.fabMain.setOnClickListener {
             val frag = supportFragmentManager.findFragmentById(R.id.fragmentContainer)
@@ -117,11 +127,15 @@ class MainActivity : AppCompatActivity(), NavigationView.OnNavigationItemSelecte
                 when {
                     binding.drawerLayout.isDrawerOpen(GravityCompat.START) ->
                         binding.drawerLayout.closeDrawer(GravityCompat.START)
-                    currentPage != R.id.nav_mock_location ->
-                        selectPage(R.id.nav_mock_location)
+                    currentPage != rootPage() ->
+                        selectPage(rootPage())
+                    homeFragment()?.handleBack() == true -> Unit
                     else -> {
                         isEnabled = false
                         onBackPressedDispatcher.onBackPressed()
+                        // Android 12+ 从首页返回只是退到后台，页面还在；不恢复的话，
+                        // 下次进来在别的页面按返回会直接退出，而不是回到上一层
+                        isEnabled = true
                     }
                 }
             }
@@ -135,9 +149,11 @@ class MainActivity : AppCompatActivity(), NavigationView.OnNavigationItemSelecte
 
         if (savedInstanceState == null) {
             selectPage(navFromIntent(intent) ?: R.id.nav_mock_location)
-            if (!app.prefs.setupGuideDone) SetupGuideActivity.open(this)
-            UpdateUi.maybeShowPostUpdateHint(this)
-            UpdateUi.autoCheck(this)
+            if (!openedFromAi) {
+                if (!app.prefs.setupGuideDone) SetupGuideActivity.open(this)
+                UpdateUi.maybeShowPostUpdateHint(this)
+                UpdateUi.autoCheck(this)
+            }
         } else {
             currentPage = savedInstanceState.getInt(STATE_PAGE, R.id.nav_mock_location)
             updateChrome()
@@ -169,6 +185,8 @@ class MainActivity : AppCompatActivity(), NavigationView.OnNavigationItemSelecte
 
     private fun renderStatusPills(isMockingLoc: Boolean, isMockingRoute: Boolean) {
         val isActive = isMockingLoc || isMockingRoute
+        isMockActive = isActive
+        updateStatusPillVisibility()
         val statusRes = when {
             isMockingRoute -> R.string.status_mocking_route
             isMockingLoc -> R.string.status_mocking_loc
@@ -208,6 +226,13 @@ class MainActivity : AppCompatActivity(), NavigationView.OnNavigationItemSelecte
         navFromIntent(intent)?.let { selectPage(it) }
     }
 
+    /** 从聊天页打开的一层：在它上面按返回要回到聊天，不是回到首页。 */
+    private val openedFromAi: Boolean get() = intent?.getBooleanExtra(EXTRA_FROM_AI, false) == true
+
+    /** 按返回最后停在哪一页，再按就离开。 */
+    private fun rootPage(): Int =
+        if (openedFromAi) navFromIntent(intent) ?: R.id.nav_mock_location else R.id.nav_mock_location
+
     private fun navFromIntent(intent: Intent?): Int? =
         intent?.getIntExtra(EXTRA_NAV, 0)?.takeIf { it != 0 }
 
@@ -235,23 +260,8 @@ class MainActivity : AppCompatActivity(), NavigationView.OnNavigationItemSelecte
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
         return when (item.itemId) {
             R.id.action_ai_assistant -> {
-                startActivity(Intent(this, AiChatActivity::class.java))
-                true
-            }
-            R.id.action_run_mode -> {
-                showRunModeDialog { renderDrawerMode() }
-                true
-            }
-            R.id.action_root_diag -> {
-                startActivity(Intent(this, RootDiagnosticsActivity::class.java))
-                true
-            }
-            R.id.action_setup_guide -> {
-                SetupGuideActivity.open(this)
-                true
-            }
-            R.id.action_settings -> {
-                startActivity(Intent(this, SettingsActivity::class.java))
+                // 聊天页就在下面一层，回去就行，不要越叠越多
+                if (openedFromAi) finish() else startActivity(Intent(this, AiChatActivity::class.java))
                 true
             }
             else -> super.onOptionsItemSelected(item)
@@ -276,52 +286,12 @@ class MainActivity : AppCompatActivity(), NavigationView.OnNavigationItemSelecte
                 startActivity(Intent(this, CampusRunActivity::class.java))
                 return false
             }
-            R.id.nav_ai_assistant -> {
-                startActivity(Intent(this, AiChatActivity::class.java))
-                return false
-            }
-            R.id.nav_cloud_sync -> {
-                startActivity(Intent(this, CloudSyncActivity::class.java))
-                return false
-            }
-            R.id.nav_cell_data -> {
-                startActivity(Intent(this, CellDataActivity::class.java))
-                return false
-            }
-            R.id.nav_trash -> {
-                startActivity(Intent(this, TrashActivity::class.java))
-                return false
-            }
-            R.id.nav_root_diagnostics -> {
-                startActivity(Intent(this, RootDiagnosticsActivity::class.java))
-                return false
-            }
             R.id.nav_setup_guide -> {
                 SetupGuideActivity.open(this)
                 return false
             }
             R.id.nav_settings -> {
                 startActivity(Intent(this, SettingsActivity::class.java))
-                return false
-            }
-            R.id.nav_check_update -> {
-                UpdateUi.manualCheck(this)
-                return false
-            }
-            R.id.nav_data_backup -> {
-                exportBackup()
-                return false
-            }
-            R.id.nav_share_app -> {
-                val share = Intent(Intent.ACTION_SEND).apply {
-                    type = "text/plain"
-                    putExtra(Intent.EXTRA_TEXT, "LocLab v${BuildConfig.VERSION_NAME}\n${AppUpdater.RELEASES_URL}")
-                }
-                startActivity(Intent.createChooser(share, getString(R.string.menu_share_app)))
-                return false
-            }
-            R.id.nav_about -> {
-                runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/${AppUpdater.REPO}"))) }
                 return false
             }
             else -> return false
@@ -343,7 +313,10 @@ class MainActivity : AppCompatActivity(), NavigationView.OnNavigationItemSelecte
 
     private fun selectPage(navId: Int, autoStart: Boolean = false) {
         val target = if (navId in FRAGMENT_PAGES) navId else R.id.nav_mock_location
-        val isSwitch = supportFragmentManager.findFragmentById(R.id.fragmentContainer) != null && currentPage != target
+        val showing = supportFragmentManager.findFragmentById(R.id.fragmentContainer)
+        // 已经在这一页就别重建，否则选的点、填到一半的内容都没了
+        if (showing != null && currentPage == target && !autoStart) return
+        val isSwitch = showing != null && currentPage != target
         currentPage = target
         val tx = supportFragmentManager.beginTransaction()
             .setReorderingAllowed(true)
@@ -369,7 +342,8 @@ class MainActivity : AppCompatActivity(), NavigationView.OnNavigationItemSelecte
 
     private fun updateChrome() {
         val (titleRes, fabIconRes) = when (currentPage) {
-            R.id.nav_mock_location -> R.string.app_name to R.drawable.ic_add
+            // 首页的「添加」在底部面板里，不再放悬浮按钮
+            R.id.nav_mock_location -> R.string.app_name to 0
             R.id.nav_mock_route -> R.string.menu_mock_route to R.drawable.ic_add
             R.id.nav_mock_wifi -> R.string.menu_mock_wifi to R.drawable.ic_add
             R.id.nav_environment -> R.string.menu_environment to R.drawable.ic_add
@@ -391,6 +365,7 @@ class MainActivity : AppCompatActivity(), NavigationView.OnNavigationItemSelecte
                 .setDuration(200L)
                 .start()
         }
+        applyHeaderStyle(currentPage == R.id.nav_mock_location)
         binding.fabMain.isVisible = fabIconRes != 0
         if (fabIconRes != 0 && fabIconRes != lastFabIconRes) {
             val firstBind = lastFabIconRes == 0
@@ -412,25 +387,109 @@ class MainActivity : AppCompatActivity(), NavigationView.OnNavigationItemSelecte
         SkinManager.styleToolbar(binding.toolbar)
     }
 
+    /** 首页：顶栏是浮在地图上的搜索栏；其他页面：普通标题栏，内容从它下面开始。 */
+    private fun applyHeaderStyle(home: Boolean) {
+        val density = resources.displayMetrics.density
+        val gap = if (home) (HOME_BAR_MARGIN_DP * density).toInt() else 0
+        binding.toolbar.updateLayoutParams<ViewGroup.MarginLayoutParams> {
+            height = ((if (home) HOME_BAR_HEIGHT_DP else TOOLBAR_HEIGHT_DP) * density).toInt()
+            marginStart = gap
+            marginEnd = gap
+            topMargin = gap / 2
+            bottomMargin = gap / 2
+        }
+        if (home) {
+            binding.toolbar.setBackgroundResource(R.drawable.bg_floating_bar)
+            binding.headerContainer.setBackgroundResource(R.drawable.bg_home_scrim)
+        } else {
+            binding.toolbar.background = null
+            binding.headerContainer.setBackgroundColor(
+                SkinManager.resolveColor(this, R.attr.loclabHeaderBg, R.color.windowBackground)
+            )
+        }
+        binding.toolbar.elevation = if (home) 3f * density else 0f
+        binding.tvHeaderTitle.apply {
+            isVisible = !home
+            textSize = 20f
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            setTextColor(SkinManager.resolveColor(context, R.attr.loclabHeaderText, R.color.textStrong))
+        }
+        binding.etHomeSearch.isVisible = home
+        if (!home) {
+            stopHomeSearchInput()
+            clearHomeSearch()
+        }
+        updateStatusPillVisibility()
+        applyContentInset()
+    }
+
+    /** 二级页面空闲时不显示「空闲」，把位置留给标题。 */
+    private fun updateStatusPillVisibility() {
+        val home = currentPage == R.id.nav_mock_location
+        val searching = home && (binding.etHomeSearch.isFocused || binding.etHomeSearch.text.isNotEmpty())
+        binding.pillGlobalStatus.isVisible = !searching && (isMockActive || home)
+        binding.btnClearHomeSearch.isVisible = searching
+    }
+
+    // ---------- 首页搜索栏 ----------
+
+    private fun homeFragment(): MockLocationFragment? =
+        supportFragmentManager.findFragmentById(R.id.fragmentContainer) as? MockLocationFragment
+
+    private fun setUpHomeSearch() {
+        val input = binding.etHomeSearch
+        input.setOnFocusChangeListener { _, _ -> updateStatusPillVisibility() }
+        input.doAfterTextChanged { updateStatusPillVisibility() }
+        input.setOnEditorActionListener { _, actionId, event ->
+            // 实体键盘和部分输入法只发回车，不带 IME_ACTION_SEARCH
+            val enter = event?.keyCode == KeyEvent.KEYCODE_ENTER && event.action == KeyEvent.ACTION_DOWN
+            if (actionId == EditorInfo.IME_ACTION_SEARCH || enter) {
+                stopHomeSearchInput()
+                homeFragment()?.search(input.text.toString())
+                true
+            } else false
+        }
+        binding.btnClearHomeSearch.setOnClickListener {
+            stopHomeSearchInput()
+            clearHomeSearch()
+            homeFragment()?.onSearchCleared()
+        }
+    }
+
+    /** 收起键盘；本来就没在输入时返回 false。 */
+    fun stopHomeSearchInput(): Boolean {
+        val input = binding.etHomeSearch
+        if (!input.isFocused) return false
+        WindowInsetsControllerCompat(window, input).hide(WindowInsetsCompat.Type.ime())
+        binding.headerContainer.requestFocus()
+        return true
+    }
+
+    fun clearHomeSearch() {
+        if (binding.etHomeSearch.text.isNotEmpty()) binding.etHomeSearch.setText("")
+    }
+
+    private fun applyContentInset() {
+        val home = currentPage == R.id.nav_mock_location
+        val barHeight = (TOOLBAR_HEIGHT_DP * resources.displayMetrics.density).toInt()
+        binding.fragmentContainer.updatePadding(top = if (home) 0 else statusBarTop + barHeight)
+    }
+
     private fun applyEdgeToEdgeInsets() {
         val baseFabBottom = (binding.fabMain.layoutParams as? ViewGroup.MarginLayoutParams)?.bottomMargin ?: 0
-        val headerView = binding.navigationView.getHeaderView(0)
-        val baseDrawerHeaderTop = headerView?.paddingTop ?: 0
 
         ViewCompat.setOnApplyWindowInsetsListener(binding.rootLayout) { v, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
             v.setPadding(bars.left, 0, bars.right, 0)
             binding.headerContainer.setPadding(0, bars.top, 0, 0)
-            binding.fragmentContainer.setPadding(0, 0, 0, bars.bottom)
+            statusBarTop = bars.top
+            binding.fragmentContainer.updatePadding(bottom = bars.bottom)
+            applyContentInset()
             binding.fabMain.updateLayoutParams<ViewGroup.MarginLayoutParams> {
                 bottomMargin = baseFabBottom + bars.bottom
             }
-            headerView?.setPadding(
-                headerView.paddingLeft,
-                baseDrawerHeaderTop + bars.top,
-                headerView.paddingRight,
-                headerView.paddingBottom
-            )
+            // 内边距加在抽屉本身：列表滚动时到状态栏下沿就截住，不会和时间、图标叠在一起
+            binding.navigationView.updatePadding(top = bars.top)
             insets
         }
         ViewCompat.requestApplyInsets(binding.rootLayout)
@@ -441,14 +500,14 @@ class MainActivity : AppCompatActivity(), NavigationView.OnNavigationItemSelecte
         if (app.prefs.runMode == RunMode.ROOT) dialogBinding.rbRoot.isChecked = true
         else dialogBinding.rbNoRoot.isChecked = true
 
-        AlertDialog.Builder(this)
+        MaterialAlertDialogBuilder(this)
             .setTitle(R.string.dialog_run_mode_title)
             .setView(dialogBinding.root)
             .setNegativeButton(R.string.action_cancel, null)
             .setPositiveButton(R.string.action_confirm) { _, _ ->
                 val mode = if (dialogBinding.rbRoot.isChecked) RunMode.ROOT else RunMode.NOROOT
                 app.controller.setRunMode(mode)
-                Toast.makeText(this, getString(R.string.msg_mode_switched, mode.name), Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, getString(R.string.msg_mode_switched, getString(if (mode == RunMode.ROOT) R.string.mode_root_title else R.string.mode_noroot_title)), Toast.LENGTH_SHORT).show()
                 onSelected?.invoke(mode)
             }
             .show()
@@ -456,7 +515,11 @@ class MainActivity : AppCompatActivity(), NavigationView.OnNavigationItemSelecte
 
     companion object {
         private const val STATE_PAGE = "page_id"
+        private const val HOME_BAR_MARGIN_DP = 16
+        private const val HOME_BAR_HEIGHT_DP = 56
+        private const val TOOLBAR_HEIGHT_DP = 64 // 和二级页面的 actionBarSize 一致
         const val EXTRA_NAV = "nav"
+        const val EXTRA_FROM_AI = "from_ai"
         private val FRAGMENT_PAGES = setOf(
             R.id.nav_mock_location,
             R.id.nav_mock_route,

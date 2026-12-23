@@ -151,11 +151,11 @@ class EditLocationActivity : AppCompatActivity() {
             recreate()
             return
         }
-        binding.mapViewEdit.onResume()
+        MapTileSources.resumeMap(binding.mapViewEdit)
     }
 
     override fun onPause() {
-        binding.mapViewEdit.onPause()
+        MapTileSources.pauseMap(binding.mapViewEdit)
         super.onPause()
     }
 

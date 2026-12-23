@@ -13,8 +13,8 @@ android {
         applicationId = "com.loclab.freelocation"
         minSdk = 24
         targetSdk = 35
-        versionCode = 20004
-        versionName = "2.0.0-beta.4"
+        versionCode = 20005
+        versionName = "2.0.0-beta.5"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -60,10 +60,6 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
-    kotlinOptions {
-        jvmTarget = "17"
-    }
-
     buildFeatures {
         viewBinding = true
         buildConfig = true
@@ -74,6 +70,25 @@ android {
             excludes += setOf("/META-INF/{AL2.0,LGPL2.1}")
         }
     }
+}
+
+tasks.withType<Test>().configureEach {
+    maxParallelForks = (Runtime.getRuntime().availableProcessors() / 2).coerceIn(1, 4)
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
+    }
+}
+
+// Koog 按 info 级把工具参数（可能有 API Key、密码）写进日志，slf4j-simple 会把它打到 logcat，绝不能带上。
+// Jackson 用了 MethodHandle，要 API 26；我们支持到 24，JSON 一律走 kotlinx-serialization。
+configurations.configureEach {
+    exclude(group = "org.slf4j", module = "slf4j-simple")
+    exclude(group = "ai.koog", module = "serialization-jackson")
+    exclude(group = "com.fasterxml.jackson.core")
+    exclude(group = "com.fasterxml.jackson.module")
 }
 
 dependencies {
@@ -88,15 +103,21 @@ dependencies {
     implementation("androidx.preference:preference-ktx:1.2.1")
     implementation("androidx.documentfile:documentfile:1.0.1")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.6")
-    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
     implementation("org.osmdroid:osmdroid-android:6.1.20")
-    implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    implementation("com.squareup.okhttp3:okhttp:5.2.1")
+    // AI 助手：Koog 跑 Agent 循环和工具，MCP SDK 连外部工具（版本跟着 Koog 用的走，别单独升）
+    implementation("ai.koog:agents-core:1.4.0")
+    implementation("io.modelcontextprotocol:kotlin-sdk-client:0.11.1")
+    implementation("io.ktor:ktor-client-okhttp:3.3.3")
     implementation("androidx.profileinstaller:profileinstaller:1.4.1")
     compileOnly(project(":xposed-stub"))
 
     testImplementation("junit:junit:4.13.2")
     // Android 的 org.json 在本地 JVM 单测里是空桩，测 JSON 解析需要真实实现
     testImplementation("org.json:json:20240303")
+    // 版本跟着 ktor-client-okhttp 带进来的 OkHttp 走
+    testImplementation("com.squareup.okhttp3:mockwebserver3:5.2.1")
     // 用真 SQLite 跑一遍 1.x → 2.0 的数据库迁移（只在单测里用，不进 APK）
     testImplementation("org.xerial:sqlite-jdbc:3.46.1.3")
 }

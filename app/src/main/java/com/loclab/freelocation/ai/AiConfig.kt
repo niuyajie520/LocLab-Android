@@ -58,6 +58,16 @@ class AiConfig(context: Context) {
         get() = sp.getBoolean(KEY_WEB_SEARCH, true)
         set(value) = sp.edit().putBoolean(KEY_WEB_SEARCH, value).apply()
 
+    /** 聊天还是 Agent。只有界面会写它，没有工具能改。 */
+    var mode: AiMode
+        get() = AiMode.fromId(sp.getString(KEY_MODE, null))
+        set(value) = sp.edit().putString(KEY_MODE, value.id).apply()
+
+    /** 权限模式。只有界面会写它，没有工具能改。 */
+    var permissionMode: PermissionMode
+        get() = PermissionMode.fromId(sp.getString(KEY_PERMISSION, null))
+        set(value) = sp.edit().putString(KEY_PERMISSION, value.id).apply()
+
     // ---------------- 按服务商读写 ----------------
 
     fun baseUrlOf(id: String): String {
@@ -195,10 +205,12 @@ class AiConfig(context: Context) {
         private const val KEY_PROVIDER = "ai_provider"
         private const val KEY_THINKING = "ai_thinking"
         private const val KEY_WEB_SEARCH = "ai_web_search"
+        private const val KEY_MODE = "ai_mode"
+        private const val KEY_PERMISSION = "ai_permission_mode"
         private const val LEGACY_BASE_URL = "ai_base_url"
         private const val LEGACY_MODEL = "ai_model"
         private const val LEGACY_API_KEY_ENC = "ai_api_key_enc"
-        private const val KEY_ALIAS = "loclab_ai_key"
+        const val KEY_ALIAS = "loclab_ai_key"
     }
 }
 

@@ -24,12 +24,10 @@
             android:padding="16dp">
 
             <TextView
+                style="@style/LocLabSectionLabel"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="@string/label_target_wifi"
-                android:textColor="?attr/loclabPrimary"
-                android:textSize="13sp"
-                android:textStyle="bold" />
+                android:text="@string/label_target_wifi" />
 
             <TextView
                 android:id="@+id/tvWifiTitle"
@@ -37,7 +35,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
-                android:text="@string/hint_no_target_selected"
+                android:text="@string/hint_no_wifi_selected"
                 android:textColor="?attr/loclabTextPrimary"
                 android:textSize="16sp"
                 android:textStyle="bold" />
@@ -47,10 +45,10 @@
                 android:textDirection="firstStrongLtr"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:textColor="?attr/loclabPrimary"
-                android:textSize="13sp"
-                android:textStyle="bold" />
+                android:layout_marginTop="2dp"
+                android:fontFeatureSettings="tnum"
+                android:textColor="?attr/loclabTextSecondary"
+                android:textSize="13sp" />
 
             <TextView
                 android:id="@+id/tvWifiNotice"
@@ -66,7 +64,7 @@
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnWifiStartStop"
                 style="@style/TealPillButton"
-                android:layout_width="wrap_content"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="12dp"
                 android:text="@string/action_start_mock" />
@@ -74,14 +72,23 @@
     </com.google.android.material.card.MaterialCardView>
 
     <TextView
+                style="@style/LocLabSectionLabel"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_marginStart="16dp"
-        android:layout_marginTop="14dp"
+        android:layout_marginStart="20dp"
+        android:layout_marginTop="18dp"
         android:layout_marginBottom="4dp"
-        android:text="@string/label_history_wifi"
-        android:textColor="?attr/loclabTextMuted"
-        android:textSize="14sp" />
+        android:text="@string/label_history_wifi" />
+
+    <TextView
+        android:id="@+id/tvEmptyWifi"
+        style="@style/LocLabEmptyText"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="28dp"
+        android:text="@string/hint_empty_wifi"
+        android:visibility="gone"
+        app:drawableTopCompat="@drawable/ic_wifi" />
 
     <androidx.recyclerview.widget.RecyclerView
         android:id="@+id/recyclerWifis"

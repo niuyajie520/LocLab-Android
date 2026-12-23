@@ -25,45 +25,105 @@
             android:padding="16dp">
 
             <TextView
+                style="@style/LocLabSectionLabel"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="@string/label_current_gps"
-                android:textColor="?attr/loclabPrimary"
-                android:textSize="14sp"
-                android:textStyle="bold" />
+                android:text="@string/label_current_gps" />
 
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="10dp"
+                android:layout_marginTop="12dp"
+                android:baselineAligned="false"
                 android:orientation="horizontal">
-                <TextView android:layout_width="96dp" android:layout_height="wrap_content" android:text="@string/field_latitude" android:textColor="?attr/loclabTextPrimary" android:textSize="13sp" android:textStyle="bold" />
-                <TextView android:id="@+id/tvLat" android:textDirection="firstStrongLtr" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="-" android:textColor="?attr/loclabPrimary" android:textSize="13sp" android:textStyle="bold" />
+
+                <LinearLayout style="@style/MetricCell">
+
+                    <TextView
+                        style="@style/MetricLabel"
+                        android:text="@string/field_latitude" />
+
+                    <TextView
+                        android:id="@+id/tvLat"
+                        style="@style/MetricValue"
+                        android:text="–" />
+                </LinearLayout>
+
+                <LinearLayout
+                    style="@style/MetricCell"
+                    android:layout_marginStart="8dp">
+
+                    <TextView
+                        style="@style/MetricLabel"
+                        android:text="@string/field_longitude" />
+
+                    <TextView
+                        android:id="@+id/tvLng"
+                        style="@style/MetricValue"
+                        android:text="–" />
+                </LinearLayout>
             </LinearLayout>
 
-            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="5dp" android:orientation="horizontal">
-                <TextView android:layout_width="96dp" android:layout_height="wrap_content" android:text="@string/field_longitude" android:textColor="?attr/loclabTextPrimary" android:textSize="13sp" android:textStyle="bold" />
-                <TextView android:id="@+id/tvLng" android:textDirection="firstStrongLtr" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="-" android:textColor="?attr/loclabPrimary" android:textSize="13sp" android:textStyle="bold" />
-            </LinearLayout>
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="14dp"
+                android:baselineAligned="false"
+                android:orientation="horizontal">
 
-            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="5dp" android:orientation="horizontal">
-                <TextView android:layout_width="96dp" android:layout_height="wrap_content" android:text="@string/field_altitude" android:textColor="?attr/loclabTextPrimary" android:textSize="13sp" android:textStyle="bold" />
-                <TextView android:id="@+id/tvAlt" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="-" android:textColor="?attr/loclabPrimary" android:textSize="13sp" android:textStyle="bold" />
-            </LinearLayout>
+                <LinearLayout style="@style/MetricCell">
 
-            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="5dp" android:orientation="horizontal">
-                <TextView android:layout_width="96dp" android:layout_height="wrap_content" android:text="@string/label_accuracy" android:textColor="?attr/loclabTextPrimary" android:textSize="13sp" android:textStyle="bold" />
-                <TextView android:id="@+id/tvAcc" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="-" android:textColor="?attr/loclabPrimary" android:textSize="13sp" android:textStyle="bold" />
-            </LinearLayout>
+                    <TextView
+                        style="@style/MetricLabel"
+                        android:text="@string/field_altitude" />
 
-            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="5dp" android:orientation="horizontal">
-                <TextView android:layout_width="96dp" android:layout_height="wrap_content" android:text="@string/label_speed" android:textColor="?attr/loclabTextPrimary" android:textSize="13sp" android:textStyle="bold" />
-                <TextView android:id="@+id/tvSpeed" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="-" android:textColor="?attr/loclabPrimary" android:textSize="13sp" android:textStyle="bold" />
-            </LinearLayout>
+                    <TextView
+                        android:id="@+id/tvAlt"
+                        style="@style/MetricValue"
+                        android:text="–" />
+                </LinearLayout>
 
-            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="5dp" android:orientation="horizontal">
-                <TextView android:layout_width="96dp" android:layout_height="wrap_content" android:text="@string/label_bearing" android:textColor="?attr/loclabTextPrimary" android:textSize="13sp" android:textStyle="bold" />
-                <TextView android:id="@+id/tvBearing" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="-" android:textColor="?attr/loclabPrimary" android:textSize="13sp" android:textStyle="bold" />
+                <LinearLayout
+                    style="@style/MetricCell"
+                    android:layout_marginStart="8dp">
+
+                    <TextView
+                        style="@style/MetricLabel"
+                        android:text="@string/label_accuracy" />
+
+                    <TextView
+                        android:id="@+id/tvAcc"
+                        style="@style/MetricValue"
+                        android:text="–" />
+                </LinearLayout>
+
+                <LinearLayout
+                    style="@style/MetricCell"
+                    android:layout_marginStart="8dp">
+
+                    <TextView
+                        style="@style/MetricLabel"
+                        android:text="@string/label_speed" />
+
+                    <TextView
+                        android:id="@+id/tvSpeed"
+                        style="@style/MetricValue"
+                        android:text="–" />
+                </LinearLayout>
+
+                <LinearLayout
+                    style="@style/MetricCell"
+                    android:layout_marginStart="8dp">
+
+                    <TextView
+                        style="@style/MetricLabel"
+                        android:text="@string/label_bearing" />
+
+                    <TextView
+                        android:id="@+id/tvBearing"
+                        style="@style/MetricValue"
+                        android:text="–" />
+                </LinearLayout>
             </LinearLayout>
         </LinearLayout>
     </com.google.android.material.card.MaterialCardView>

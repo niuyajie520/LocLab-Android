@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <style name="Theme.LocLab.Pixel" parent="Theme.Material3.DayNight.NoActionBar">
         <item name="colorPrimary">@color/pixelPrimary</item>
         <item name="colorOnPrimary">@color/pixelOnPrimary</item>
@@ -17,11 +17,22 @@
         <item name="colorOnSurface">@color/pixelTextStrong</item>
         <item name="colorOnSurfaceVariant">@color/pixelTextSecondary</item>
         <item name="colorOutlineVariant">@color/pixelDivider</item>
+        <item name="colorOutline">@color/pixelOutline</item>
+        <item name="colorSurfaceVariant">@color/pixelSurfaceMuted</item>
+        <item name="colorSurfaceContainerHighest">@color/pixelSurfaceHighest</item>
+        <item name="android:listDivider">@drawable/divider_line</item>
         <item name="android:windowBackground">?attr/colorSurface</item>
         <item name="android:statusBarColor">?attr/colorSurface</item>
         <item name="android:navigationBarColor">?attr/colorSurface</item>
         <item name="android:windowAnimationStyle">@style/LocLabWindowAnimations</item>
-        <item name="preferenceTheme">@style/PreferenceThemeOverlay</item>
+        <!-- Android 15 默认强制全面屏；二级页面按普通标题栏布局，这里退出 -->
+        <item name="android:windowOptOutEdgeToEdgeEnforcement" tools:targetApi="35">true</item>
+        <item name="popupMenuStyle">@style/LocLabPopupMenu</item>
+        <item name="android:popupMenuStyle">@style/LocLabPopupMenu</item>
+        <item name="actionOverflowMenuStyle">@style/LocLabPopupMenu</item>
+        <item name="alertDialogTheme">@style/LocLabAlertDialog</item>
+        <item name="bottomSheetDialogTheme">@style/LocLabBottomSheetDialog</item>
+        <item name="preferenceTheme">@style/LocLabPreferenceTheme</item>
 
         <!-- Semantic skin tokens: Pixel Material 3 (Dark contrast overrides) -->
         <item name="loclabPrimary">?attr/colorPrimary</item>

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 首页状态栏底下的渐变，保证时间和电量在地图上看得清 -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <gradient
+        android:angle="270"
+        android:centerColor="@color/homeScrimMid"
+        android:centerY="0.35"
+        android:endColor="@color/homeScrimEnd"
+        android:startColor="@color/homeScrimStart" />
+</shape>

@@ -25,7 +25,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:padding="12dp">
+            android:padding="16dp">
 
             <TextView
                 android:layout_width="match_parent"
@@ -92,6 +92,7 @@
                             app:constraint_referenced_ids="btnSafFolder,btnSafNewFile,btnSafOpenFile"
                             app:flow_horizontalBias="0"
                             app:flow_horizontalGap="8dp"
+                            app:flow_verticalGap="8dp"
                             app:flow_horizontalStyle="packed"
                             app:flow_wrapMode="chain"
                             app:layout_constraintEnd_toEndOf="parent"

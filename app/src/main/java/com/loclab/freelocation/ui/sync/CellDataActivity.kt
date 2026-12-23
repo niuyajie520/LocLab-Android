@@ -1,10 +1,10 @@
 package com.loclab.freelocation.ui.sync
 
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import android.os.Bundle
 import android.view.View
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
 import com.loclab.freelocation.LocLabApp
@@ -46,7 +46,7 @@ class CellDataActivity : AppCompatActivity() {
             pickCsv.launch(arrayOf("text/csv", "text/comma-separated-values", "application/gzip", "application/x-gzip", "application/octet-stream", "*/*"))
         }
         b.btnClear.setOnClickListener {
-            AlertDialog.Builder(this)
+            MaterialAlertDialogBuilder(this)
                 .setMessage(R.string.cell_clear_confirm)
                 .setNegativeButton(R.string.action_cancel, null)
                 .setPositiveButton(R.string.cell_clear) { _, _ -> CellDataImporter.clear(this) { renderOffline() } }

@@ -24,12 +24,10 @@
             android:padding="16dp">
 
             <TextView
+                style="@style/LocLabSectionLabel"
                 android:id="@+id/tvTargetedCount"
                 android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:textColor="?attr/loclabPrimary"
-                android:textSize="14sp"
-                android:textStyle="bold" />
+                android:layout_height="wrap_content" />
 
             <TextView
                 android:id="@+id/tvTargetedNotice"
@@ -44,7 +42,7 @@
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnClearTargeted"
-                style="@style/Widget.MaterialComponents.Button.TextButton"
+                style="@style/LocLabTextButton"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="6dp"
@@ -60,6 +58,7 @@
         android:layout_weight="1">
 
         <androidx.recyclerview.widget.RecyclerView
+        android:defaultFocusHighlightEnabled="false"
             android:id="@+id/recyclerTargeted"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
@@ -67,15 +66,12 @@
             android:paddingBottom="92dp" />
 
         <TextView
+            style="@style/LocLabEmptyText"
             android:id="@+id/tvEmptyTargeted"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_gravity="center"
-            android:gravity="center"
-            android:paddingStart="32dp"
-            android:paddingEnd="32dp"
-            android:text="@string/hint_empty_targeted"
-            android:textColor="@color/textMuted"
-            android:textSize="13sp" />
+            app:drawableTopCompat="@drawable/ic_target"
+            android:text="@string/hint_empty_targeted" />
     </FrameLayout>
 </LinearLayout>

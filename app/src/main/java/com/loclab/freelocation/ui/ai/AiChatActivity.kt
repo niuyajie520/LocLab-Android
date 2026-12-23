@@ -1,9 +1,16 @@
 package com.loclab.freelocation.ui.ai
 
+import com.google.android.material.radiobutton.MaterialRadioButton
+import android.widget.ScrollView
+import android.widget.RadioGroup
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import android.content.Context
 import android.content.Intent
+import android.content.res.ColorStateList
 import android.graphics.Typeface
+import android.net.Uri
 import android.os.Bundle
+import android.provider.Settings
 import android.text.SpannableStringBuilder
 import android.text.Spanned
 import android.text.format.DateUtils
@@ -21,7 +28,7 @@ import android.widget.FrameLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
-import androidx.appcompat.app.AlertDialog
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.core.view.GravityCompat
@@ -38,12 +45,18 @@ import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
+import com.google.android.material.button.MaterialButton
 import com.google.android.material.chip.Chip
+import com.loclab.freelocation.ui.dialogs.DialogField
 import com.loclab.freelocation.LocLabApp
 import com.loclab.freelocation.R
 import com.loclab.freelocation.ai.AiChatSession
 import com.loclab.freelocation.ai.AiConfig
-import com.loclab.freelocation.ai.AiToolHost
+import com.loclab.freelocation.ai.AiChatHost
+import com.loclab.freelocation.ai.AiMemory
+import com.loclab.freelocation.ai.AiMode
+import com.loclab.freelocation.ai.AskReply
+import com.loclab.freelocation.ai.PermissionMode
 import com.loclab.freelocation.ai.ChatCommand
 import com.loclab.freelocation.ai.ChatCommands
 import com.loclab.freelocation.ai.ChatItem
@@ -52,19 +65,27 @@ import com.loclab.freelocation.ai.MapFocus
 import com.loclab.freelocation.ai.RoutePlan
 import com.loclab.freelocation.data.model.MockRouteItem
 import com.loclab.freelocation.databinding.ActivityAiChatBinding
-import com.loclab.freelocation.databinding.DialogAuthConfirmBinding
+import com.loclab.freelocation.databinding.ItemChatAskBinding
 import com.loclab.freelocation.databinding.ItemChatMessageBinding
+import com.loclab.freelocation.databinding.ItemChatToolBinding
 import com.loclab.freelocation.databinding.ItemChatRouteBinding
 import com.loclab.freelocation.databinding.ItemConversationBinding
 import com.loclab.freelocation.ui.MainActivity
 import com.loclab.freelocation.ui.SkinManager
 import com.loclab.freelocation.ui.route.EditRouteActivity
+import com.loclab.freelocation.ui.run.CampusRunActivity
+import com.loclab.freelocation.ui.run.GaitRecordActivity
+import com.loclab.freelocation.ui.settings.RootDiagnosticsActivity
+import com.loclab.freelocation.ui.settings.SettingsActivity
+import com.loclab.freelocation.ui.settings.SetupGuideActivity
+import com.loclab.freelocation.ui.sync.CellDataActivity
+import com.loclab.freelocation.ui.sync.CloudSyncActivity
+import com.loclab.freelocation.ui.sync.TrashActivity
 import com.loclab.freelocation.util.AppDispatchers
 import com.loclab.freelocation.util.MapTileSources
-import kotlinx.coroutines.CancellableContinuation
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import org.osmdroid.util.BoundingBox
 import org.osmdroid.util.GeoPoint
@@ -73,19 +94,20 @@ import org.osmdroid.views.overlay.Marker
 import org.osmdroid.views.overlay.Overlay
 import org.osmdroid.views.overlay.Polyline
 import java.util.Locale
-import kotlin.coroutines.resume
 
 /**
  * AI 助手：左边是对话，右侧抽屉是历史对话，顶部是可收起的地图面板。
  * plan_route 的结果显示成路线卡片（确认启动 / 不满意 / 地图 / 编辑），点地图就画到顶部地图里。
  */
-class AiChatActivity : AppCompatActivity(), AiToolHost {
+class AiChatActivity : AppCompatActivity(), AiChatHost {
 
     private lateinit var binding: ActivityAiChatBinding
     private var appliedSkin: String = ""
     private val adapter = ChatAdapter()
     private val convAdapter = ConversationAdapter()
     private var busy = false
+    private var waiting = false
+    private var lastItemId = 0L
     private var imeVisible = false
     private var focus: MapFocus? = null
     private val mapOverlays = mutableListOf<Overlay>()
@@ -129,9 +151,18 @@ class AiChatActivity : AppCompatActivity(), AiToolHost {
             binding.etInput.requestFocus()
         }
         binding.btnSend.setOnClickListener { send() }
+        binding.btnPermission.setOnClickListener { showPermissionPicker() }
+        renderPermission()
+        binding.modeGroup.check(if (AiConfig(this).mode == AiMode.CHAT) R.id.btnModeChat else R.id.btnModeAgent)
+        binding.modeGroup.addOnButtonCheckedListener { _, id, checked ->
+            if (checked) {
+                AiConfig(this).mode = if (id == R.id.btnModeChat) AiMode.CHAT else AiMode.AGENT
+                renderMode()
+            }
+        }
         binding.etInput.doAfterTextChanged { showCommandSuggestions(it?.toString().orEmpty()) }
         binding.tvEmpty.setOnClickListener { if (!AiConfig(this).isConfigured) showSettingsDialog() }
-        buildChips()
+        renderMode()
         setupMap()
         applyInsets()
         refreshHeader()
@@ -148,9 +179,8 @@ class AiChatActivity : AppCompatActivity(), AiToolHost {
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 launch {
-                    AiChatSession.items.combine(AiChatSession.busy) { a, b -> a to b }.collect { (items, isBusy) ->
-                        render(items, isBusy)
-                    }
+                    combine(AiChatSession.items, AiChatSession.busy, AiChatSession.waiting) { a, b, c -> Triple(a, b, c) }
+                        .collect { (items, isBusy, isWaiting) -> render(items, isBusy, isWaiting) }
                 }
                 launch {
                     AiChatSession.title.collect { t ->
@@ -208,12 +238,27 @@ class AiChatActivity : AppCompatActivity(), AiToolHost {
     private fun refreshHeader() {
         val cfg = AiConfig(this)
         binding.toolbar.subtitle = if (cfg.isConfigured) "${cfg.provider.name} · ${cfg.model}" else null
-        if (cfg.isConfigured) binding.tvEmpty.setText(R.string.ai_empty_sub) else binding.tvEmpty.setText(R.string.ai_not_configured_tap)
+        binding.tvEmpty.setText(
+            when {
+                !cfg.isConfigured -> R.string.ai_not_configured_tap
+                cfg.mode == AiMode.AGENT -> R.string.ai_empty_sub_agent
+                else -> R.string.ai_empty_sub
+            }
+        )
         binding.chips.isVisible = cfg.isConfigured
     }
 
-    private fun buildChips() {
-        val ids = intArrayOf(R.string.ai_suggest_where, R.string.ai_suggest_route, R.string.ai_suggest_set, R.string.ai_suggest_diag)
+    /** 聊天 / Agent 两个模式的界面差别：空白页的说明和建议。 */
+    private fun renderMode() {
+        val agent = AiConfig(this).mode == AiMode.AGENT
+        binding.tvEmptyTitle.setText(if (agent) R.string.ai_empty_title_agent else R.string.ai_empty_title)
+        refreshHeader()
+        buildChips(agent)
+    }
+
+    private fun buildChips(agent: Boolean) {
+        val ids = if (agent) intArrayOf(R.string.ai_agent_bug, R.string.ai_agent_tools, R.string.ai_agent_github)
+        else intArrayOf(R.string.ai_suggest_where, R.string.ai_suggest_route, R.string.ai_suggest_set, R.string.ai_suggest_theme, R.string.ai_suggest_diag)
         binding.chips.removeAllViews()
         for (id in ids) {
             val chip = Chip(this).apply {
@@ -244,11 +289,11 @@ class AiChatActivity : AppCompatActivity(), AiToolHost {
             recreate()
             return
         }
-        binding.mapView.onResume()
+        MapTileSources.resumeMap(binding.mapView)
     }
 
     override fun onPause() {
-        binding.mapView.onPause()
+        MapTileSources.pauseMap(binding.mapView)
         super.onPause()
     }
 
@@ -262,29 +307,40 @@ class AiChatActivity : AppCompatActivity(), AiToolHost {
         super.onDestroy()
     }
 
-    private fun render(raw: List<ChatItem>, isBusy: Boolean) {
+    private fun render(raw: List<ChatItem>, isBusy: Boolean, isWaiting: Boolean) {
         val items = ChatItem.routeCardsLast(raw)
         val busyChanged = busy != isBusy
         busy = isBusy
         binding.emptyState.isVisible = items.isEmpty()
-        binding.progress.visibility = if (isBusy) View.VISIBLE else View.INVISIBLE
-        binding.btnSend.isEnabled = !isBusy
-        binding.btnSend.alpha = if (isBusy) 0.4f else 1f
+        waiting = isWaiting
+        binding.progress.visibility = if (isBusy && !isWaiting) View.VISIBLE else View.INVISIBLE
+        // 等用户回答时可以直接打字
+        val canSend = !isBusy || isWaiting
+        binding.btnSend.isEnabled = canSend
+        binding.btnSend.alpha = if (canSend) 1f else 0.4f
+        binding.tvWaiting.isVisible = isWaiting
         binding.toolbar.menu.findItem(R.id.action_ai_stop)?.isVisible = isBusy
         adapter.submitList(items) {
             // 列表内容没变时 DiffUtil 不会重绑，路线卡片的按钮会卡在 busy 时的灰色状态
             if (busyChanged) {
                 items.forEachIndexed { i, it ->
-                    if (it.kind == ChatItem.Kind.ROUTE) adapter.notifyItemChanged(i, PAYLOAD_BUSY)
+                    if (it.kind == ChatItem.Kind.ROUTE || it.undo == ChatItem.UNDO_AVAILABLE) adapter.notifyItemChanged(i, PAYLOAD_BUSY)
                 }
             }
-            if (items.isNotEmpty()) binding.rvMessages.scrollToPosition(items.size - 1)
+            // 只有来了新内容才滚到底；点「撤销」只是改了中间一条，不要跳走
+            val last = items.lastOrNull()?.id ?: 0L
+            if (last != lastItemId && items.isNotEmpty()) binding.rvMessages.scrollToPosition(items.size - 1)
+            lastItemId = last
         }
     }
 
     private fun send() {
         val text = binding.etInput.text?.toString().orEmpty().trim()
-        if (text.isEmpty() || busy) return
+        if (text.isEmpty() || (busy && !waiting)) return
+        if (waiting) {
+            if (sendText(text)) binding.etInput.setText("")
+            return
+        }
         // 「/定位」后面没写内容：留在输入框里提示补上，不白跑一轮模型
         val cmd = ChatCommands.parse(text)
         if (cmd != null && cmd.command.needsArg && cmd.arg.isBlank()) {
@@ -352,7 +408,7 @@ class AiChatActivity : AppCompatActivity(), AiToolHost {
 
     /** 发出去了返回 true。 */
     private fun sendText(text: String): Boolean {
-        if (busy) {
+        if (busy && !waiting) {
             Toast.makeText(this, R.string.ai_route_busy, Toast.LENGTH_SHORT).show()
             return false
         }
@@ -382,9 +438,10 @@ class AiChatActivity : AppCompatActivity(), AiToolHost {
             true
         }
         R.id.action_ai_settings -> { showSettingsDialog(); true }
+        R.id.action_ai_memory -> { showMemory(); true }
         R.id.action_ai_model -> { showModelSwitcher(); true }
         R.id.action_ai_clear -> {
-            AlertDialog.Builder(this)
+            MaterialAlertDialogBuilder(this)
                 .setMessage(R.string.ai_clear_confirm)
                 .setNegativeButton(R.string.action_cancel, null)
                 .setPositiveButton(R.string.ai_clear) { _, _ -> AiChatSession.clear() }
@@ -399,6 +456,107 @@ class AiChatActivity : AppCompatActivity(), AiToolHost {
         AiSettingsDialog(this) { refreshHeader() }.show()
     }
 
+    // ---------------- 权限模式与记忆 ----------------
+
+    private fun permissionLabel(mode: PermissionMode): Int = when (mode) {
+        PermissionMode.READ_ONLY -> R.string.ai_perm_read_only
+        PermissionMode.ASK -> R.string.ai_perm_ask
+        PermissionMode.AUTO -> R.string.ai_perm_auto
+        PermissionMode.FULL -> R.string.ai_perm_full
+    }
+
+    private fun permissionDesc(mode: PermissionMode): Int = when (mode) {
+        PermissionMode.READ_ONLY -> R.string.ai_perm_read_only_desc
+        PermissionMode.ASK -> R.string.ai_perm_ask_desc
+        PermissionMode.AUTO -> R.string.ai_perm_auto_desc
+        PermissionMode.FULL -> R.string.ai_perm_full_desc
+    }
+
+    private fun renderPermission() {
+        val mode = AiConfig(this).permissionMode
+        // 完全权限用警示色，一眼能看出来现在不会再问
+        val color = if (mode == PermissionMode.FULL) ContextCompat.getColor(this, R.color.warningText)
+        else SkinManager.resolveColor(this, R.attr.loclabPrimary, R.color.textStrong)
+        binding.btnPermission.setText(permissionLabel(mode))
+        binding.btnPermission.setTextColor(color)
+        binding.btnPermission.iconTint = ColorStateList.valueOf(color)
+        binding.btnPermission.contentDescription = getString(R.string.ai_perm_title) + " " + getString(permissionLabel(mode))
+    }
+
+    private fun showPermissionPicker() {
+        val modes = PermissionMode.entries
+        val muted = ContextCompat.getColor(this, R.color.textMuted)
+        val current = AiConfig(this).permissionMode
+        val density = resources.displayMetrics.density
+        val side = (20 * density).toInt()
+        val gap = (10 * density).toInt()
+        val group = RadioGroup(this).apply { setPadding(side, gap, side, 0) }
+        val dialog = MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.ai_perm_title)
+            .setView(ScrollView(this).apply { addView(group) })
+            .setNegativeButton(R.string.action_cancel, null)
+            .create()
+        modes.forEach { m ->
+            val label = SpannableStringBuilder(getString(permissionLabel(m))).apply {
+                setSpan(StyleSpan(Typeface.BOLD), 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                append('\n')
+                val from = length
+                append(getString(permissionDesc(m)))
+                setSpan(RelativeSizeSpan(0.85f), from, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                setSpan(android.text.style.ForegroundColorSpan(muted), from, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            }
+            group.addView(MaterialRadioButton(this).apply {
+                id = View.generateViewId()
+                text = label
+                textSize = 16f
+                setTextColor(ContextCompat.getColor(context, R.color.textStrong))
+                setLineSpacing(3 * density, 1f)
+                setPaddingRelative(gap, gap, 0, gap)
+                isChecked = m == current
+                setOnClickListener {
+                    dialog.dismiss()
+                    if (m == PermissionMode.FULL && current != PermissionMode.FULL) confirmFullAccess() else setPermission(m)
+                }
+            }, RadioGroup.LayoutParams(RadioGroup.LayoutParams.MATCH_PARENT, RadioGroup.LayoutParams.WRAP_CONTENT))
+        }
+        dialog.show()
+    }
+
+    private fun confirmFullAccess() {
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.ai_perm_full)
+            .setMessage(R.string.ai_perm_full_warn)
+            .setNegativeButton(R.string.action_cancel, null)
+            .setPositiveButton(R.string.ai_perm_full_enable) { _, _ -> setPermission(PermissionMode.FULL) }
+            .show()
+    }
+
+    private fun setPermission(mode: PermissionMode) {
+        AiConfig(this).permissionMode = mode
+        renderPermission()
+    }
+
+    /** 查看 AI 记住的事，点一条可以删掉。 */
+    private fun showMemory() {
+        val memory = AiMemory.from(this)
+        val list = memory.all()
+        val b = MaterialAlertDialogBuilder(this).setTitle(R.string.ai_memory).setPositiveButton(android.R.string.ok, null)
+        if (list.isEmpty()) {
+            b.setMessage(R.string.ai_memory_empty).show()
+            return
+        }
+        b.setTitle(getString(R.string.ai_memory) + " · " + getString(R.string.ai_memory_delete_hint))
+            .setItems(list.map { it.text }.toTypedArray()) { _, which ->
+                MaterialAlertDialogBuilder(this)
+                    .setTitle(R.string.ai_memory_forget)
+                    .setMessage(list[which].text)
+                    .setNegativeButton(R.string.action_cancel) { _, _ -> showMemory() }
+                    .setPositiveButton(R.string.ai_memory_forget_action) { _, _ -> memory.remove(list[which].id); showMemory() }
+                    .show()
+            }
+            .show()
+    }
+
     /** 在已启用的模型之间快速切换（当前服务商）。 */
     private fun showModelSwitcher() {
         val cfg = AiConfig(this)
@@ -409,7 +567,7 @@ class AiChatActivity : AppCompatActivity(), AiToolHost {
             showSettingsDialog()
             return
         }
-        AlertDialog.Builder(this)
+        MaterialAlertDialogBuilder(this)
             .setTitle(getString(R.string.ai_model_switch) + " · " + cfg.provider.name)
             .setSingleChoiceItems(models.toTypedArray(), models.indexOf(cfg.model)) { d, which ->
                 cfg.model = models[which]
@@ -434,11 +592,7 @@ class AiChatActivity : AppCompatActivity(), AiToolHost {
         binding.btnMapFit.setOnClickListener { zoomToFocus() }
         binding.btnMapOpenMain.setOnClickListener {
             val nav = if (focus is MapFocus.Point) R.id.nav_mock_location else R.id.nav_mock_route
-            startActivity(
-                Intent(this, MainActivity::class.java)
-                    .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-                    .putExtra(MainActivity.EXTRA_NAV, nav)
-            )
+            openMainPage(nav)
         }
     }
 
@@ -594,7 +748,7 @@ class AiChatActivity : AppCompatActivity(), AiToolHost {
             getString(R.string.ai_reject_time),
             getString(R.string.ai_reject_custom),
         )
-        AlertDialog.Builder(this)
+        MaterialAlertDialogBuilder(this)
             .setTitle(R.string.ai_reject_title)
             .setItems(options) { _, which ->
                 when (which) {
@@ -624,7 +778,7 @@ class AiChatActivity : AppCompatActivity(), AiToolHost {
         val labels = arrayOf(getString(R.string.ai_mode_walk), getString(R.string.ai_mode_bike), getString(R.string.ai_mode_drive), getString(R.string.ai_mode_fly))
         val values = arrayOf("walk", "bike", "drive", "fly")
         val cur = values.indexOf(normalizeMode(plan.mode))
-        AlertDialog.Builder(this)
+        MaterialAlertDialogBuilder(this)
             .setTitle(R.string.ai_reject_mode)
             .setSingleChoiceItems(labels, cur) { d, which ->
                 d.dismiss()
@@ -635,21 +789,13 @@ class AiChatActivity : AppCompatActivity(), AiToolHost {
     }
 
     private fun askTime(item: ChatItem, plan: RoutePlan, tag: String) {
-        val input = EditText(this).apply {
-            hint = getString(R.string.ai_reject_time_hint)
-            setSingleLine()
-        }
-        val box = FrameLayout(this).apply {
-            val pad = dp(this@AiChatActivity, 20)
-            setPadding(pad, dp(this@AiChatActivity, 8), pad, 0)
-            addView(input)
-        }
-        AlertDialog.Builder(this)
+        val field = DialogField(this, getString(R.string.ai_reject_time_hint))
+        MaterialAlertDialogBuilder(this)
             .setTitle(R.string.ai_reject_time)
-            .setView(box)
+            .setView(field.view)
             .setNegativeButton(R.string.action_cancel, null)
             .setPositiveButton(R.string.action_confirm) { _, _ ->
-                val t = input.text?.toString().orEmpty().trim()
+                val t = field.input.text?.toString().orEmpty().trim()
                 if (t.isNotEmpty()) reject(item, "这条路线「${plan.name}」不满意，调整时间：$t，按这个重新规划$tag")
             }
             .show()
@@ -657,26 +803,64 @@ class AiChatActivity : AppCompatActivity(), AiToolHost {
 
     // ---------------- AiToolHost ----------------
 
-    override suspend fun confirmMockAuthorization(): Boolean {
-        if (isFinishing || isDestroyed) return false
-        return suspendCancellableCoroutine { cont: CancellableContinuation<Boolean> ->
-            val authBinding = DialogAuthConfirmBinding.inflate(layoutInflater)
-            var answered = false
-            val dialog = AlertDialog.Builder(this)
-                .setTitle(R.string.dialog_auth_title)
-                .setView(authBinding.root)
-                .setNegativeButton(R.string.action_cancel) { _, _ ->
-                    answered = true
-                    if (cont.isActive) cont.resume(false)
-                }
-                .setPositiveButton(R.string.action_confirm_allowed) { _, _ ->
-                    answered = true
-                    LocLabApp.from(this).prefs.authRememberedNoRoot = authBinding.cbRememberAuth.isChecked
-                    if (cont.isActive) cont.resume(true)
-                }
-                .setOnDismissListener { if (!answered && cont.isActive) cont.resume(false) }
-                .show()
-            cont.invokeOnCancellation { runOnUiThread { dialog.dismiss() } }
+    /**
+     * 在聊天页上面新开一层主界面。不清返回栈：按返回先回到聊天，再按回到进来之前的页面，
+     * 那边选的点、填到一半的内容都还在。
+     */
+    private fun openMainPage(nav: Int) {
+        startActivity(
+            Intent(this, MainActivity::class.java)
+                .putExtra(MainActivity.EXTRA_NAV, nav)
+                .putExtra(MainActivity.EXTRA_FROM_AI, true)
+        )
+    }
+
+    override suspend fun openPage(page: String): String? {
+        if (isFinishing || isDestroyed) return "聊天页已经关闭"
+        val pkg = Uri.parse("package:$packageName")
+        val intent = when (page) {
+            "home" -> return openMainPage(R.id.nav_mock_location).let { null }
+            "route" -> return openMainPage(R.id.nav_mock_route).let { null }
+            "environment" -> return openMainPage(R.id.nav_environment).let { null }
+            "wifi" -> return openMainPage(R.id.nav_mock_wifi).let { null }
+            "target_apps" -> return openMainPage(R.id.nav_mock_targeted).let { null }
+            "nearby_gps" -> return openMainPage(R.id.nav_view_gps).let { null }
+            "nearby_cell" -> return openMainPage(R.id.nav_view_cell).let { null }
+            "nearby_wifi" -> return openMainPage(R.id.nav_view_wifi).let { null }
+            "system_battery" -> Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, pkg)
+            "ai_settings" -> return showSettingsDialog().let { null }
+            "campus_run" -> Intent(this, CampusRunActivity::class.java)
+            "gait_record" -> Intent(this, GaitRecordActivity::class.java)
+            "settings" -> Intent(this, SettingsActivity::class.java)
+            "setup_guide" -> Intent(this, SetupGuideActivity::class.java)
+            "root_diagnostics" -> Intent(this, RootDiagnosticsActivity::class.java)
+            "cloud_sync" -> Intent(this, CloudSyncActivity::class.java)
+            "trash" -> Intent(this, TrashActivity::class.java)
+            "cell_data" -> Intent(this, CellDataActivity::class.java)
+            "system_developer_options" -> Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)
+            "system_overlay_permission" -> Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, pkg)
+            "system_app_permissions" -> Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkg)
+            else -> return "没有这个页面"
+        }
+        return runCatching { startActivity(intent) }.exceptionOrNull()?.let { "这台手机打不开这个页面：${it.javaClass.simpleName}" }
+    }
+
+    private var permissionResult: CompletableDeferred<Unit>? = null
+    private val permissionLauncher = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        permissionResult?.complete(Unit)
+    }
+
+    override suspend fun requestPermissions(permissions: List<String>) {
+        val done = CompletableDeferred<Unit>()
+        permissionResult = done
+        permissionLauncher.launch(permissions.toTypedArray())
+        done.await()
+    }
+
+    override fun onAppearanceChanged() {
+        runOnUiThread {
+            if (isFinishing || isDestroyed) return@runOnUiThread
+            if (LocLabApp.from(this).prefs.appSkin != appliedSkin) recreate() else refreshHeader()
         }
     }
 
@@ -686,14 +870,27 @@ class AiChatActivity : AppCompatActivity(), AiToolHost {
 
         inner class TextVH(val b: ItemChatMessageBinding) : RecyclerView.ViewHolder(b.root)
         inner class RouteVH(val b: ItemChatRouteBinding) : RecyclerView.ViewHolder(b.root)
+        inner class AskVH(val b: ItemChatAskBinding) : RecyclerView.ViewHolder(b.root)
+        inner class ToolVH(val b: ItemChatToolBinding) : RecyclerView.ViewHolder(b.root)
 
-        override fun getItemViewType(position: Int) =
-            if (getItem(position).kind == ChatItem.Kind.ROUTE && getItem(position).plan != null) 1 else 0
+        override fun getItemViewType(position: Int): Int {
+            val item = getItem(position)
+            return when {
+                item.kind == ChatItem.Kind.ROUTE && item.plan != null -> 1
+                item.kind == ChatItem.Kind.ASK && item.ask != null -> 2
+                item.undo != ChatItem.UNDO_NONE -> 3
+                else -> 0
+            }
+        }
 
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
             val inf = LayoutInflater.from(parent.context)
-            return if (viewType == 1) RouteVH(ItemChatRouteBinding.inflate(inf, parent, false))
-            else TextVH(ItemChatMessageBinding.inflate(inf, parent, false))
+            return when (viewType) {
+                1 -> RouteVH(ItemChatRouteBinding.inflate(inf, parent, false))
+                2 -> AskVH(ItemChatAskBinding.inflate(inf, parent, false))
+                3 -> ToolVH(ItemChatToolBinding.inflate(inf, parent, false))
+                else -> TextVH(ItemChatMessageBinding.inflate(inf, parent, false))
+            }
         }
 
         override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int, payloads: MutableList<Any>) {
@@ -710,7 +907,78 @@ class AiChatActivity : AppCompatActivity(), AiToolHost {
             when (holder) {
                 is RouteVH -> bindRoute(holder.b, item)
                 is TextVH -> bindText(holder.b, item)
+                is AskVH -> bindAsk(holder.b, item)
+                is ToolVH -> bindTool(holder.b, item)
             }
+        }
+
+        private fun bindTool(b: ItemChatToolBinding, item: ChatItem) {
+            b.tvTool.text = item.text
+            val done = item.undo == ChatItem.UNDO_DONE
+            b.btnUndo.setText(if (done) R.string.ai_undone else R.string.ai_undo)
+            b.btnUndo.isEnabled = !done && !busy
+            b.btnUndo.setOnClickListener {
+                if (!AiChatSession.undo(item.id)) {
+                    Toast.makeText(this@AiChatActivity, R.string.ai_route_busy, Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+
+        private fun bindAsk(b: ItemChatAskBinding, item: ChatItem) {
+            val card = item.ask ?: return
+            val pending = item.state == ChatItem.PENDING
+            val accent = SkinManager.resolveColor(this@AiChatActivity, R.attr.loclabPrimary, R.color.textStrong)
+            b.askCard.strokeColor = if (pending) accent
+            else SkinManager.resolveColor(this@AiChatActivity, R.attr.loclabDivider, R.color.surfaceMuted)
+            b.tvAskHead.setText(if (card.permission) R.string.ai_ask_permission else R.string.ai_ask_question)
+            b.tvAskTitle.text = card.title
+            b.tvAskDetail.text = card.detail
+            b.tvAskDetail.isVisible = card.detail.isNotBlank()
+
+            b.askOptions.removeAllViews()
+            b.askOptions.isVisible = pending
+            if (pending) {
+                if (card.permission) {
+                    addOption(b, getString(R.string.ai_ask_allow), accent, filled = true) { AiChatSession.answer(item.id, AskReply.Allow) }
+                    addOption(b, getString(R.string.ai_ask_allow_session), accent) { AiChatSession.answer(item.id, AskReply.AllowSession) }
+                    addOption(b, getString(R.string.ai_ask_deny), accent) { AiChatSession.answer(item.id, AskReply.Deny()) }
+                } else {
+                    card.options.forEach { o -> addOption(b, o, accent) { AiChatSession.answer(item.id, AskReply.Answer(o)) } }
+                }
+            }
+            b.tvAskResult.isVisible = !pending
+            b.tvAskResult.text = when (item.state) {
+                ChatItem.STARTED -> if (card.permission) getString(R.string.ai_ask_allowed) else getString(R.string.ai_ask_answered, card.answer)
+                ChatItem.REJECTED -> if (card.answer.isBlank()) getString(R.string.ai_ask_denied) else getString(R.string.ai_ask_denied_with, card.answer)
+                else -> getString(R.string.ai_ask_expired)
+            }
+        }
+
+        private fun addOption(b: ItemChatAskBinding, label: String, accent: Int, filled: Boolean = false, onClick: () -> Unit) {
+            val ctx = b.root.context
+            val btn = MaterialButton(ctx).apply {
+                text = label
+                isAllCaps = false
+                textSize = 14f
+                insetTop = 0
+                insetBottom = 0
+                minHeight = dp(ctx, 44)
+                elevation = 0f
+                stateListAnimator = null
+                if (filled) {
+                    backgroundTintList = ColorStateList.valueOf(accent)
+                    setTextColor(SkinManager.resolveColor(ctx, R.attr.loclabOnPrimary, R.color.white))
+                } else {
+                    backgroundTintList = ColorStateList.valueOf(android.graphics.Color.TRANSPARENT)
+                    strokeWidth = dp(ctx, 1)
+                    strokeColor = ColorStateList.valueOf(SkinManager.resolveColor(ctx, R.attr.loclabDivider, R.color.surfaceMuted))
+                    setTextColor(accent)
+                }
+                setOnClickListener { onClick() }
+            }
+            b.askOptions.addView(btn, android.widget.LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = if (b.askOptions.childCount == 0) 0 else dp(ctx, 6) })
         }
 
         private fun bindText(b: ItemChatMessageBinding, item: ChatItem) {
@@ -727,7 +995,7 @@ class AiChatActivity : AppCompatActivity(), AiToolHost {
                     tv.textSize = 15f
                     tv.setPadding(dp(ctx, 12), dp(ctx, 8), dp(ctx, 12), dp(ctx, 8))
                 }
-                ChatItem.Kind.ASSISTANT, ChatItem.Kind.ROUTE -> {
+                ChatItem.Kind.ASSISTANT, ChatItem.Kind.ROUTE, ChatItem.Kind.ASK -> {
                     tv.text = formatMarkdown(item.text)
                     lp.gravity = Gravity.START
                     tv.setBackgroundResource(R.drawable.bg_bubble_ai)
@@ -854,7 +1122,7 @@ class AiChatActivity : AppCompatActivity(), AiToolHost {
                 binding.drawer.closeDrawer(GravityCompat.END)
             }
             holder.b.btnConvDelete.setOnClickListener {
-                AlertDialog.Builder(this@AiChatActivity)
+                MaterialAlertDialogBuilder(this@AiChatActivity)
                     .setTitle(R.string.ai_delete_chat)
                     .setMessage(getString(R.string.ai_delete_chat_confirm, title))
                     .setNegativeButton(R.string.action_cancel, null)

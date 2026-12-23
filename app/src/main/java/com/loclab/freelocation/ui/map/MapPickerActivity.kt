@@ -1,11 +1,22 @@
 package com.loclab.freelocation.ui.map
 
+import android.view.MotionEvent
+import android.annotation.SuppressLint
+import com.loclab.freelocation.ui.dialogs.DialogField
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import android.content.Intent
 import android.os.Bundle
 import android.view.inputmethod.EditorInfo
 import android.widget.EditText
 import android.widget.Toast
-import androidx.appcompat.app.AlertDialog
+import android.view.KeyEvent
+import android.view.ViewGroup
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.updateLayoutParams
+import androidx.core.view.updatePadding
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
 import com.loclab.freelocation.LocLabApp
@@ -26,6 +37,7 @@ import java.util.Locale
 class MapPickerActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityMapPickerBinding
+    private var userTouchedMap = false
     private var appliedSkin: String = ""
     private var currentLat = 37.421998
     private var currentLng = -122.084
@@ -33,6 +45,7 @@ class MapPickerActivity : AppCompatActivity() {
     private var suppressMapEvents = false
     private var geocodeJob: Job? = null
 
+    @SuppressLint("ClickableViewAccessibility")
     override fun onCreate(savedInstanceState: Bundle?) {
         appliedSkin = SkinManager.applyToActivity(this)
         super.onCreate(savedInstanceState)
@@ -42,9 +55,9 @@ class MapPickerActivity : AppCompatActivity() {
         SkinManager.applySystemBarAppearance(this, appliedSkin)
 
         val customTitle = intent.getStringExtra(EXTRA_TITLE)
-        if (!customTitle.isNullOrBlank()) binding.toolbar.title = customTitle
-        binding.toolbar.setNavigationOnClickListener { finish() }
-        SkinManager.styleToolbar(binding.toolbar)
+        if (!customTitle.isNullOrBlank()) binding.tvPickTitle.text = customTitle
+        binding.btnBack.setOnClickListener { finish() }
+        applyEdgeToEdge()
 
         val initLat = intent.getDoubleExtra(EXTRA_LAT, Double.NaN)
         val initLng = intent.getDoubleExtra(EXTRA_LNG, Double.NaN)
@@ -56,10 +69,16 @@ class MapPickerActivity : AppCompatActivity() {
         MapTileSources.configureMap(this, binding.mapViewPicker, currentLat, currentLng)
         binding.mapViewPicker.controller.setCenter(MapTileSources.wgs84ToMapGeoPoint(this, currentLat, currentLng))
         updateCoordsText()
+        scheduleReverseGeocode()
 
+        // 只有手指碰过地图才跟着更新坐标；布局变化、跳转动画引起的滚动会带来约 1 米的取整误差
+        binding.mapViewPicker.setOnTouchListener { _, e ->
+            if (e.actionMasked == MotionEvent.ACTION_DOWN) userTouchedMap = true
+            false
+        }
         binding.mapViewPicker.addMapListener(object : MapListener {
             override fun onScroll(event: ScrollEvent?): Boolean {
-                if (suppressMapEvents) return true
+                if (suppressMapEvents || !userTouchedMap) return true
                 val (wLat, wLng) = MapTileSources.mapGeoPointToWgs84(this@MapPickerActivity, binding.mapViewPicker.mapCenter)
                 currentLat = wLat
                 currentLng = wLng
@@ -70,9 +89,10 @@ class MapPickerActivity : AppCompatActivity() {
             override fun onZoom(event: ZoomEvent?): Boolean = true
         })
 
-        binding.btnSearchMap.setOnClickListener { performSearch() }
-        binding.etSearchMap.setOnEditorActionListener { _, actionId, _ ->
-            if (actionId == EditorInfo.IME_ACTION_SEARCH) {
+        binding.etSearchMap.setOnEditorActionListener { _, actionId, event ->
+            // 实体键盘和部分输入法只发回车，不带 IME_ACTION_SEARCH
+            val enter = event?.keyCode == KeyEvent.KEYCODE_ENTER && event.action == KeyEvent.ACTION_DOWN
+            if (actionId == EditorInfo.IME_ACTION_SEARCH || enter) {
                 performSearch()
                 true
             } else false
@@ -80,7 +100,7 @@ class MapPickerActivity : AppCompatActivity() {
         binding.btnManualCoords.setOnClickListener { showManualInputDialog() }
         binding.btnMapLayer.setOnClickListener { showMapLayerDialog() }
 
-        binding.fabConfirmPick.setOnClickListener {
+        binding.btnConfirmPick.setOnClickListener {
             val out = Intent().apply {
                 putExtra(EXTRA_LAT, currentLat)
                 putExtra(EXTRA_LNG, currentLng)
@@ -92,9 +112,39 @@ class MapPickerActivity : AppCompatActivity() {
         }
     }
 
+    /** 地图画到状态栏下面；底部面板避开导航栏，键盘弹出时跟着上移。 */
+    private fun applyEdgeToEdge() {
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        val panelBottom = binding.pickerPanel.paddingBottom
+        ViewCompat.setOnApplyWindowInsetsListener(binding.pickerRoot) { v, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+            val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
+            v.updatePadding(left = bars.left, right = bars.right)
+            binding.pickerHeader.updatePadding(top = bars.top)
+            binding.pickerPanel.updatePadding(bottom = panelBottom + maxOf(bars.bottom, ime.bottom))
+            insets
+        }
+        // 地图只占面板上方，中心针才会落在看得见的区域中间
+        binding.pickerPanel.addOnLayoutChangeListener { panel, _, _, _, _, _, _, _, _ ->
+            val margin = (panel.height - PANEL_OVERLAP_DP * resources.displayMetrics.density).toInt()
+            val lp = binding.mapArea.layoutParams as ViewGroup.MarginLayoutParams
+            if (lp.bottomMargin != margin) binding.mapArea.post {
+                suppressMapEvents = true
+                userTouchedMap = false
+                binding.mapArea.updateLayoutParams<ViewGroup.MarginLayoutParams> { bottomMargin = margin }
+                binding.mapViewPicker.post {
+                    binding.mapViewPicker.controller.setCenter(MapTileSources.wgs84ToMapGeoPoint(this, currentLat, currentLng))
+                    binding.mapViewPicker.post { suppressMapEvents = false }
+                }
+            }
+        }
+    }
+
     private fun performSearch() {
         val q = binding.etSearchMap.text?.toString()?.trim().orEmpty()
         if (q.isEmpty()) return
+        WindowInsetsControllerCompat(window, binding.etSearchMap).hide(WindowInsetsCompat.Type.ime())
+        binding.etSearchMap.clearFocus()
         CoordinateParser.parse(q)?.let {
             moveMapTo(it.latitude, it.longitude)
             return
@@ -107,16 +157,16 @@ class MapPickerActivity : AppCompatActivity() {
     }
 
     private fun showManualInputDialog() {
-        val et = EditText(this).apply {
-            hint = "lat,lng"
-            setText(String.format(Locale.US, "%.6f,%.6f", currentLat, currentLng))
-        }
-        AlertDialog.Builder(this)
+        val field = DialogField(
+            this, getString(R.string.hint_lat_lng),
+            String.format(Locale.US, "%.6f,%.6f", currentLat, currentLng)
+        )
+        MaterialAlertDialogBuilder(this)
             .setTitle(R.string.action_manual_input)
-            .setView(et)
+            .setView(field.view)
             .setNegativeButton(R.string.action_cancel, null)
             .setPositiveButton(R.string.action_confirm) { _, _ ->
-                val parsed = CoordinateParser.parse(et.text?.toString().orEmpty())
+                val parsed = CoordinateParser.parse(field.input.text?.toString().orEmpty())
                 if (parsed != null) moveMapTo(parsed.latitude, parsed.longitude)
                 else Toast.makeText(this, R.string.msg_invalid_coords, Toast.LENGTH_SHORT).show()
             }
@@ -124,37 +174,20 @@ class MapPickerActivity : AppCompatActivity() {
     }
 
     private fun showMapLayerDialog() {
-        val entries = resources.getStringArray(R.array.map_entries)
-        val values = resources.getStringArray(R.array.map_values)
-        val prefs = LocLabApp.from(this).prefs
-        val currentIdx = values.indexOf(prefs.defaultMapSetting).coerceAtLeast(0)
-        AlertDialog.Builder(this)
-            .setTitle(R.string.action_map_layer)
-            .setSingleChoiceItems(entries, currentIdx) { dialog, which ->
-                val nextKey = values.getOrNull(which) ?: return@setSingleChoiceItems
-                val savedLat = currentLat
-                val savedLng = currentLng
-                val savedZoom = binding.mapViewPicker.zoomLevelDouble
-                suppressMapEvents = true
-                prefs.defaultMap = nextKey
-                MapTileSources.configureMap(this, binding.mapViewPicker, savedLat, savedLng)
-                binding.mapViewPicker.controller.setZoom(savedZoom)
-                binding.mapViewPicker.controller.setCenter(
-                    MapTileSources.wgs84ToMapGeoPoint(this, savedLat, savedLng)
-                )
-                currentLat = savedLat
-                currentLng = savedLng
-                updateCoordsText()
-                binding.mapViewPicker.post { suppressMapEvents = false }
-                dialog.dismiss()
-            }
-            .setNegativeButton(R.string.action_cancel, null)
-            .show()
+        MapPicking.showLayerDialog(this) {
+            val savedZoom = binding.mapViewPicker.zoomLevelDouble
+            suppressMapEvents = true
+            MapTileSources.configureMap(this, binding.mapViewPicker, currentLat, currentLng)
+            binding.mapViewPicker.controller.setZoom(savedZoom)
+            binding.mapViewPicker.controller.setCenter(MapTileSources.wgs84ToMapGeoPoint(this, currentLat, currentLng))
+            binding.mapViewPicker.post { suppressMapEvents = false }
+        }
     }
 
     private fun moveMapTo(lat: Double, lng: Double) {
         val prevKey = MapTileSources.resolveEffectiveMapKey(this, currentLat, currentLng)
         val nextKey = MapTileSources.resolveEffectiveMapKey(this, lat, lng)
+        userTouchedMap = false
         currentLat = lat
         currentLng = lng
         if (nextKey != prevKey) {
@@ -177,15 +210,17 @@ class MapPickerActivity : AppCompatActivity() {
 
     private fun scheduleReverseGeocode() {
         geocodeJob?.cancel()
+        // 地图动了，旧地址作废，免得立刻确认时存成上一个地点的名字
+        currentAddress = ""
+        binding.tvPickedAddress.setText(R.string.pick_locating_address)
         val lat = currentLat
         val lng = currentLng
         geocodeJob = lifecycleScope.launch {
             delay(500L)
-            val res = GeocoderService.reverseGeocode(this@MapPickerActivity, lat, lng)
-            if (res != null && !isDestroyed) {
-                currentAddress = res.first
-                binding.tvPickedAddress.text = res.first
-            }
+            val address = MapPicking.addressOf(this@MapPickerActivity, lat, lng)
+            if (isDestroyed) return@launch
+            currentAddress = address
+            binding.tvPickedAddress.text = currentAddress.ifBlank { getString(R.string.pick_no_address) }
         }
     }
 
@@ -198,11 +233,11 @@ class MapPickerActivity : AppCompatActivity() {
             recreate()
             return
         }
-        binding.mapViewPicker.onResume()
+        MapTileSources.resumeMap(binding.mapViewPicker)
     }
 
     override fun onPause() {
-        binding.mapViewPicker.onPause()
+        MapTileSources.pauseMap(binding.mapViewPicker)
         super.onPause()
     }
 
@@ -213,6 +248,7 @@ class MapPickerActivity : AppCompatActivity() {
     }
 
     companion object {
+        private const val PANEL_OVERLAP_DP = 28
         const val EXTRA_TITLE = "title"
         const val EXTRA_LAT = "lat"
         const val EXTRA_LNG = "lng"

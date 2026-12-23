@@ -8,16 +8,20 @@
     android:paddingEnd="24dp"
     android:paddingBottom="8dp">
 
-    <EditText
-        android:id="@+id/etImportText"
+    <com.google.android.material.textfield.TextInputLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:backgroundTint="?attr/loclabPrimary"
-        android:gravity="top|start"
-        android:hint="@string/dialog_import_hint"
-        android:inputType="textMultiLine"
-        android:minLines="3"
-        android:textSize="14sp" />
+        android:hint="@string/dialog_import_hint">
+
+        <com.google.android.material.textfield.TextInputEditText
+            android:id="@+id/etImportText"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:inputType="textMultiLine"
+            android:gravity="top|start"
+            android:minLines="3"
+            android:textSize="14sp" />
+    </com.google.android.material.textfield.TextInputLayout>
 
     <RadioGroup
         android:id="@+id/rgCoordSystem"
@@ -33,7 +37,7 @@
             android:layout_weight="1"
             android:checked="true"
             android:text="WGS-84"
-            android:textSize="12sp" />
+            android:textSize="13sp" />
 
         <RadioButton
             android:id="@+id/rbGcj02"
@@ -41,7 +45,7 @@
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:text="GCJ-02"
-            android:textSize="12sp" />
+            android:textSize="13sp" />
 
         <RadioButton
             android:id="@+id/rbBd09"

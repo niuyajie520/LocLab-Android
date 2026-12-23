@@ -85,24 +85,24 @@ class ViewCellFragment : Fragment(), MainFabHandler {
             when (info) {
                 is CellInfoGsm -> {
                     val id = info.cellIdentity
-                    "GSM - ${id.cid}" to "LAC:${id.lac}, MNC:${id.mnc}, MCC:${id.mcc}, Signal:${info.cellSignalStrength.dbm} dBm"
+                    "GSM - ${id.cid}" to "LAC ${id.lac} · MNC ${id.mnc} · MCC ${id.mcc} · ${info.cellSignalStrength.dbm} dBm"
                 }
                 is CellInfoLte -> {
                     val id = info.cellIdentity
-                    "LTE - ${id.ci}" to "TAC:${id.tac}, MNC:${id.mnc}, MCC:${id.mcc}, Signal:${info.cellSignalStrength.dbm} dBm"
+                    "LTE - ${id.ci}" to "TAC ${id.tac} · MNC ${id.mnc} · MCC ${id.mcc} · ${info.cellSignalStrength.dbm} dBm"
                 }
                 is CellInfoWcdma -> {
                     val id = info.cellIdentity
-                    "WCDMA - ${id.cid}" to "LAC:${id.lac}, MNC:${id.mnc}, MCC:${id.mcc}, Signal:${info.cellSignalStrength.dbm} dBm"
+                    "WCDMA - ${id.cid}" to "LAC ${id.lac} · MNC ${id.mnc} · MCC ${id.mcc} · ${info.cellSignalStrength.dbm} dBm"
                 }
                 is CellInfoCdma -> {
                     val id = info.cellIdentity
-                    "CDMA - ${id.basestationId}" to "NID:${id.networkId}, SID:${id.systemId}, Signal:${info.cellSignalStrength.dbm} dBm"
+                    "CDMA - ${id.basestationId}" to "NID ${id.networkId} · SID ${id.systemId} · ${info.cellSignalStrength.dbm} dBm"
                 }
                 else -> {
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && info is CellInfoNr) {
                         val id = info.cellIdentity as? CellIdentityNr
-                        "NR - ${id?.nci}" to "TAC:${id?.tac}, Signal:${info.cellSignalStrength.dbm} dBm"
+                        "NR - ${id?.nci}" to "TAC ${id?.tac} · ${info.cellSignalStrength.dbm} dBm"
                     } else {
                         "Cell" to info.toString().take(80)
                     }

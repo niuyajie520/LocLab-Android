@@ -35,6 +35,7 @@ class ViewGpsFragment : Fragment(), MainFabHandler {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         lastMapKey = MapTileSources.resolveEffectiveMapKey(requireContext())
         MapTileSources.configureMap(requireContext(), binding.mapViewGps)
+        MapTileSources.showDefaultRegion(requireContext(), binding.mapViewGps)
         refreshGps()
     }
 
@@ -67,10 +68,10 @@ class ViewGpsFragment : Fragment(), MainFabHandler {
         val b = _binding ?: return
         b.tvLat.text = String.format(Locale.US, "%.6f", lat)
         b.tvLng.text = String.format(Locale.US, "%.6f", lng)
-        b.tvAlt.text = String.format(Locale.US, "%.1f", alt)
-        b.tvAcc.text = String.format(Locale.US, "%.1f", acc)
-        b.tvSpeed.text = String.format(Locale.US, "%.1f", speed)
-        b.tvBearing.text = String.format(Locale.US, "%.1f", bearing)
+        b.tvAlt.text = String.format(Locale.US, "%.0f m", alt)
+        b.tvAcc.text = String.format(Locale.US, "%.1f m", acc)
+        b.tvSpeed.text = String.format(Locale.US, "%.1f m/s", speed)
+        b.tvBearing.text = String.format(Locale.US, "%.0f°", bearing)
 
         val gp = MapTileSources.wgs84ToMapGeoPoint(requireContext(), lat, lng)
         val desiredKey = MapTileSources.resolveEffectiveMapKey(requireContext(), lat, lng)
@@ -78,6 +79,7 @@ class ViewGpsFragment : Fragment(), MainFabHandler {
             lastMapKey = desiredKey
             MapTileSources.configureMap(requireContext(), b.mapViewGps, lat, lng)
         }
+        if (marker == null) b.mapViewGps.controller.setZoom(15.0)
         b.mapViewGps.controller.setCenter(gp)
         val m = marker ?: Marker(b.mapViewGps).also {
             it.setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
@@ -94,11 +96,11 @@ class ViewGpsFragment : Fragment(), MainFabHandler {
 
     override fun onResume() {
         super.onResume()
-        _binding?.mapViewGps?.onResume()
+        _binding?.mapViewGps?.let { MapTileSources.resumeMap(it) }
     }
 
     override fun onPause() {
-        _binding?.mapViewGps?.onPause()
+        _binding?.mapViewGps?.let { MapTileSources.pauseMap(it) }
         super.onPause()
     }
 

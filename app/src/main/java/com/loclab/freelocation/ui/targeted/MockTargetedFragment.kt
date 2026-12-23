@@ -79,6 +79,7 @@ class MockTargetedFragment : Fragment(), MainFabHandler {
             adapter.submitList(list)
             b.tvTargetedCount.text = getString(R.string.label_targeted_apps_count, list.size)
             b.tvEmptyTargeted.visibility = if (list.isEmpty()) View.VISIBLE else View.GONE
+            b.btnClearTargeted.visibility = if (list.isEmpty()) View.GONE else View.VISIBLE
         }
     }
 

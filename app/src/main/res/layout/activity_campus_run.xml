@@ -16,10 +16,6 @@
         app:title="@string/title_campus_run"
         app:titleTextColor="?attr/loclabHeaderText" />
 
-    <View
-        android:layout_width="match_parent"
-        android:layout_height="1dp"
-        android:background="?attr/loclabDivider" />
 
     <ScrollView
         android:id="@+id/scroll"
@@ -31,7 +27,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:padding="12dp">
+            android:padding="16dp">
 
             <!-- 仪表盘（跑步中显示） -->
             <com.google.android.material.card.MaterialCardView
@@ -204,6 +200,7 @@
                     </com.google.android.material.button.MaterialButtonToggleGroup>
 
                     <com.google.android.material.chip.ChipGroup
+                        app:chipSpacingVertical="0dp"
                         android:id="@+id/rowRouteActions"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
@@ -304,6 +301,7 @@
                         tools:text="9.2 km/h · cadence ≈ 158 SPM" />
 
                     <com.google.android.material.chip.ChipGroup
+                        app:chipSpacingVertical="0dp"
                         android:id="@+id/chipsPace"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
@@ -345,6 +343,7 @@
                     </com.google.android.material.button.MaterialButtonToggleGroup>
 
                     <com.google.android.material.chip.ChipGroup
+                        app:chipSpacingVertical="0dp"
                         android:id="@+id/chipsDistance"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
@@ -373,7 +372,7 @@
                         style="@style/SyncCardHint"
                         tools:text="≈ 5 laps · about 13 min" />
 
-                    <com.google.android.material.switchmaterial.SwitchMaterial
+                    <com.google.android.material.materialswitch.MaterialSwitch
                         android:id="@+id/swCooldown"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
@@ -437,7 +436,7 @@
                         android:valueTo="30"
                         app:labelBehavior="gone" />
 
-                    <com.google.android.material.switchmaterial.SwitchMaterial
+                    <com.google.android.material.materialswitch.MaterialSwitch
                         android:id="@+id/swAutoCadence"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
@@ -474,7 +473,7 @@
                         <com.google.android.material.button.MaterialButton android:id="@+id/btnPoseFlat" style="@style/RunToggleButton" android:text="@string/run_pose_flat" />
                     </com.google.android.material.button.MaterialButtonToggleGroup>
 
-                    <com.google.android.material.switchmaterial.SwitchMaterial
+                    <com.google.android.material.materialswitch.MaterialSwitch
                         android:id="@+id/swSensors"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
@@ -499,7 +498,7 @@
                         style="@style/SyncCardBody"
                         tools:text="Recorded: 112 SPM, 9 strides" />
 
-                    <com.google.android.material.switchmaterial.SwitchMaterial
+                    <com.google.android.material.materialswitch.MaterialSwitch
                         android:id="@+id/swUseGait"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
@@ -570,6 +569,9 @@
         style="@style/TealPillButton"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_margin="12dp"
+        android:layout_marginStart="16dp"
+        android:layout_marginTop="12dp"
+        android:layout_marginEnd="16dp"
+        android:layout_marginBottom="16dp"
         android:text="@string/run_start" />
 </LinearLayout>

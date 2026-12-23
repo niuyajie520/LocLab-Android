@@ -24,3 +24,10 @@
 -dontwarn org.osmdroid.**
 -keep class org.osmdroid.tileprovider.** { *; }
 -keep class org.osmdroid.views.** { *; }
+
+# ktor 只在桌面 JVM 上用它判断有没有接调试器，Android 没有这个类
+-dontwarn java.lang.management.**
+
+# 开源 App 不需要混淆；保留类名和行号，问题报告里的闪退堆栈才能对上源码
+-dontobfuscate
+-keepattributes SourceFile,LineNumberTable

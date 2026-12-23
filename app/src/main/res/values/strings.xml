@@ -3,13 +3,13 @@
     <string name="app_name">LocLab</string>
 
     <!-- Drawer & Titles -->
-    <string name="menu_mock_route">Mock Route</string>
-    <string name="menu_mock_wifi">Mock WIFI</string>
-    <string name="menu_mock_targeted">Mock Targeted</string>
-    <string name="menu_section_view">View</string>
+    <string name="menu_mock_route">Route</string>
+    <string name="menu_mock_wifi">Wi-Fi</string>
+    <string name="menu_mock_targeted">Target apps</string>
+    <string name="menu_section_view">Live signals</string>
     <string name="menu_gps_location">GPS Location</string>
     <string name="menu_nearby_cell">Nearby Cell</string>
-    <string name="menu_nearby_wifi">Nearby WIFI</string>
+    <string name="menu_nearby_wifi">Nearby Wi-Fi</string>
     <string name="menu_settings">Settings</string>
     <string name="menu_root_diagnostics">Environment Status</string>
     <string name="menu_data_backup">Data Backup</string>
@@ -27,27 +27,27 @@
     <!-- Common Actions -->
     <string name="action_start_mock">Start mock</string>
     <string name="action_stop_mock">Stop mock</string>
-    <string name="action_pause">PAUSE</string>
-    <string name="action_resume">RESUME</string>
-    <string name="action_cancel">CANCEL</string>
-    <string name="action_confirm">CONFIRM</string>
-    <string name="action_save">SAVE</string>
-    <string name="action_parse">PARSE</string>
-    <string name="action_import_from_file">IMPORT FILE</string>
+    <string name="action_pause">Pause</string>
+    <string name="action_resume">Resume</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_confirm">Confirm</string>
+    <string name="action_save">Save</string>
+    <string name="action_parse">Parse</string>
+    <string name="action_import_from_file">Import file</string>
     <string name="action_pin_to_top">Pin To Top</string>
     <string name="action_unpin">Unpin</string>
     <string name="action_edit">Edit</string>
     <string name="action_delete">Delete</string>
     <string name="action_share">Share</string>
-    <string name="action_clear_all">CLEAR ALL</string>
+    <string name="action_clear_all">Clear all</string>
     <string name="action_manual_input">Manual Input</string>
-    <string name="action_go_to_settings">SETTINGS</string>
-    <string name="action_skip">SKIP</string>
-    <string name="action_confirm_allowed">ALLOW</string>
-    <string name="action_switch_noroot">USE NOROOT</string>
-    <string name="action_open_diagnostics">STATUS</string>
-    <string name="action_copy_report">COPY</string>
-    <string name="action_test_su_grant">AUTHORIZE</string>
+    <string name="action_go_to_settings">Settings</string>
+    <string name="action_skip">Skip</string>
+    <string name="action_confirm_allowed">Allow</string>
+    <string name="action_switch_noroot">Use no-root</string>
+    <string name="action_open_diagnostics">Status</string>
+    <string name="action_copy_report">Copy</string>
+    <string name="action_test_su_grant">Authorize</string>
     <string name="action_show_system_apps">Show System Apps</string>
     <string name="action_add_waypoint">Add Waypoint</string>
     <string name="action_clear_waypoints">Clear Waypoints</string>
@@ -57,14 +57,14 @@
     <string name="label_lat_lng">Lat/Lng:</string>
     <string name="label_cells">Cells</string>
     <string name="label_joystick">Joystick</string>
-    <string name="label_history_locations">History Locations</string>
+    <string name="label_history_locations">Recent places</string>
     <string name="hint_no_target_selected">No location selected</string>
     <string name="hint_search_history">Search...</string>
-    <string name="hint_empty_locations">Tap + to add a location</string>
+    <string name="hint_empty_locations">Tap Add to save a place</string>
 
     <!-- FAB Chooser -->
     <string name="fab_select_location">Select on Map</string>
-    <string name="fab_select_location_desc">Pick coordinates on map</string>
+    <string name="fab_select_location_desc">Tap the map on the home screen</string>
     <string name="fab_capture_location">Capture Location</string>
     <string name="fab_capture_location_desc">Use current device position</string>
     <string name="fab_import_location">Import Location</string>
@@ -82,7 +82,7 @@
 
     <!-- Capture Dialog -->
     <string name="dialog_capture_title">Capture Location</string>
-    <string name="dialog_capture_start">CAPTURE</string>
+    <string name="dialog_capture_start">Capture</string>
     <string name="dialog_capture_reading">Locating...</string>
     <string name="dialog_capture_failed">Location unavailable</string>
     <string name="capture_source_auto">Auto</string>
@@ -106,7 +106,7 @@
     <string name="label_end_point">End point</string>
     <string name="label_sf">Speed</string>
     <string name="label_repeat">Repeat</string>
-    <string name="label_history_routes">History Routes</string>
+    <string name="label_history_routes">Recent routes</string>
     <string name="hint_empty_routes">Tap + to add a route</string>
     <string name="dialog_add_route_title">Add Route</string>
     <string name="dialog_route_speed_title">Route Speed</string>
@@ -122,11 +122,11 @@
     <string name="action_enter_coords">Enter Coordinates</string>
 
     <!-- Mock WIFI -->
-    <string name="label_target_wifi">TARGET WIFI</string>
-    <string name="label_history_wifi">History WIFI</string>
+    <string name="label_target_wifi">Target Wi-Fi</string>
+    <string name="label_history_wifi">Recent Wi-Fi</string>
     <string name="msg_wifi_root_notice">Requires ROOT mode</string>
-    <string name="dialog_add_wifi_title">Add WIFI</string>
-    <string name="wifi_scan_nearby">Scan Nearby WIFI</string>
+    <string name="dialog_add_wifi_title">Add Wi-Fi</string>
+    <string name="wifi_scan_nearby">Scan Nearby Wi-Fi</string>
     <string name="wifi_manual_entry">Manual Entry</string>
     <string name="hint_ssid">SSID</string>
     <string name="hint_bssid">BSSID (AA:BB:CC:DD:EE:FF)</string>
@@ -145,14 +145,14 @@
     <string name="label_speed">Speed</string>
     <string name="label_bearing">Bearing</string>
     <string name="msg_no_cells">No cell info</string>
-    <string name="msg_no_wifi">No WiFi results</string>
+    <string name="msg_no_wifi">No Wi-Fi results</string>
 
     <!-- Run Mode & Permissions Flow -->
     <string name="dialog_run_mode_title">Run Mode</string>
-    <string name="mode_noroot_title">NOROOT</string>
+    <string name="mode_noroot_title">No root</string>
     <string name="mode_noroot_desc">No root required. Uses system mock location.</string>
-    <string name="mode_root_title">ROOT</string>
-    <string name="mode_root_desc">Requires root. Supports location, WiFi, cells and per-app mocking.</string>
+    <string name="mode_root_title">Root</string>
+    <string name="mode_root_desc">Requires root. Supports location, Wi-Fi, cells and per-app mocking.</string>
     <string name="dialog_mock_perm_title">Mock Location Permission</string>
     <string name="dialog_mock_perm_msg">Select LocLab in Developer Options.</string>
     <string name="dialog_usage_access_title">Usage Access</string>
@@ -183,7 +183,7 @@
     <string name="pref_language">Language</string>
     <string name="pref_theme">Appearance</string>
     <string name="pref_skin">App Skin</string>
-    <string name="cat_mock_location">LOCATION</string>
+    <string name="cat_mock_location">Location</string>
     <string name="pref_default_map">Map Style</string>
     <string name="pref_custom_tile">Custom Tile URL</string>
     <string name="pref_custom_tile_summary">Template with {z}, {x}, {y}</string>
@@ -206,22 +206,22 @@
     <string name="pref_external_api">External API</string>
     <string name="pref_external_api_summary">Control via ADB broadcast</string>
 
-    <string name="cat_mock_cells">CELLS</string>
+    <string name="cat_mock_cells">Cells</string>
     <string name="pref_china_carrier">Mainland China Carrier</string>
     <string name="msg_cells_require_root">Cell mocking requires ROOT / LSPosed mode</string>
     <string name="cell_simulated_badge">Simulated • %1$s</string>
     <string name="pref_mock_sim_root">Mock SIM (ROOT)</string>
     <string name="pref_mock_sim_root_summary">Report SIM ready state</string>
 
-    <string name="cat_mock_steps">STEPS</string>
+    <string name="cat_mock_steps">Steps</string>
     <string name="pref_steps_reset">Daily Step Reset</string>
     <string name="pref_steps_reset_summary">Reset simulated steps at midnight</string>
 
-    <string name="cat_multi_platform">PLATFORM</string>
+    <string name="cat_multi_platform">Platform</string>
     <string name="pref_x86_abi">x86 Compatibility</string>
     <string name="pref_x86_abi_summary">Emulator ROOT compatibility</string>
 
-    <string name="cat_debug">SYSTEM / ROOT</string>
+    <string name="cat_debug">System / root</string>
     <string name="pref_sys_ready_time">Boot Delay (ms)</string>
     <string name="pref_selinux_status">SELinux</string>
     <string name="pref_selinux_auto">Auto-restore SELinux</string>
@@ -235,14 +235,14 @@
     <string name="pref_open_root_diag">Environment Status</string>
     <string name="pref_open_root_diag_summary">Root, SELinux, Xposed &amp; permissions</string>
 
-    <string name="cat_other">DATA</string>
+    <string name="cat_other">Data</string>
     <string name="pref_history_size">History Limit</string>
     <string name="pref_clear_cache">Clear Cache &amp; Traces</string>
     <string name="pref_clear_cache_summary">Select caches or usage traces to clear</string>
     <string name="pref_clear_cache_summary_fmt">Map %1$s • Logs %2$s • History %3$d</string>
     <string name="cache_cat_map_tiles">Map Tile Cache (%1$s)</string>
     <string name="cache_cat_logs_temp">Diagnostic Logs &amp; Temp (%1$s)</string>
-    <string name="cache_cat_history">Saved Locations, Routes &amp; WiFi (%1$d)</string>
+    <string name="cache_cat_history">Saved Locations, Routes &amp; Wi-Fi (%1$d)</string>
     <string name="cache_cat_traces">App Usage Traces (last mock, steps, targets, bridge)</string>
     <string name="action_clear_selected">Clear Selected</string>
     <string name="msg_cache_cleared">Cleared %1$d item(s)</string>
@@ -252,7 +252,7 @@
     <string name="pref_data_import">Import Backup</string>
     <string name="pref_data_import_summary">Restore data from JSON</string>
 
-    <string name="cat_about">ABOUT</string>
+    <string name="cat_about">About</string>
     <string name="pref_version">Version</string>
 
     <!-- Misc -->
@@ -475,7 +475,7 @@
     <string name="env_detail_none">None</string>
     <string name="env_far_hint">Replays only while the mocked position is within 3 km of where it was captured.</string>
     <!-- 气压计与蓝牙 -->
-    <string name="cat_mock_sensors">SENSORS &amp; BLUETOOTH (ROOT)</string>
+    <string name="cat_mock_sensors">Sensors &amp; Bluetooth (root)</string>
     <string name="pref_mock_barometer">Mock barometer</string>
     <string name="pref_mock_barometer_summary">Report air pressure that matches the mocked altitude (standard atmosphere, with slow natural drift)</string>
     <string name="pref_mock_bluetooth">Mock Bluetooth</string>
@@ -499,7 +499,7 @@
     <string name="action_export_gpx">Export GPX file</string>
     <string name="msg_gpx_exported">GPX file saved</string>
     <string name="msg_gpx_export_failed">Could not save the GPX file</string>
-    <string name="label_route_distance">Dist:</string>
+    <string name="label_route_distance">Distance</string>
     <!-- v2 底部导航 -->
     <string name="tab_location">Location</string>
     <string name="tab_route">Route</string>
@@ -520,7 +520,7 @@
     <string name="sum_settings">Theme, maps, language, sensors and more</string>
     <string name="me_about">About</string>
     <string name="me_about_summary">Version %1$s · open source, no ads · map data © OpenStreetMap contributors</string>
-    <string name="map_preview_desc">Map of the target location. Tap to pick a place.</string>
+    <string name="map_preview_desc">Map. Tap to pick a place, or search above.</string>
     <string name="title_cloud_sync">Cloud sync</string>
     <string name="sync_intro">Two-way merge of your places, routes, Wi-Fi, target apps and environment snapshots with storage you own. Nothing is overwritten: items missing on either side are added. Settings and keys are never uploaded.</string>
     <string name="sync_saf_title">Cloud drive (Google Drive, OneDrive, Dropbox…)</string>
@@ -646,7 +646,7 @@
     <string name="run_draft_saved">Recording saved as a route.</string>
     <string name="run_stop_recording_first">Stop the recording first.</string>
     <string name="run_section_pace">Pace</string>
-    <string name="run_pace_hint">Pace (min\'sec\" per km)</string>
+    <string name="run_pace_hint">Pace (per km)</string>
     <string name="run_speed_hint">Speed (m/s)</string>
     <string name="run_pace_info_fmt">%1$.1f km/h · cadence about %2$d steps/min</string>
     <string name="run_preset_walk">Walk</string>
@@ -753,4 +753,112 @@
     <string name="status_off">Off</string>
     <string name="map_pick_cue">Tap map to pick</string>
     <string name="tile_campus_subtitle">Laps &amp; gait</string>
+    <string name="menu_section_tools">Tools</string>
+    <string name="action_choose_location">Choose a location</string>
+    <string name="action_add_location">Add a location</string>
+    <string name="action_add_short">Add</string>
+    <string name="label_selected">Selected</string>
+    <string name="home_empty_places">No saved places yet.</string>
+    <string name="desc_search_history">Search history</string>
+    <string name="hint_no_wifi_selected">No Wi-Fi selected</string>
+    <string name="hint_empty_wifi">No Wi-Fi yet. Tap + to add one.</string>
+    <string name="action_add_wifi_short">Add a Wi-Fi</string>
+    <string name="diag_package">Package</string>
+    <string name="diag_root">Root</string>
+    <string name="diag_xposed_active">Module active</string>
+    <string name="diag_mode">Run mode</string>
+    <string name="diag_mock_permission">Mock location app</string>
+    <string name="diag_usage_access">Usage access</string>
+    <string name="diag_target_apps">Target apps</string>
+    <string name="diag_steps">Simulated steps</string>
+    <string name="diag_version">Version</string>
+    <string name="diag_device">Device</string>
+    <string name="diag_authorize">Authorize</string>
+    <string name="diag_yes">Yes</string>
+    <string name="diag_no">No</string>
+    <string name="diag_unavailable">Unavailable</string>
+    <string name="diag_unknown">Unknown</string>
+    <string name="diag_not_found">Not found</string>
+    <string name="diag_installed">Installed</string>
+    <string name="diag_not_set">Not set</string>
+    <string name="home_no_match">No matching places</string>
+    <string name="action_use_location">Use this location</string>
+    <string name="pick_locating_address">Looking up address…</string>
+    <string name="pick_no_address">Unnamed place</string>
+    <string name="pref_open_repo_summary">Source code and releases on GitHub</string>
+    <string name="action_back">Back</string>
+    <string name="hint_start_coords">Start (lat,lng)</string>
+    <string name="hint_end_coords">End (lat,lng)</string>
+    <string name="hint_lat_lng">Latitude,longitude</string>
+    <string name="action_more">More</string>
+    <string name="label_connected">Connected</string>
+    <string name="label_hidden_wifi">(Hidden network)</string>
+    <string name="pref_open_repo">Project page</string>
+    <string name="home_tap_map_hint">Tap anywhere on the map to pick a place</string>
+    <string name="action_move_here">Move here</string>
+    <string name="action_discard_pick">Discard this place</string>
+    <string name="action_recenter">Back to selected place</string>
+    <string name="action_clear_search">Clear search</string>
+    <string name="search_in_progress">Searching…</string>
+    <string name="search_no_result">No matching place</string>
+    <string name="desc_sheet_handle">Drag to resize the panel</string>
+    <string name="action_stop_short">Stop</string>
+    <string name="ai_mode_chat">Chat</string>
+    <string name="ai_mode_agent">Agent</string>
+    <string name="ai_tools">External tools (MCP)</string>
+    <string name="ai_tools_desc">Connect online tool servers so the assistant can use them. What you ask about is sent to that server, so only add ones you trust.</string>
+    <string name="ai_tools_add">Add a tool server</string>
+    <string name="ai_tools_url">Web address or JSON config</string>
+    <string name="ai_tools_url_help">Paste the server\'s address, or the mcpServers JSON used by Claude and Cursor</string>
+    <string name="ai_tools_name">Name (optional)</string>
+    <string name="ai_tools_token">Access token (optional)</string>
+    <string name="ai_tools_connecting">Connecting…</string>
+    <string name="ai_tools_failed">Couldn\'t connect: %1$s</string>
+    <string name="ai_tools_add_anyway">Add anyway</string>
+    <string name="ai_tools_count">%1$s · %2$d tools</string>
+    <string name="ai_tools_remove">Remove %1$s</string>
+    <string name="pref_bug_report">Copy bug report</string>
+    <string name="pref_bug_report_desc">For your own AI to read and fix. Coordinates, Wi‑Fi names and keys are removed.</string>
+    <string name="msg_bug_report_copied">Copied. Paste it to your AI along with what went wrong.</string>
+    <string name="ai_perm_title">Permissions</string>
+    <string name="ai_empty_title_agent">What should the agent take on?</string>
+    <string name="ai_empty_sub_agent">Everything in Chat, plus external tools and tracking down bugs in LocLab\'s own source code.</string>
+    <string name="ai_agent_bug">LocLab has a bug. Find it and fix it</string>
+    <string name="ai_agent_tools">Which external tools are connected?</string>
+    <string name="ai_agent_github">Help me connect GitHub</string>
+    <string name="ai_perm_read_only">Look only</string>
+    <string name="ai_perm_read_only_desc">Looks things up and plans. Changes nothing.</string>
+    <string name="ai_tools_github">Fill in GitHub (for fixing bugs)</string>
+    <string name="action_add">Add</string>
+    <string name="ai_tools_github_help">Needs a GitHub access token that can read and write your own fork</string>
+    <string name="ai_perm_ask">Ask every time</string>
+    <string name="ai_perm_ask_desc">Every change needs your OK first</string>
+    <string name="ai_perm_auto">Auto</string>
+    <string name="ai_perm_auto_desc">Does safe things right away. Asks before risky ones.</string>
+    <string name="ai_perm_full">Full access</string>
+    <string name="ai_perm_full_desc">Does everything without asking. Undo if it gets something wrong.</string>
+    <string name="ai_perm_full_warn">With full access the assistant never asks first. That includes bulk deletes, emptying the trash, switching run mode, Root and stealth settings, keys and passwords, and cloud sync. It also reads web pages, and a misleading page could make it do the wrong thing.\n\nMost steps have an Undo button that works until the app is closed. Data already sent to the cloud can\'t be taken back.</string>
+    <string name="ai_perm_full_enable">Turn on</string>
+    <string name="ai_ask_permission">Needs your OK</string>
+    <string name="ai_ask_question">Question for you</string>
+    <string name="ai_ask_allow">Allow</string>
+    <string name="ai_ask_allow_session">Always allow in this chat</string>
+    <string name="ai_ask_deny">Don\'t allow</string>
+    <string name="ai_ask_allowed">Allowed</string>
+    <string name="ai_ask_denied">Not allowed</string>
+    <string name="ai_ask_answered">You answered: %1$s</string>
+    <string name="ai_ask_denied_with">Not allowed: %1$s</string>
+    <string name="ai_ask_expired">No longer waiting</string>
+    <string name="ai_waiting">Waiting for you. Tap the card or type.</string>
+    <string name="ai_undo">Undo</string>
+    <string name="ai_undone">Undone</string>
+    <string name="ai_memory">What it remembers</string>
+    <string name="ai_memory_empty">Nothing yet. Say “remember that I usually walk” and it will.</string>
+    <string name="ai_memory_delete_hint">Tap one to forget it</string>
+    <string name="ai_memory_forget">Forget this?</string>
+    <string name="ai_memory_forget_action">Forget</string>
+    <string name="ai_setting_route_speed">Default route speed (km/h)</string>
+    <string name="ai_setting_joystick_speed">Joystick speed (km/h)</string>
+    <string name="ai_setting_route_repeat">Loop routes</string>
+    <string name="ai_suggest_theme">Turn on dark theme</string>
 </resources>

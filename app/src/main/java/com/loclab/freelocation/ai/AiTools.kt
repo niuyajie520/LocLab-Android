@@ -17,6 +17,7 @@ import com.loclab.freelocation.engine.RootShell
 import com.loclab.freelocation.util.AppDispatchers
 import com.loclab.freelocation.util.CoordSystem
 import com.loclab.freelocation.util.CoordTransform
+import com.loclab.freelocation.util.BugReport
 import com.loclab.freelocation.util.DiagnosticLogger
 import com.loclab.freelocation.util.ElevationHelper
 import com.loclab.freelocation.util.FlightProfile
@@ -25,18 +26,33 @@ import com.loclab.freelocation.util.GeocoderService
 import com.loclab.freelocation.util.OsrmRouteHelper
 import com.loclab.freelocation.xposed.LocLabXposedStatus
 import kotlinx.coroutines.withContext
+import kotlin.random.Random
 import org.json.JSONArray
 import org.json.JSONObject
-import java.io.RandomAccessFile
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
 import kotlin.math.abs
 
-/** 工具执行时需要界面配合的地方（弹授权确认框等）。 */
-interface AiToolHost {
-    /** 免 ROOT 模式首次开始模拟前的授权确认；返回用户是否同意。 */
-    suspend fun confirmMockAuthorization(): Boolean
+/** 需要聊天页配合的地方，由 Activity 实现。 */
+interface AiChatHost {
+    /** 弹系统授权框，等用户选完。 */
+    suspend fun requestPermissions(permissions: List<String>)
+
+    /** 打开 [AiAppTools.PAGES] 里的页面；成功返回 null，否则返回原因。 */
+    suspend fun openPage(page: String): String?
+
+    /** 换了皮肤或 AI 配置，正在显示的聊天页要跟着更新。 */
+    fun onAppearanceChanged()
+}
+
+/** 工具执行时能用到的外部能力，由 [AiChatSession] 实现。 */
+interface AiToolHost : AiChatHost {
+    /** 问用户一个问题，挂起到用户回答为止。 */
+    suspend fun askUser(question: String, options: List<String>): String
+
+    /** 撤销这个对话里最近一次可以撤销的操作，返回还原了什么；没有可撤销的返回 null。 */
+    suspend fun undoLast(): String?
 }
 
 /**
@@ -50,6 +66,25 @@ class AiTools(
 ) {
 
     private val app get() = LocLabApp.from(context)
+    private val appTools = AiAppTools(context, host, ::preflight)
+
+    /** 取走刚成功的那一步的撤销办法。 */
+    fun takeUndo(): UndoStep? = appTools.undo.also { appTools.undo = null }
+
+    /** 取走刚写进设置的密钥，好从聊天记录里抹掉。 */
+    fun takeSecrets(): List<String> = appTools.secrets.toList().also { appTools.secrets.clear() }
+
+    /** 动手前给用户看的标题和细节。 */
+    suspend fun describe(name: String, args: JSONObject): Pair<String, String> =
+        runCatching { appTools.describe(name, args) }.getOrNull() ?: (AiChatSession.toolLabel(name, args) to "")
+
+    /** 登记给 Koog 的工具。引擎和服务按 UI 线程的用法调用；耗时部分在工具内部自己切 io。 */
+    fun koogTools(): List<JsonTool> = schemas().let { all ->
+        (0 until all.length()).map { i ->
+            val d = SchemaDescriptor.fromOpenAi(all.getJSONObject(i))
+            JsonTool(d) { args -> withContext(AppDispatchers.main) { execute(d.name, args) } }
+        }
+    }
 
     fun schemas(): JSONArray = JSONArray().apply {
         put(fn("get_status", "读取当前模拟状态：是否在模拟定位/路线/WiFi、当前坐标、路线进度、运行模式、摇杆和基站开关。", obj()))
@@ -145,6 +180,7 @@ class AiTools(
             obj(req("route_id", "name"), "route_id" to int("路线 id（来自 list_saved_routes）"), "name" to str("新名称"))))
         put(fn("read_diagnostics", "读取 App 诊断日志的最后若干行，用来解释模拟失败的原因。日志里可能有坐标，只在用户问为什么失败/不生效时调用。",
             obj(req(), "lines" to int("读取最后多少行，默认 80，最多 300"))))
+        AiAppTools.schemas().forEach { put(it) }
     }
 
     /** 执行一次工具调用；任何异常都转成 {"ok":false,"error":...}，让模型自己处理。 */
@@ -152,7 +188,50 @@ class AiTools(
         val args = runCatching { JSONObject(argumentsJson) }.getOrElse {
             return err("arguments 不是合法 JSON: ${it.message}")
         }
+        appTools.undo = null
         return try {
+            val restore = undoFor(name, args)
+            val result = run(name, args)
+            if (restore != null && JSONObject(result).optBoolean("ok")) appTools.undo = restore(JSONObject(result))
+            result
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            err(e.message ?: e.javaClass.simpleName)
+        }
+    }
+
+    /** 执行前记下现状，执行成功后变成撤销办法。返回 null 表示这个工具没有（或自己留了）撤销办法。 */
+    private suspend fun undoFor(name: String, args: JSONObject): ((JSONObject) -> UndoStep?)? {
+        val snap = app.controller.snapshot.value
+        val oldPlace = if (snap.isMockingLocation && !snap.isMockingRoute) snap.currentLocation else null
+        suspend fun goBack(place: MockLocationItem) {
+            val r = app.controller.startSingleAndAwait(place)
+            if (r is EngineResult.Error) throw IllegalStateException(r.message)
+        }
+        return when (name) {
+            // 原来在跑路线的话，断点接不回去，就不给撤销
+            "set_location", "start_route" -> when {
+                oldPlace != null -> { _ -> UndoStep("回到「${oldPlace.name}」") { goBack(oldPlace) } }
+                !snap.isAnyMocking -> { _ -> UndoStep("停止模拟") { app.controller.stopMock() } }
+                else -> null
+            }
+            "stop_mock", "cleanup_environment" -> oldPlace?.let { p -> { _ -> UndoStep("重新模拟「${p.name}」") { goBack(p) } } }
+            "set_joystick" -> { _ -> UndoStep("摇杆恢复原样") { app.controller.setJoystickActive(snap.joystickActive) } }
+            "set_cells_enabled" -> { _ -> UndoStep("基站模拟恢复原样") { app.controller.setCellsEnabled(snap.cellsMockEnabled) } }
+            "start_wifi_mock" -> if (snap.isMockingWifi) null else { _ -> UndoStep("停止模拟 WiFi") { app.controller.stopWifiMock() } }
+            "save_location" -> { o -> UndoStep("取消收藏") { app.repo.deleteLocation(o.getLong("location_id")) } }
+            "rename_location" -> app.repo.location(args.optLong("location_id"))?.let { old ->
+                { _ -> UndoStep("名字改回「${old.name}」") { app.repo.updateLocation(old) } }
+            }
+            "rename_route" -> app.repo.route(args.optLong("route_id"))?.let { old ->
+                { _ -> UndoStep("名字改回「${old.name}」") { app.repo.updateRoute(old) } }
+            }
+            else -> null
+        }
+    }
+
+    private suspend fun run(name: String, args: JSONObject): String =
             when (name) {
                 "get_status" -> getStatus()
                 "web_search" -> webSearch(args)
@@ -177,12 +256,9 @@ class AiTools(
                 "rename_location" -> renameLocation(args)
                 "rename_route" -> renameRoute(args)
                 "read_diagnostics" -> readDiagnostics(args)
-                else -> err("未知工具: $name")
+                "undo" -> host.undoLast()?.let { JSONObject().put("ok", true).put("restored", it).toString() } ?: err("没有可以撤销的操作")
+                else -> appTools.execute(name, args) ?: err("未知工具: $name")
             }
-        } catch (e: Exception) {
-            err(e.message ?: e.javaClass.simpleName)
-        }
-    }
 
     // ---------------- 各工具实现 ----------------
 
@@ -853,21 +929,8 @@ class AiTools(
 
     private suspend fun readDiagnostics(args: JSONObject): String {
         val n = args.optInt("lines", 80).coerceIn(1, 300)
-        val file = DiagnosticLogger.logFile(context)
-        if (!file.exists() || file.length() == 0L) {
-            return err("没有诊断日志。请用户到 设置 里打开诊断日志，复现一次问题后再问。")
-        }
-        val text = withContext(AppDispatchers.io) {
-            RandomAccessFile(file, "r").use { raf ->
-                val len = raf.length()
-                val from = maxOf(0L, len - 64 * 1024)
-                raf.seek(from)
-                val buf = ByteArray((len - from).toInt())
-                raf.readFully(buf)
-                String(buf, Charsets.UTF_8)
-            }
-        }
-        val lines = text.lines().filter { it.isNotBlank() }.takeLast(n)
+        val lines = withContext(AppDispatchers.io) { BugReport.tail(DiagnosticLogger.logFile(context)) }.takeLast(n)
+        if (lines.isEmpty()) return err("没有诊断日志。请用户到 设置 里打开诊断日志，复现一次问题后再问。")
         return JSONObject().apply {
             put("ok", true)
             put("lines", lines.size)
@@ -966,23 +1029,20 @@ class AiTools(
     /** 返回 null 表示可以开始；否则返回给模型/用户看的原因。 */
     private suspend fun preflight(): String? {
         val mode = app.prefs.runMode
-            ?: return "还没选择运行模式。请用户先在主界面点一次“开始”并选择 ROOT / 免 ROOT 模式。"
+            ?: return "还没选择运行模式。先用 request_permission 试 root，拿到就用 set_run_mode 选 root，拿不到就选 noroot，然后重试。"
         val fine = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION)
         if (fine != PackageManager.PERMISSION_GRANTED) {
-            return "缺少定位权限。请用户先在主界面点一次“开始”并授予定位权限。"
+            return "缺少定位权限。先用 request_permission 申请 location，然后重试。"
         }
         if (mode == RunMode.ROOT) {
             val env = withContext(AppDispatchers.io) { RootShell.detectEnvironment() }
             app.controller.updateRootStatus(env.summaryLine())
             val pureLspReady = app.prefs.pureLspStealth && LocLabXposedStatus.isModuleActive()
             return if (env.hasRootAccess || pureLspReady) null
-            else "ROOT 不可用（${env.summaryLine()}），请切换到免 ROOT 模式或检查 ROOT 授权。"
+            else "ROOT 不可用（${env.summaryLine()}），可以用 set_run_mode 切到 noroot 再试。"
         }
         if (!NoRootMockEngine.isMockLocationPermitted(context)) {
-            return "LocLab 还不是系统的“模拟位置信息应用”。请用户到 开发者选项 → 选择模拟位置信息应用 → 选 LocLab。"
-        }
-        if (!app.prefs.authRememberedNoRoot && !host.confirmMockAuthorization()) {
-            return "用户取消了授权确认。"
+            return "LocLab 还不是系统的“模拟位置信息应用”。先用 request_permission 申请 mock_location，然后重试。"
         }
         return null
     }

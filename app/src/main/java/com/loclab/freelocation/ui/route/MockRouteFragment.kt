@@ -1,5 +1,8 @@
 package com.loclab.freelocation.ui.route
 
+import com.loclab.freelocation.ui.markSelected
+import com.loclab.freelocation.ui.dialogs.DialogField
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import android.Manifest
 import android.app.Activity
 import android.content.Intent
@@ -16,7 +19,6 @@ import android.widget.EditText
 import android.widget.PopupMenu
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.appcompat.app.AlertDialog
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
@@ -100,6 +102,7 @@ class MockRouteFragment : Fragment(), MainFabHandler {
             }
         }
         app = LocLabApp.from(requireContext())
+        restoreHalfPick(savedInstanceState)
         adapter = RouteHistoryAdapter(
             onClick = { selectRoute(it) },
             onLongClick = { anchor, r -> showRouteMenu(anchor, r) }
@@ -174,7 +177,30 @@ class MockRouteFragment : Fragment(), MainFabHandler {
             val b = _binding ?: return@launch
             adapter.submitList(list)
             b.emptyRoutes.visibility = if (list.isEmpty()) View.VISIBLE else View.GONE
-            if (saved != null) selectRoute(saved)
+            // 只选了起点或终点就离开过：回来继续选，别被已存的路线盖掉
+            if (saved != null && !hasHalfPick()) selectRoute(saved)
+        }
+    }
+
+    private fun hasHalfPick(): Boolean = selectedRoute == null && (startLat != null || endLat != null)
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        if (!hasHalfPick()) return
+        startLat?.let { la -> startLng?.let { ln -> outState.putDoubleArray(STATE_START, doubleArrayOf(la, ln)) } }
+        endLat?.let { la -> endLng?.let { ln -> outState.putDoubleArray(STATE_END, doubleArrayOf(la, ln)) } }
+        outState.putString(STATE_START_NAME, startName)
+        outState.putString(STATE_END_NAME, endName)
+    }
+
+    private fun restoreHalfPick(state: Bundle?) {
+        state?.getDoubleArray(STATE_START)?.takeIf { it.size == 2 }?.let {
+            startLat = it[0]; startLng = it[1]; startName = state.getString(STATE_START_NAME).orEmpty()
+            binding.tvStartPoint.text = startName
+        }
+        state?.getDoubleArray(STATE_END)?.takeIf { it.size == 2 }?.let {
+            endLat = it[0]; endLng = it[1]; endName = state.getString(STATE_END_NAME).orEmpty()
+            binding.tvEndPoint.text = endName
         }
     }
 
@@ -185,7 +211,7 @@ class MockRouteFragment : Fragment(), MainFabHandler {
         } else {
             getString(R.string.route_record_start)
         }
-        AlertDialog.Builder(requireContext())
+        MaterialAlertDialogBuilder(requireContext())
             .setTitle(R.string.dialog_add_route_title)
             .setItems(arrayOf(getString(R.string.route_add_manual), recordLabel)) { _, which ->
                 if (which == 0) showManualRouteDialog() else toggleRecording()
@@ -241,7 +267,7 @@ class MockRouteFragment : Fragment(), MainFabHandler {
 
     private fun showManualRouteDialog() {
         val dbBinding = DialogAddRouteBinding.inflate(layoutInflater)
-        AlertDialog.Builder(requireContext())
+        MaterialAlertDialogBuilder(requireContext())
             .setTitle(R.string.dialog_add_route_title)
             .setView(dbBinding.root)
             .setNegativeButton(R.string.action_cancel, null)
@@ -283,7 +309,7 @@ class MockRouteFragment : Fragment(), MainFabHandler {
     private fun showPointChooser(isStart: Boolean) {
         pickingStart = isStart
         val titleRes = if (isStart) R.string.title_select_start else R.string.title_select_end
-        AlertDialog.Builder(requireContext())
+        MaterialAlertDialogBuilder(requireContext())
             .setTitle(titleRes)
             .setItems(arrayOf(getString(R.string.action_pick_map), getString(R.string.action_enter_coords))) { _, which ->
                 if (which == 0) {
@@ -292,13 +318,13 @@ class MockRouteFragment : Fragment(), MainFabHandler {
                             .putExtra(MapPickerActivity.EXTRA_TITLE, getString(titleRes))
                     )
                 } else {
-                    val et = EditText(requireContext()).apply { hint = "lat,lng" }
-                    AlertDialog.Builder(requireContext())
+                    val field = DialogField(requireContext(), getString(R.string.hint_lat_lng))
+                    MaterialAlertDialogBuilder(requireContext())
                         .setTitle(titleRes)
-                        .setView(et)
+                        .setView(field.view)
                         .setNegativeButton(R.string.action_cancel, null)
                         .setPositiveButton(R.string.action_confirm) { _, _ ->
-                            val parsed = CoordinateParser.parse(et.text?.toString().orEmpty())
+                            val parsed = CoordinateParser.parse(field.input.text?.toString().orEmpty())
                             if (parsed == null) {
                                 Toast.makeText(requireContext(), R.string.msg_invalid_coords, Toast.LENGTH_SHORT).show()
                                 return@setPositiveButton
@@ -341,6 +367,7 @@ class MockRouteFragment : Fragment(), MainFabHandler {
     private fun selectRoute(r: MockRouteItem) {
         selectedRoute = r
         app.prefs.selectedRouteId = r.id
+        adapter.selectedId = r.id
         startLat = r.startLat; startLng = r.startLng; startName = r.startName
         endLat = r.endLat; endLng = r.endLng; endName = r.endName
         binding.tvStartPoint.text = r.startName
@@ -355,7 +382,7 @@ class MockRouteFragment : Fragment(), MainFabHandler {
             getString(R.string.speed_drive),
             getString(R.string.speed_custom)
         )
-        AlertDialog.Builder(requireContext())
+        MaterialAlertDialogBuilder(requireContext())
             .setTitle(R.string.dialog_route_speed_title)
             .setItems(items) { _, which ->
                 when (which) {
@@ -363,16 +390,16 @@ class MockRouteFragment : Fragment(), MainFabHandler {
                     1 -> setSpeed(5.0f)
                     2 -> setSpeed(15.0f)
                     3 -> {
-                        val et = EditText(requireContext()).apply {
-                            inputType = android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL
-                            setText(app.prefs.routeSpeedMps.toString())
-                        }
-                        AlertDialog.Builder(requireContext())
+                        val field = DialogField(
+                            requireContext(), getString(R.string.field_speed), app.prefs.routeSpeedMps.toString(),
+                            android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL
+                        )
+                        MaterialAlertDialogBuilder(requireContext())
                             .setTitle(R.string.speed_custom)
-                            .setView(et)
+                            .setView(field.view)
                             .setNegativeButton(R.string.action_cancel, null)
                             .setPositiveButton(R.string.action_confirm) { _, _ ->
-                                et.text?.toString()?.toFloatOrNull()?.let { setSpeed(it) }
+                                field.input.text?.toString()?.toFloatOrNull()?.let { setSpeed(it) }
                             }
                             .show()
                     }
@@ -391,7 +418,8 @@ class MockRouteFragment : Fragment(), MainFabHandler {
     private fun startCurrentRoute(hookChecked: Boolean = false) {
         val sl = startLat; val sg = startLng; val el = endLat; val eg = endLng
         if (sl == null || sg == null || el == null || eg == null) {
-            Toast.makeText(requireContext(), R.string.msg_route_pick_both, Toast.LENGTH_SHORT).show()
+            // 缺哪个点就直接打开哪个点的选择面板
+            showPointChooser(isStart = sl == null || sg == null)
             return
         }
         if (!hookChecked &&
@@ -399,7 +427,7 @@ class MockRouteFragment : Fragment(), MainFabHandler {
         ) return
         val mode = app.prefs.runMode ?: RunMode.NOROOT
         if (mode == RunMode.NOROOT && !NoRootMockEngine.isMockLocationPermitted(requireContext())) {
-            AlertDialog.Builder(requireContext())
+            MaterialAlertDialogBuilder(requireContext())
                 .setTitle(R.string.dialog_mock_perm_title)
                 .setMessage(R.string.dialog_mock_perm_msg)
                 .setNegativeButton(R.string.action_cancel, null)
@@ -425,7 +453,7 @@ class MockRouteFragment : Fragment(), MainFabHandler {
     }
 
     private fun showRouteMenu(anchor: View, item: MockRouteItem) {
-        val popup = PopupMenu(requireContext(), anchor)
+        val popup = PopupMenu(requireContext(), anchor, android.view.Gravity.END)
         popup.menu.add(0, 1, 0, if (item.pinned) R.string.action_unpin else R.string.action_pin_to_top)
         popup.menu.add(0, 2, 1, R.string.action_edit)
         popup.menu.add(0, 3, 2, R.string.action_share)
@@ -486,6 +514,15 @@ private class RouteHistoryAdapter(
     private val onLongClick: (View, MockRouteItem) -> Unit
 ) : ListAdapter<MockRouteItem, RouteHistoryAdapter.VH>(DIFF) {
 
+    /** 当前目标，在列表里用描边标出来。 */
+    var selectedId: Long? = null
+        set(value) {
+            if (field == value) return
+            val changed = setOf(field, value)
+            field = value
+            currentList.forEachIndexed { i, item -> if (item.id in changed) notifyItemChanged(i) }
+        }
+
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH =
         VH(ItemHistoryCardBinding.inflate(LayoutInflater.from(parent.context), parent, false))
 
@@ -497,8 +534,10 @@ private class RouteHistoryAdapter(
         holder.binding.tvSubLabel.setText(R.string.label_route_distance)
         holder.binding.tvSubValue.text = String.format(Locale.US, "%.2f km • %.1f m/s", distKm, r.speedMps)
         holder.binding.tvPinned.visibility = if (r.pinned) View.VISIBLE else View.GONE
+        holder.binding.markSelected(r.id == selectedId)
         holder.binding.root.setOnClickListener { onClick(r) }
         holder.binding.root.setOnLongClickListener { onLongClick(it, r); true }
+        holder.binding.btnMore.setOnClickListener { onLongClick(it, r) }
     }
 
     class VH(val binding: ItemHistoryCardBinding) : RecyclerView.ViewHolder(binding.root)
@@ -510,3 +549,8 @@ private class RouteHistoryAdapter(
         }
     }
 }
+
+private const val STATE_START = "half_start"
+private const val STATE_END = "half_end"
+private const val STATE_START_NAME = "half_start_name"
+private const val STATE_END_NAME = "half_end_name"

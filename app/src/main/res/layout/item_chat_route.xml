@@ -65,7 +65,7 @@
                     android:paddingTop="2dp"
                     android:paddingEnd="8dp"
                     android:paddingBottom="2dp"
-                    android:textSize="11sp" />
+                    android:textSize="12sp" />
             </LinearLayout>
 
             <TextView
@@ -110,7 +110,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
                 android:textColor="?attr/loclabTextMuted"
-                android:textSize="11sp" />
+                android:textSize="12sp" />
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -121,7 +121,7 @@
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnRouteMap"
-                    style="@style/Widget.MaterialComponents.Button.TextButton"
+                    style="@style/LocLabTextButton"
                     android:layout_width="wrap_content"
                     android:layout_height="40dp"
                     android:minWidth="0dp"
@@ -134,7 +134,7 @@
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnRouteEdit"
-                    style="@style/Widget.MaterialComponents.Button.TextButton"
+                    style="@style/LocLabTextButton"
                     android:layout_width="wrap_content"
                     android:layout_height="40dp"
                     android:minWidth="0dp"
@@ -152,7 +152,7 @@
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnRouteReject"
-                    style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                    style="@style/LocLabOutlinedButton"
                     android:layout_width="wrap_content"
                     android:layout_height="40dp"
                     android:minWidth="0dp"

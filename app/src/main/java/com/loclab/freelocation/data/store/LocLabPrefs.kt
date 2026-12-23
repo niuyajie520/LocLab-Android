@@ -331,23 +331,25 @@ class LocLabPrefs(context: Context) {
             .apply()
     }
 
+    /** 清空前的使用痕迹，撤销时用。 */
+    fun usageTraces(): Map<String, Any?> = raw.all.filterKeys { it in USAGE_TRACE_KEYS }
+
+    fun restoreUsageTraces(old: Map<String, Any?>) {
+        val e = raw.edit()
+        old.forEach { (k, v) ->
+            when (v) {
+                is String -> e.putString(k, v)
+                is Long -> e.putLong(k, v)
+                is Int -> e.putInt(k, v)
+                is Float -> e.putFloat(k, v)
+                is Boolean -> e.putBoolean(k, v)
+            }
+        }
+        e.apply()
+    }
+
     fun clearUsageTraces() {
-        raw.edit()
-            .remove(KEY_LAST_ACTIVE_KIND)
-            .remove(KEY_LAST_ACTIVE_LAT)
-            .remove(KEY_LAST_ACTIVE_LNG)
-            .remove(KEY_LAST_ACTIVE_ALT)
-            .remove(KEY_LAST_ACTIVE_NAME)
-            .remove(KEY_LAST_ACTIVE_ROUTE_ID)
-            .remove(KEY_SELECTED_LOCATION_ID)
-            .remove(KEY_SELECTED_ROUTE_ID)
-            .remove(KEY_SELECTED_WIFI_ID)
-            .remove(KEY_DAILY_STEPS_COUNT)
-            .remove(KEY_DAILY_STEPS_DAY)
-            .remove(KEY_JOYSTICK_ENABLED)
-            .remove(KEY_USAGE_ACCESS_ASKED)
-            .remove(KEY_BATTERY_TIP_SHOWN)
-            .commit()
+        raw.edit().apply { USAGE_TRACE_KEYS.forEach { remove(it) } }.commit()
     }
 
     private fun resetStepsIfNewDay() {
@@ -431,5 +433,22 @@ class LocLabPrefs(context: Context) {
         const val KEY_SKIPPED_UPDATE_VERSION = "skipped_update_version"
         const val KEY_LAST_RUN_VERSION_CODE = "last_run_version_code"
         const val KEY_PENDING_UPDATE_APK = "pending_update_apk"
+
+        private val USAGE_TRACE_KEYS = setOf(
+            KEY_LAST_ACTIVE_KIND,
+            KEY_LAST_ACTIVE_LAT,
+            KEY_LAST_ACTIVE_LNG,
+            KEY_LAST_ACTIVE_ALT,
+            KEY_LAST_ACTIVE_NAME,
+            KEY_LAST_ACTIVE_ROUTE_ID,
+            KEY_SELECTED_LOCATION_ID,
+            KEY_SELECTED_ROUTE_ID,
+            KEY_SELECTED_WIFI_ID,
+            KEY_DAILY_STEPS_COUNT,
+            KEY_DAILY_STEPS_DAY,
+            KEY_JOYSTICK_ENABLED,
+            KEY_USAGE_ACCESS_ASKED,
+            KEY_BATTERY_TIP_SHOWN,
+        )
     }
 }

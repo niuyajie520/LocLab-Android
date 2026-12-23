@@ -10,6 +10,7 @@ import com.loclab.freelocation.data.store.LocLabPrefs
 import com.loclab.freelocation.data.store.LocLabRepository
 import com.loclab.freelocation.engine.MockEngineController
 import com.loclab.freelocation.env.ActiveEnvironment
+import com.loclab.freelocation.util.BugReport
 import com.loclab.freelocation.util.AppDispatchers
 import com.loclab.freelocation.util.AppIconCache
 import com.loclab.freelocation.util.DiagnosticLogger
@@ -42,13 +43,14 @@ class LocLabApp : Application() {
         if (prefs.logcatEnabled) {
             DiagnosticLogger.start(this)
         }
+        BugReport.recordCrashes(this)
         // Open TLS/HTTP2 connections to the AMap tile hosts while the UI is still inflating,
         // so the first map screen does not pay DNS + handshake for every tile.
         MapTileSources.ensureInitialized(this)
         TileHttp.prewarm(prefs.defaultMap)
         restoreActiveEnvironment()
         CellTowerResolver.init(this)
-        // Global tactile spring click animations for icons, buttons, and cards
+        // Global tactile spring click animations for XML/View icons, buttons, and cards
         com.loclab.freelocation.ui.UiMotion.install(this)
         // 回收站里超过 7 天的条目彻底删除（IO 线程，不影响启动）
         AppDispatchers.appScope.launch { runCatching { repo.purgeExpiredTrash() } }

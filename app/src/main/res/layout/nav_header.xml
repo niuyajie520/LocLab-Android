@@ -6,7 +6,7 @@
     android:layout_height="wrap_content"
     android:orientation="vertical"
     android:paddingStart="20dp"
-    android:paddingTop="28dp"
+    android:paddingTop="16dp"
     android:paddingEnd="20dp"
     android:paddingBottom="10dp">
 
@@ -62,7 +62,7 @@
         android:focusable="true"
         android:foreground="?attr/selectableItemBackground"
         app:cardBackgroundColor="?attr/loclabCardBg"
-        app:cardCornerRadius="18dp"
+        app:cardCornerRadius="?attr/loclabItemCardRadius"
         app:cardElevation="0dp"
         app:strokeColor="?attr/loclabDivider"
         app:strokeWidth="1dp">
@@ -106,7 +106,7 @@
                     android:layout_marginTop="1dp"
                     android:text="@string/status_idle"
                     android:textColor="?attr/loclabTextSecondary"
-                    android:textSize="11sp" />
+                    android:textSize="12sp" />
             </LinearLayout>
 
             <ImageView

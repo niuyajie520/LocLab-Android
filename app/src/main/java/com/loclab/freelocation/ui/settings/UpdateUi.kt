@@ -1,5 +1,6 @@
 package com.loclab.freelocation.ui.settings
 
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import android.content.Intent
 import android.net.Uri
 import android.graphics.Color
@@ -9,7 +10,6 @@ import android.widget.ScrollView
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
-import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
 import com.google.android.material.color.MaterialColors
@@ -51,7 +51,7 @@ object UpdateUi {
     /** 手动检查（菜单 / 设置页）：无论结果都给反馈。 */
     fun manualCheck(activity: AppCompatActivity) {
         val prefs = LocLabApp.from(activity).prefs
-        val checking = AlertDialog.Builder(activity)
+        val checking = MaterialAlertDialogBuilder(activity)
             .setMessage(R.string.update_checking)
             .setCancelable(true)
             .show()
@@ -67,7 +67,7 @@ object UpdateUi {
                 is AppUpdater.CheckResult.UpToDate -> Toast.makeText(
                     activity, activity.getString(R.string.update_up_to_date, BuildConfig.VERSION_NAME), Toast.LENGTH_SHORT
                 ).show()
-                is AppUpdater.CheckResult.Failed -> AlertDialog.Builder(activity)
+                is AppUpdater.CheckResult.Failed -> MaterialAlertDialogBuilder(activity)
                     .setTitle(R.string.update_failed_title)
                     .setMessage(activity.getString(R.string.update_failed_msg, res.reason))
                     .setNegativeButton(R.string.action_cancel, null)
@@ -87,7 +87,7 @@ object UpdateUi {
             val notes = plainNotes(info.notes)
             if (notes.isNotBlank()) append("\n\n").append(notes)
         }
-        AlertDialog.Builder(activity)
+        MaterialAlertDialogBuilder(activity)
             .setTitle(activity.getString(R.string.update_new_title, info.versionName))
             .setView(scrollingMessage(activity, msg))
             .setNeutralButton(R.string.update_skip) { _, _ -> prefs.skippedUpdateVersion = info.versionName }
@@ -150,7 +150,7 @@ object UpdateUi {
             addView(label)
         }
         val cancelled = java.util.concurrent.atomic.AtomicBoolean(false)
-        val dialog = AlertDialog.Builder(activity)
+        val dialog = MaterialAlertDialogBuilder(activity)
             .setTitle(activity.getString(R.string.update_downloading_title, info.versionName))
             .setView(box)
             .setCancelable(false)
@@ -182,7 +182,7 @@ object UpdateUi {
                 onFailure = { e ->
                     val reason = if (e is AppUpdater.ChecksumException) activity.getString(R.string.update_checksum_failed)
                     else (e.message ?: e.javaClass.simpleName)
-                    AlertDialog.Builder(activity)
+                    MaterialAlertDialogBuilder(activity)
                         .setTitle(R.string.update_failed_title)
                         .setMessage(activity.getString(R.string.update_download_failed_msg, reason))
                         .setNegativeButton(R.string.action_cancel, null)
@@ -196,7 +196,7 @@ object UpdateUi {
     private fun verifyAndInstall(activity: AppCompatActivity, info: AppUpdater.ReleaseInfo, apk: File) {
         when (AppUpdater.checkSignature(activity, apk)) {
             AppUpdater.SignatureCheck.MISMATCH -> {
-                AlertDialog.Builder(activity)
+                MaterialAlertDialogBuilder(activity)
                     .setTitle(R.string.update_sig_mismatch_title)
                     .setMessage(R.string.update_sig_mismatch_msg)
                     .setNegativeButton(R.string.action_cancel, null)
@@ -226,7 +226,7 @@ object UpdateUi {
 
     private fun launchSystemInstaller(activity: AppCompatActivity, apk: File) {
         if (!AppUpdater.canUseSystemInstaller(activity)) {
-            AlertDialog.Builder(activity)
+            MaterialAlertDialogBuilder(activity)
                 .setTitle(R.string.update_unknown_sources_title)
                 .setMessage(R.string.update_unknown_sources_msg)
                 .setNegativeButton(R.string.action_cancel, null)
@@ -267,7 +267,7 @@ object UpdateUi {
         prefs.lastRunVersionCode = BuildConfig.VERSION_CODE
         if (last == 0 || last >= BuildConfig.VERSION_CODE) return
         if (!LocLabXposedStatus.isModuleActive()) return
-        AlertDialog.Builder(activity)
+        MaterialAlertDialogBuilder(activity)
             .setTitle(activity.getString(R.string.update_done_title, BuildConfig.VERSION_NAME))
             .setMessage(R.string.update_done_reboot_msg)
             .setNegativeButton(R.string.setup_reboot_later, null)

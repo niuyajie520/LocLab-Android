@@ -60,6 +60,7 @@ object SkinManager {
     fun styleToolbar(toolbar: Toolbar) {
         val tint = resolveColor(toolbar.context, R.attr.loclabHeaderText, R.color.textStrong)
         val subTint = resolveColor(toolbar.context, R.attr.loclabHeaderSubText, R.color.textSecondary)
+        toolbar.setTitleTextAppearance(toolbar.context, R.style.LocLabToolbarTitle)
         toolbar.setTitleTextColor(tint)
         toolbar.setSubtitleTextColor(subTint)
         toolbar.navigationIcon?.let { d ->

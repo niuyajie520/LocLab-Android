@@ -19,7 +19,7 @@
     <color name="textPrimary">#1D2A29</color>
     <color name="textStrong">#131D1C</color>
     <color name="textSecondary">#516260</color>
-    <color name="textMuted">#7A8D8B</color>
+    <color name="textMuted">#5B6D6B</color>
     <color name="textHeaderMuted">#516260</color>
 
     <color name="divider">#DFE7E6</color>
@@ -49,4 +49,13 @@
     <color name="pixelDivider">#D8DFEA</color>
     <color name="pixelTextStrong">#1A1D21</color>
     <color name="pixelTextSecondary">#444A52</color>
+
+    <!-- 控件描边与最高层容器：不设的话 Material 会退回默认的灰紫色 -->
+    <color name="outline">#7F9390</color>
+    <color name="surfaceHighest">#DCE6E5</color>
+    <color name="pixelOutline">#747A82</color>
+    <color name="pixelSurfaceHighest">#D6DDE8</color>
+    <color name="homeScrimStart">#FFF3F6F6</color>
+    <color name="homeScrimMid">#D9F3F6F6</color>
+    <color name="homeScrimEnd">#00F3F6F6</color>
 </resources>

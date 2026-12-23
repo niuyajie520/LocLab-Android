@@ -1,5 +1,7 @@
 package com.loclab.freelocation.ui.wifi
 
+import com.loclab.freelocation.ui.markSelected
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import android.annotation.SuppressLint
 import android.content.Context
 import android.net.wifi.WifiManager
@@ -9,7 +11,6 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.PopupMenu
 import android.widget.Toast
-import androidx.appcompat.app.AlertDialog
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.DiffUtil
@@ -58,7 +59,7 @@ class MockWifiFragment : Fragment(), MainFabHandler {
                 return@setOnClickListener
             }
             val wifi = selectedWifi ?: run {
-                Toast.makeText(requireContext(), R.string.hint_no_target_selected, Toast.LENGTH_SHORT).show()
+                onMainFabClick()
                 return@setOnClickListener
             }
             viewLifecycleOwner.lifecycleScope.launch {
@@ -73,7 +74,7 @@ class MockWifiFragment : Fragment(), MainFabHandler {
         viewLifecycleOwner.lifecycleScope.launch {
             app.controller.snapshot.collect { snap ->
                 val b = _binding ?: return@collect
-                b.btnWifiStartStop.setText(if (snap.isMockingWifi) R.string.action_stop_mock else R.string.action_start_mock)
+                renderStartButton(snap.isMockingWifi)
                 b.tvWifiNotice.visibility = if (snap.activeMode == RunMode.ROOT) View.GONE else View.VISIBLE
             }
         }
@@ -90,13 +91,14 @@ class MockWifiFragment : Fragment(), MainFabHandler {
             }
             val b = _binding ?: return@launch
             adapter.submitList(list)
+            b.tvEmptyWifi.visibility = if (list.isEmpty()) View.VISIBLE else View.GONE
             selectWifi(sel)
             b.btnWifiStartStop.isEnabled = true
         }
     }
 
     override fun onMainFabClick() {
-        AlertDialog.Builder(requireContext())
+        MaterialAlertDialogBuilder(requireContext())
             .setTitle(R.string.dialog_add_wifi_title)
             .setItems(arrayOf(getString(R.string.wifi_scan_nearby), getString(R.string.wifi_manual_entry))) { _, which ->
                 if (which == 0) showScanPicker() else showManualDialog(null)
@@ -140,7 +142,7 @@ class MockWifiFragment : Fragment(), MainFabHandler {
             return
         }
         val labels = scanned.map { "${it.ssid} (${it.bssid} • ${it.level} dBm)" }.toTypedArray()
-        AlertDialog.Builder(requireContext())
+        MaterialAlertDialogBuilder(requireContext())
             .setTitle(R.string.wifi_scan_nearby)
             .setItems(labels) { _, i -> saveWifi(scanned[i], null) }
             .setNegativeButton(R.string.action_cancel, null)
@@ -155,7 +157,7 @@ class MockWifiFragment : Fragment(), MainFabHandler {
             dbBinding.etFrequency.setText(editing.frequency.toString())
             dbBinding.etLevel.setText(editing.level.toString())
         }
-        AlertDialog.Builder(requireContext())
+        MaterialAlertDialogBuilder(requireContext())
             .setTitle(if (editing == null) R.string.dialog_add_wifi_title else R.string.action_edit)
             .setView(dbBinding.root)
             .setNegativeButton(R.string.action_cancel, null)
@@ -200,11 +202,24 @@ class MockWifiFragment : Fragment(), MainFabHandler {
         }
     }
 
+    private fun renderStartButton(active: Boolean) {
+        _binding?.btnWifiStartStop?.setText(
+            when {
+                active -> R.string.action_stop_mock
+                selectedWifi == null -> R.string.action_add_wifi_short
+                else -> R.string.action_start_mock
+            }
+        )
+    }
+
     private fun selectWifi(w: MockWifiItem?) {
         selectedWifi = w
+        adapter.selectedId = w?.id
         val b = _binding ?: return
+        renderStartButton(app.controller.snapshot.value.isMockingWifi)
+        b.tvWifiDetails.visibility = if (w == null) View.GONE else View.VISIBLE
         if (w == null) {
-            b.tvWifiTitle.setText(R.string.hint_no_target_selected)
+            b.tvWifiTitle.setText(R.string.hint_no_wifi_selected)
             b.tvWifiDetails.text = ""
             return
         }
@@ -214,7 +229,7 @@ class MockWifiFragment : Fragment(), MainFabHandler {
     }
 
     private fun showWifiMenu(anchor: View, w: MockWifiItem) {
-        val popup = PopupMenu(requireContext(), anchor)
+        val popup = PopupMenu(requireContext(), anchor, android.view.Gravity.END)
         popup.menu.add(0, 1, 0, if (w.pinned) R.string.action_unpin else R.string.action_pin_to_top)
         popup.menu.add(0, 2, 1, R.string.action_edit)
         popup.menu.add(0, 3, 2, R.string.action_delete)
@@ -241,6 +256,7 @@ class MockWifiFragment : Fragment(), MainFabHandler {
         viewLifecycleOwner.lifecycleScope.launch {
             val list = app.repo.wifis()
             if (isAdded) adapter.submitList(list)
+            _binding?.tvEmptyWifi?.visibility = if (list.isEmpty()) View.VISIBLE else View.GONE
         }
     }
 
@@ -255,6 +271,15 @@ private class WifiHistoryAdapter(
     private val onLongClick: (View, MockWifiItem) -> Unit
 ) : ListAdapter<MockWifiItem, WifiHistoryAdapter.VH>(DIFF) {
 
+    /** 当前目标，在列表里用描边标出来。 */
+    var selectedId: Long? = null
+        set(value) {
+            if (field == value) return
+            val changed = setOf(field, value)
+            field = value
+            currentList.forEachIndexed { i, item -> if (item.id in changed) notifyItemChanged(i) }
+        }
+
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH =
         VH(ItemHistoryCardBinding.inflate(LayoutInflater.from(parent.context), parent, false))
 
@@ -265,8 +290,10 @@ private class WifiHistoryAdapter(
         holder.binding.tvSubLabel.text = "BSSID:"
         holder.binding.tvSubValue.text = "${w.bssid} (${w.level} dBm)"
         holder.binding.tvPinned.visibility = if (w.pinned) View.VISIBLE else View.GONE
+        holder.binding.markSelected(w.id == selectedId)
         holder.binding.root.setOnClickListener { onClick(w) }
         holder.binding.root.setOnLongClickListener { onLongClick(it, w); true }
+        holder.binding.btnMore.setOnClickListener { onLongClick(it, w) }
     }
 
     class VH(val binding: ItemHistoryCardBinding) : RecyclerView.ViewHolder(binding.root)

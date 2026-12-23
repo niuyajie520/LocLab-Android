@@ -1,11 +1,11 @@
 package com.loclab.freelocation.ui.sync
 
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Toast
-import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
@@ -69,7 +69,7 @@ class TrashActivity : AppCompatActivity() {
     }
 
     private fun confirmDelete(e: TrashEntry) {
-        AlertDialog.Builder(this)
+        MaterialAlertDialogBuilder(this)
             .setMessage(getString(R.string.trash_delete_confirm, e.title))
             .setNegativeButton(R.string.action_cancel, null)
             .setPositiveButton(R.string.trash_delete_forever) { _, _ ->
@@ -82,7 +82,7 @@ class TrashActivity : AppCompatActivity() {
     }
 
     private fun confirmEmpty() {
-        AlertDialog.Builder(this)
+        MaterialAlertDialogBuilder(this)
             .setMessage(getString(R.string.trash_empty_confirm, adapter.itemCount))
             .setNegativeButton(R.string.action_cancel, null)
             .setPositiveButton(R.string.trash_empty_all) { _, _ ->

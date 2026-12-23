@@ -27,6 +27,10 @@
         android:title="@string/ai_model_switch"
         app:showAsAction="never" />
     <item
+        android:id="@+id/action_ai_memory"
+        android:title="@string/ai_memory"
+        app:showAsAction="never" />
+    <item
         android:id="@+id/action_ai_settings"
         android:title="@string/ai_settings"
         app:showAsAction="never" />

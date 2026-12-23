@@ -1,5 +1,6 @@
 package com.loclab.freelocation.ui.sync
 
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import android.net.Uri
 import android.os.Bundle
 import android.text.format.DateUtils
@@ -8,7 +9,6 @@ import android.view.View
 import android.widget.ImageView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
 import com.loclab.freelocation.LocLabApp
@@ -181,7 +181,7 @@ class CloudSyncActivity : AppCompatActivity() {
                     LocLabApp.from(this@CloudSyncActivity).controller.refreshTargetedCount()
                     val msg = if (outcome.firstSync) getString(R.string.sync_ok_first, outcome.mergedTotal)
                     else getString(R.string.sync_ok, outcome.addedLocally, outcome.mergedTotal)
-                    AlertDialog.Builder(this@CloudSyncActivity)
+                    MaterialAlertDialogBuilder(this@CloudSyncActivity)
                         .setTitle(R.string.sync_done_title)
                         .setMessage(msg)
                         .setPositiveButton(android.R.string.ok, null)
@@ -196,7 +196,7 @@ class CloudSyncActivity : AppCompatActivity() {
         val sb = StringBuilder(errorText(err.code))
         if (err.detail.isNotBlank()) sb.append(" (").append(err.detail).append(')')
         if (addedLocally > 0) sb.append("\n\n").append(getString(R.string.sync_err_partial, addedLocally))
-        val dlg = AlertDialog.Builder(this)
+        val dlg = MaterialAlertDialogBuilder(this)
             .setTitle(R.string.sync_failed_title)
             .setMessage(sb.toString())
             .setPositiveButton(android.R.string.ok, null)
@@ -266,7 +266,7 @@ class CloudSyncActivity : AppCompatActivity() {
                     sb.append('\n')
                 }
             }
-            AlertDialog.Builder(this@CloudSyncActivity)
+            MaterialAlertDialogBuilder(this@CloudSyncActivity)
                 .setTitle(R.string.sync_history)
                 .setMessage(sb.toString().trimEnd())
                 .setPositiveButton(android.R.string.ok, null)

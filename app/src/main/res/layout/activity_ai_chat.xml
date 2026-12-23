@@ -99,6 +99,7 @@
         </FrameLayout>
 
         <FrameLayout
+            android:id="@+id/chatStage"
             android:layout_width="match_parent"
             android:layout_height="0dp"
             android:layout_weight="1">
@@ -187,13 +188,75 @@
                 android:paddingTop="4dp" />
         </ScrollView>
 
+        <!-- 聊天 / Agent 切换；Agent 模式旁边是权限。等用户点卡片时右边会提示 -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:background="?attr/loclabCardBg"
             android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:padding="8dp">
+            android:paddingStart="8dp"
+            android:paddingEnd="16dp">
+
+            <com.google.android.material.button.MaterialButtonToggleGroup
+                android:id="@+id/modeGroup"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:layout_marginBottom="4dp"
+                app:selectionRequired="true"
+                app:singleSelection="true">
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnModeChat"
+                    style="@style/AiModeButton"
+                    android:text="@string/ai_mode_chat" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnModeAgent"
+                    style="@style/AiModeButton"
+                    android:text="@string/ai_mode_agent" />
+            </com.google.android.material.button.MaterialButtonToggleGroup>
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnPermission"
+                style="@style/LocLabTextButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:minWidth="48dp"
+                android:minHeight="40dp"
+                android:paddingStart="10dp"
+                android:paddingEnd="10dp"
+                android:textSize="13sp"
+                app:icon="@drawable/ic_shield"
+                app:iconSize="16dp" />
+
+            <TextView
+                android:id="@+id/tvWaiting"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:gravity="end"
+                android:maxLines="1"
+                android:text="@string/ai_waiting"
+                android:textColor="?attr/loclabTextMuted"
+                android:textSize="12sp"
+                android:visibility="gone" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="?attr/loclabCardBg"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="8dp"
+            android:paddingEnd="8dp"
+            android:paddingBottom="8dp">
 
             <EditText
                 android:id="@+id/etInput"
@@ -251,7 +314,7 @@
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnNewChat"
-            style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+            style="@style/LocLabOutlinedButton"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginStart="16dp"

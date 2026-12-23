@@ -1,10 +1,16 @@
 package com.loclab.freelocation.ui.settings
 
+import android.content.ClipboardManager
+import android.content.ClipData
+import android.content.Context
+import com.loclab.freelocation.util.AppUpdater
+import android.net.Uri
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import android.content.Intent
 import android.os.Bundle
+import android.view.View
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
 import androidx.preference.EditTextPreference
@@ -26,6 +32,7 @@ import com.loclab.freelocation.ui.sync.TrashActivity
 import com.loclab.freelocation.util.AppDispatchers
 import com.loclab.freelocation.util.CacheCategory
 import com.loclab.freelocation.util.CacheManager
+import com.loclab.freelocation.util.BugReport
 import com.loclab.freelocation.util.DiagnosticLogger
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -112,6 +119,14 @@ class SettingsFragment : PreferenceFragmentCompat() {
             }
         }
 
+    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        super.onViewCreated(view, savedInstanceState)
+        setDivider(null)
+        listView.addItemDecoration(PreferenceCardDecoration(requireContext()))
+        listView.clipToPadding = false
+        listView.setPadding(0, 0, 0, (24 * resources.displayMetrics.density).toInt())
+    }
+
     override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
         preferenceManager.sharedPreferencesName = LocLabPrefs.PREFS_NAME
         setPreferencesFromResource(R.xml.preferences, rootKey)
@@ -174,6 +189,18 @@ class SettingsFragment : PreferenceFragmentCompat() {
 
         findPreference<Preference>("version_info")?.summary =
             "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"
+        findPreference<Preference>("share_app")?.setOnPreferenceClickListener {
+            val share = Intent(Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                putExtra(Intent.EXTRA_TEXT, "LocLab v${BuildConfig.VERSION_NAME}\n${AppUpdater.RELEASES_URL}")
+            }
+            startActivity(Intent.createChooser(share, getString(R.string.menu_share_app)))
+            true
+        }
+        findPreference<Preference>("open_repo")?.setOnPreferenceClickListener {
+            runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/${AppUpdater.REPO}"))) }
+            true
+        }
         findPreference<Preference>("check_update")?.setOnPreferenceClickListener {
             (activity as? AppCompatActivity)?.let { UpdateUi.manualCheck(it) }
             true
@@ -205,6 +232,15 @@ class SettingsFragment : PreferenceFragmentCompat() {
             true
         }
 
+        findPreference<Preference>("bug_report")?.setOnPreferenceClickListener {
+            val ctx = requireContext()
+            lifecycleScope.launch {
+                val text = BugReport.build(ctx) + "\n源码：https://github.com/${AppUpdater.REPO}（先读 AGENTS.md）\n"
+                (ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("LocLab", text))
+                Toast.makeText(ctx, R.string.msg_bug_report_copied, Toast.LENGTH_LONG).show()
+            }
+            true
+        }
         findPreference<Preference>("open_root_diag")?.setOnPreferenceClickListener {
             startActivity(Intent(requireContext(), RootDiagnosticsActivity::class.java))
             true
@@ -249,7 +285,7 @@ class SettingsFragment : PreferenceFragmentCompat() {
                     getString(R.string.cache_cat_traces)
                 )
                 val checked = booleanArrayOf(true, true, false, false)
-                AlertDialog.Builder(ctx)
+                MaterialAlertDialogBuilder(ctx)
                     .setTitle(R.string.pref_clear_cache)
                     .setMultiChoiceItems(labels, checked) { _, which, isChecked ->
                         checked[which] = isChecked

@@ -4,12 +4,12 @@
 
     <!-- Drawer & Titles -->
     <string name="menu_mock_route">路线模拟</string>
-    <string name="menu_mock_wifi">WIFI模拟</string>
+    <string name="menu_mock_wifi">Wi-Fi 模拟</string>
     <string name="menu_mock_targeted">独立模拟</string>
     <string name="menu_section_view">查看</string>
-    <string name="menu_gps_location">GPS位置</string>
+    <string name="menu_gps_location">GPS 位置</string>
     <string name="menu_nearby_cell">附近基站</string>
-    <string name="menu_nearby_wifi">附近WIFI</string>
+    <string name="menu_nearby_wifi">附近 Wi-Fi</string>
     <string name="menu_settings">设置</string>
     <string name="menu_root_diagnostics">环境状态</string>
     <string name="menu_data_backup">数据备份</string>
@@ -64,7 +64,7 @@
 
     <!-- FAB Chooser -->
     <string name="fab_select_location">地图选点</string>
-    <string name="fab_select_location_desc">在地图上选择坐标</string>
+    <string name="fab_select_location_desc">直接点首页地图上的位置</string>
     <string name="fab_capture_location">采集位置</string>
     <string name="fab_capture_location_desc">使用当前设备坐标</string>
     <string name="fab_import_location">导入位置</string>
@@ -98,7 +98,7 @@
     <string name="field_speed">速度 (m/s)</string>
     <string name="msg_invalid_coords">经纬度无效</string>
     <string name="msg_saved">已保存</string>
-    <string name="hint_search_map">搜索地点或 纬度,经度</string>
+    <string name="hint_search_map">搜索地点或经纬度</string>
 
     <!-- Mock Route -->
     <string name="label_target_route">目标路线</string>
@@ -122,11 +122,11 @@
     <string name="action_enter_coords">手动输入</string>
 
     <!-- Mock WIFI -->
-    <string name="label_target_wifi">目标 WIFI</string>
-    <string name="label_history_wifi">历史 WIFI</string>
+    <string name="label_target_wifi">目标 Wi-Fi</string>
+    <string name="label_history_wifi">历史 Wi-Fi</string>
     <string name="msg_wifi_root_notice">需要 ROOT 模式</string>
-    <string name="dialog_add_wifi_title">添加 WIFI</string>
-    <string name="wifi_scan_nearby">扫描附近 WIFI</string>
+    <string name="dialog_add_wifi_title">添加 Wi-Fi</string>
+    <string name="wifi_scan_nearby">扫描附近 Wi-Fi</string>
     <string name="wifi_manual_entry">手动输入</string>
     <string name="hint_ssid">SSID</string>
     <string name="hint_bssid">BSSID (AA:BB:CC:DD:EE:FF)</string>
@@ -145,14 +145,14 @@
     <string name="label_speed">速度</string>
     <string name="label_bearing">方向</string>
     <string name="msg_no_cells">暂无基站信息</string>
-    <string name="msg_no_wifi">暂无 WiFi 结果</string>
+    <string name="msg_no_wifi">暂无 Wi-Fi 结果</string>
 
     <!-- Run Mode & Permissions Flow -->
     <string name="dialog_run_mode_title">运行模式</string>
-    <string name="mode_noroot_title">NOROOT</string>
+    <string name="mode_noroot_title">免 ROOT</string>
     <string name="mode_noroot_desc">无需 Root，使用系统模拟位置</string>
     <string name="mode_root_title">ROOT</string>
-    <string name="mode_root_desc">需要 Root，支持位置、WIFI、基站与独立应用模拟</string>
+    <string name="mode_root_desc">需要 Root，支持位置、Wi-Fi、基站与独立应用模拟</string>
     <string name="dialog_mock_perm_title">模拟位置权限</string>
     <string name="dialog_mock_perm_msg">请在开发者选项中选择位置工坊</string>
     <string name="dialog_usage_access_title">使用情况访问</string>
@@ -242,7 +242,7 @@
     <string name="pref_clear_cache_summary_fmt">地图 %1$s · 日志 %2$s · 历史 %3$d 项</string>
     <string name="cache_cat_map_tiles">地图瓦片缓存（%1$s）</string>
     <string name="cache_cat_logs_temp">诊断日志与临时缓存（%1$s）</string>
-    <string name="cache_cat_history">位置 / 路线 / WiFi 历史记录（%1$d 项）</string>
+    <string name="cache_cat_history">位置 / 路线 / Wi-Fi 历史记录（%1$d 项）</string>
     <string name="cache_cat_traces">App 使用痕迹（上次位置 / 步数 / 生效应用 / 桥接状态）</string>
     <string name="action_clear_selected">清除所选</string>
     <string name="msg_cache_cleared">已清除 %1$d 项缓存</string>
@@ -499,7 +499,7 @@
     <string name="action_export_gpx">导出 GPX 文件</string>
     <string name="msg_gpx_exported">GPX 文件已保存</string>
     <string name="msg_gpx_export_failed">GPX 文件保存失败</string>
-    <string name="label_route_distance">距离：</string>
+    <string name="label_route_distance">距离</string>
     <!-- v2 底部导航 -->
     <string name="tab_location">定位</string>
     <string name="tab_route">路线</string>
@@ -520,7 +520,7 @@
     <string name="sum_settings">主题、地图、语言、传感器等</string>
     <string name="me_about">关于</string>
     <string name="me_about_summary">版本 %1$s · 开源、无广告 · 地图数据 © OpenStreetMap 贡献者</string>
-    <string name="map_preview_desc">目标位置地图，点按可选点</string>
+    <string name="map_preview_desc">地图，点一下选位置，也可以在上方搜索</string>
     <string name="title_cloud_sync">云同步</string>
     <string name="sync_intro">把地点、路线、Wi-Fi、目标 App 和环境快照与你自己的云盘双向合并：两边缺的互相补上，不会互相覆盖。设置和密钥不会上传。</string>
     <string name="sync_saf_title">云盘（Google Drive、OneDrive、Dropbox…）</string>
@@ -752,4 +752,112 @@
     <string name="status_off">未开启</string>
     <string name="map_pick_cue">点击选点</string>
     <string name="tile_campus_subtitle">配速联动</string>
+    <string name="menu_section_tools">工具</string>
+    <string name="action_choose_location">选择位置</string>
+    <string name="action_add_location">添加位置</string>
+    <string name="action_add_short">添加</string>
+    <string name="label_selected">当前</string>
+    <string name="home_empty_places">还没有保存过地点。</string>
+    <string name="desc_search_history">搜索历史</string>
+    <string name="hint_no_wifi_selected">还没选择 Wi-Fi</string>
+    <string name="hint_empty_wifi">还没有 Wi-Fi，点 + 添加。</string>
+    <string name="action_add_wifi_short">添加 Wi-Fi</string>
+    <string name="diag_package">包名</string>
+    <string name="diag_root">Root 权限</string>
+    <string name="diag_xposed_active">模块已生效</string>
+    <string name="diag_mode">运行模式</string>
+    <string name="diag_mock_permission">模拟位置应用</string>
+    <string name="diag_usage_access">使用情况访问权限</string>
+    <string name="diag_target_apps">已选应用</string>
+    <string name="diag_steps">模拟步数</string>
+    <string name="diag_version">版本</string>
+    <string name="diag_device">设备</string>
+    <string name="diag_authorize">授权结果</string>
+    <string name="diag_yes">是</string>
+    <string name="diag_no">否</string>
+    <string name="diag_unavailable">不可用</string>
+    <string name="diag_unknown">未知</string>
+    <string name="diag_not_found">未检测到</string>
+    <string name="diag_installed">已安装</string>
+    <string name="diag_not_set">未设置</string>
+    <string name="home_no_match">没有匹配的地点</string>
+    <string name="action_use_location">使用此位置</string>
+    <string name="pick_locating_address">正在查询地址…</string>
+    <string name="pick_no_address">未命名地点</string>
+    <string name="pref_open_repo_summary">GitHub 上的源码和发布页</string>
+    <string name="action_back">返回</string>
+    <string name="hint_start_coords">起点（纬度,经度）</string>
+    <string name="hint_end_coords">终点（纬度,经度）</string>
+    <string name="hint_lat_lng">纬度,经度</string>
+    <string name="action_more">更多</string>
+    <string name="label_connected">已连接</string>
+    <string name="label_hidden_wifi">（隐藏网络）</string>
+    <string name="pref_open_repo">项目主页</string>
+    <string name="home_tap_map_hint">点一下地图就能选位置</string>
+    <string name="action_move_here">移到这里</string>
+    <string name="action_discard_pick">放弃这个位置</string>
+    <string name="action_recenter">回到选中的位置</string>
+    <string name="action_clear_search">清空搜索</string>
+    <string name="search_in_progress">正在搜索…</string>
+    <string name="search_no_result">没找到这个地点</string>
+    <string name="desc_sheet_handle">拖动可以展开或收起面板</string>
+    <string name="action_stop_short">停止</string>
+    <string name="ai_mode_chat">聊天</string>
+    <string name="ai_mode_agent">Agent</string>
+    <string name="ai_tools">外部工具（MCP）</string>
+    <string name="ai_tools_desc">接入网上的工具服务器给 AI 用。你说的相关内容会发给它，只添加你信得过的。</string>
+    <string name="ai_tools_add">添加工具服务器</string>
+    <string name="ai_tools_url">网址或 JSON 配置</string>
+    <string name="ai_tools_url_help">粘贴服务器网址，或 Claude、Cursor 通用的 mcpServers JSON</string>
+    <string name="ai_tools_name">名字（可不填）</string>
+    <string name="ai_tools_token">访问令牌（可不填）</string>
+    <string name="ai_tools_connecting">正在连接…</string>
+    <string name="ai_tools_failed">没连上：%1$s</string>
+    <string name="ai_tools_add_anyway">仍然添加</string>
+    <string name="ai_tools_count">%1$s · %2$d 个工具</string>
+    <string name="ai_tools_remove">删除 %1$s</string>
+    <string name="pref_bug_report">复制问题报告</string>
+    <string name="pref_bug_report_desc">发给你自己的 AI 查 bug、修 bug。坐标、WiFi 名和密钥已去掉。</string>
+    <string name="msg_bug_report_copied">已复制。粘贴给你的 AI，再说清楚遇到了什么问题。</string>
+    <string name="ai_perm_title">权限模式</string>
+    <string name="ai_empty_title_agent">想让 Agent 办什么？</string>
+    <string name="ai_empty_sub_agent">聊天模式能做的都能做，还能用外部工具，查 LocLab 的源码找 bug、修 bug。</string>
+    <string name="ai_agent_bug">LocLab 有个 bug，帮我查出来修好</string>
+    <string name="ai_agent_tools">现在接了哪些外部工具？</string>
+    <string name="ai_agent_github">帮我连接 GitHub</string>
+    <string name="ai_perm_read_only">只看不动</string>
+    <string name="ai_perm_read_only_desc">只查询和出方案，什么都不改</string>
+    <string name="ai_tools_github">填入 GitHub（修 bug 用）</string>
+    <string name="action_add">添加</string>
+    <string name="ai_tools_github_help">需要 GitHub 访问令牌，能读写你自己复刻的仓库</string>
+    <string name="ai_perm_ask">每次都问</string>
+    <string name="ai_perm_ask_desc">每个改动都先经你同意</string>
+    <string name="ai_perm_auto">自动</string>
+    <string name="ai_perm_auto_desc">没风险的直接做，有风险的先问你</string>
+    <string name="ai_perm_full">完全权限</string>
+    <string name="ai_perm_full_desc">什么都直接做，不再问你；做错了点撤销</string>
+    <string name="ai_perm_full_warn">开启后 AI 做什么都不再先问你，包括批量删除、清空回收站、切换运行模式、改 Root 和隐藏设置、填密钥密码、云同步。AI 会读网页，误导性的内容可能让它做错事。\n\n大部分步骤旁边有「撤销」，在 App 关闭前都有效；已经传到云端的收不回来。</string>
+    <string name="ai_perm_full_enable">开启</string>
+    <string name="ai_ask_permission">需要你同意</string>
+    <string name="ai_ask_question">想问你一下</string>
+    <string name="ai_ask_allow">允许</string>
+    <string name="ai_ask_allow_session">本次对话都允许</string>
+    <string name="ai_ask_deny">拒绝</string>
+    <string name="ai_ask_allowed">已允许</string>
+    <string name="ai_ask_denied">已拒绝</string>
+    <string name="ai_ask_answered">你的回答：%1$s</string>
+    <string name="ai_ask_denied_with">已拒绝：%1$s</string>
+    <string name="ai_ask_expired">已失效</string>
+    <string name="ai_waiting">在等你：点卡片，或直接打字</string>
+    <string name="ai_undo">撤销</string>
+    <string name="ai_undone">已撤销</string>
+    <string name="ai_memory">AI 的记忆</string>
+    <string name="ai_memory_empty">还没有。跟它说「记住我平时都步行」就会记下来。</string>
+    <string name="ai_memory_delete_hint">点一条就忘掉它</string>
+    <string name="ai_memory_forget">忘掉这一条？</string>
+    <string name="ai_memory_forget_action">忘掉</string>
+    <string name="ai_setting_route_speed">路线默认速度（km/h）</string>
+    <string name="ai_setting_joystick_speed">摇杆速度（km/h）</string>
+    <string name="ai_setting_route_repeat">路线循环</string>
+    <string name="ai_suggest_theme">换成深色主题</string>
 </resources>
