@@ -535,7 +535,7 @@ class AiAppTools(
                 if (!res.ok) return err("作用域没有加上：${res.message.take(200)}")
                 if (res.viaCli && added.isNotEmpty()) {
                     undo = UndoStep("从作用域移除 ${added.joinToString("、")}") {
-                        check(withContext(AppDispatchers.io) { LsposedScope.removeFromScope(context, added) }) { "没有移除成功" }
+                        check(withContext(AppDispatchers.io) { LsposedScope.removeFromScope(context, added).ok }) { "没有移除成功" }
                     }
                 }
                 ok { put("added", JSONArray(added)); put("note", if (res.needsReboot) "重启手机后生效" else "重开这些 App 后生效") }
