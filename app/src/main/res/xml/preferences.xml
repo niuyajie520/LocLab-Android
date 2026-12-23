@@ -172,6 +172,13 @@
             android:title="@string/pref_steps_reset" />
     </PreferenceCategory>
 
+    <PreferenceCategory android:title="@string/cat_device_model">
+        <Preference
+            android:key="device_model"
+            android:summary="@string/pref_device_model_summary"
+            android:title="@string/pref_device_model" />
+    </PreferenceCategory>
+
     <PreferenceCategory android:title="@string/cat_debug">
         <EditTextPreference
             android:defaultValue="180000"

@@ -864,4 +864,10 @@
     <string name="ai_setting_joystick_speed">Joystick speed (km/h)</string>
     <string name="ai_setting_route_repeat">Loop routes</string>
     <string name="ai_suggest_theme">Turn on dark theme</string>
+    <string name="cat_device_model">Device model (LSPosed)</string>
+    <string name="pref_device_model">Spoof device model</string>
+    <string name="pref_device_model_summary">Real model. Applies to apps in the LSPosed scope, except banking and payment apps</string>
+    <string name="device_model_real">Real model</string>
+    <string name="msg_device_model_saved">Saved. Fully close and reopen the apps in the LSPosed scope to see it</string>
+    <string name="msg_device_model_failed">Could not save the device model</string>
 </resources>

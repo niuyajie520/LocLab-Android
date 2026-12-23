@@ -120,6 +120,11 @@ object AgentPermission {
         }
         "app_crash_log" -> if (action(args) == "start") ToolRisk.SAFE else ToolRisk.RISKY // 读到的内容会发给 AI 服务商
         "external_tools" -> if (action(args) == "list") ToolRisk.READ else ToolRisk.RISKY
+        "device_model" -> when (action(args)) {
+            "list" -> ToolRisk.READ
+            "set", "clear" -> ToolRisk.SAFE
+            else -> ToolRisk.RISKY // add_apps 会改 LSPosed 作用域
+        }
         "cloud_sync" -> if (action(args) == "status") ToolRisk.READ else ToolRisk.RISKY
         else -> ToolRisk.RISKY
     }

@@ -108,9 +108,15 @@ object LsposedScope {
      * - 官方 LSPosed 等没有命令行的：以 root 经 app_process 跑 [ScopeDbWriter]，在线数据库上用 SQLite 事务追加，重启后生效。
      */
     fun applyRecommended(context: Context): SetupResult {
+        val res = addToScope(context, recommendedScope(context))
+        return res.copy(ok = containsSystemScope(readScope(context)))
+    }
+
+    /** 把 [scope] 里的包追加进本模块的作用域，已有的保留。 */
+    fun addToScope(context: Context, scope: List<String>): SetupResult {
+        requirePackageNames(scope)
         val user = Process.myUid() / 100000
         val pkg = context.packageName
-        val scope = recommendedScope(context)
         val cli = findCli()
         val res = if (cli != null) {
             val args = scope.joinToString(" ") { "'$it/$user'" }
@@ -125,7 +131,7 @@ object LsposedScope {
             )
         }
         val after = readScope(context)
-        val ok = after != null && SYSTEM_SCOPE in after
+        val ok = after != null && after.containsAll(scope)
         val msg = (res.stdout + "\n" + res.stderr).trim()
         return SetupResult(ok, scope, cli != null, msg)
     }
@@ -137,6 +143,7 @@ object LsposedScope {
     fun removeFromScope(context: Context, packages: Collection<String>): SetupResult {
         val targets = packages.filter { it.isNotBlank() }.distinct()
         if (targets.isEmpty()) return SetupResult(true, emptyList(), true, "")
+        requirePackageNames(targets)
         val user = Process.myUid() / 100000
         val pkg = context.packageName
         val cli = findCli()
@@ -158,11 +165,15 @@ object LsposedScope {
         return SetupResult(ok, targets, cli != null, msg)
     }
 
+    /** 包名会拼进 root 命令，只放行合法的包名字符。 */
+    private fun requirePackageNames(names: List<String>) =
+        require(names.all { PACKAGE_NAME.matches(it) }) { "包名不合法：$names" }
     /** 重启手机让系统框架作用域生效。 */
     fun rebootViaRoot(): ShellResult = RootShell.execRoot("svc power reboot || reboot", timeoutSec = 10)
 
     const val SYSTEM_SCOPE = "system"
     const val PHONE_SCOPE = "com.android.phone"
+    private val PACKAGE_NAME = Regex("[A-Za-z0-9_.]+")
     private const val CLI_VECTOR = "/data/adb/modules/zygisk_vector/cli"
     private const val CLI_LSPD = "/data/adb/lspd/cli"
 

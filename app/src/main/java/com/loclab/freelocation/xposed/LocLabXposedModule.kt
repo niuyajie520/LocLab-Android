@@ -52,6 +52,7 @@ class LocLabXposedModule : IXposedHookLoadPackage {
         // 会自检闪退的 App：进程内什么都不装，只靠系统框架那一层
         if (!InjectionPolicy.allowsInProcessHooks(pkg)) return
 
+        guarded("model") { DeviceModelHooks.install(pkg) }
         guarded("loc") { LocationHooks.install(pkg, cl) }
         guarded("wifi") { WifiHooks.install(pkg, cl) }
         guarded("gnss") { GnssAndSensorHooks.installGnss(pkg, cl) }

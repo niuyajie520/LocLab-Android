@@ -72,6 +72,8 @@ class AgentPermissionTest {
         assertEquals(Verdict.ASK, decide(auto, "change_setting", args("key" to "history_size", "value" to "5")))
         assertEquals(Verdict.ASK, decide(auto, "set_run_mode", args("mode" to "root")))
         assertEquals(Verdict.ASK, decide(auto, "cloud_sync", args("action" to "sync")))
+        assertEquals(Verdict.ALLOW, decide(auto, "device_model", args("action" to "set", "name" to "Xiaomi 17")))
+        assertEquals(Verdict.ASK, decide(auto, "device_model", args("action" to "add_apps")))
         assertEquals(Verdict.ALLOW, decide(auto, "manage_saved", args("action" to "delete", "ids" to JSONArray(listOf(1, 2)))))
         assertEquals(Verdict.ASK, decide(auto, "manage_saved", args("action" to "delete", "ids" to JSONArray((1..6).toList()))))
     }

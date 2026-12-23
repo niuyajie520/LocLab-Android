@@ -24,6 +24,9 @@ import com.loclab.freelocation.LocLabApp
 import com.loclab.freelocation.R
 import com.loclab.freelocation.data.store.LocLabPrefs
 import com.loclab.freelocation.databinding.ActivitySettingsBinding
+import com.loclab.freelocation.device.DevicePresets
+import com.loclab.freelocation.device.DeviceProfile
+import com.loclab.freelocation.device.DeviceProfileStore
 import com.loclab.freelocation.engine.RootShell
 import com.loclab.freelocation.ui.SkinManager
 import com.loclab.freelocation.ui.sync.CellDataActivity
@@ -216,6 +219,34 @@ class SettingsFragment : PreferenceFragmentCompat() {
             lifecycleScope.launch {
                 val mode = withContext(AppDispatchers.io) { RootShell.getSelinuxMode() }
                 if (isAdded) pref.summary = mode
+            }
+        }
+
+        findPreference<Preference>("device_model")?.let { pref ->
+            fun refresh() {
+                pref.summary = DeviceProfileStore.current(requireContext())?.let { "${it.name} (${it.model})" }
+                    ?: getString(R.string.pref_device_model_summary)
+            }
+            refresh()
+            pref.setOnPreferenceClickListener {
+                val ctx = requireContext()
+                val now = DeviceProfileStore.current(ctx)
+                val choices: List<DeviceProfile?> =
+                    (listOf<DeviceProfile?>(null) + DevicePresets.all + DeviceProfileStore.learned(ctx) + now).distinct()
+                MaterialAlertDialogBuilder(ctx)
+                    .setTitle(R.string.pref_device_model)
+                    .setSingleChoiceItems(
+                        choices.map { it?.name ?: getString(R.string.device_model_real) }.toTypedArray(),
+                        choices.indexOf(now)
+                    ) { dialog, which ->
+                        val saved = DeviceProfileStore.save(ctx, choices[which])
+                        Toast.makeText(ctx, if (saved) R.string.msg_device_model_saved else R.string.msg_device_model_failed, Toast.LENGTH_LONG).show()
+                        refresh()
+                        dialog.dismiss()
+                    }
+                    .setNegativeButton(R.string.action_cancel, null)
+                    .show()
+                true
             }
         }
 

@@ -868,4 +868,10 @@
     <string name="ai_setting_joystick_speed">سرعة عصا التحكم (كم/س)</string>
     <string name="ai_setting_route_repeat">تكرار المسار</string>
     <string name="ai_suggest_theme">فعّل المظهر الداكن</string>
+    <string name="cat_device_model">طراز الجهاز (LSPosed)</string>
+    <string name="pref_device_model">تغيير طراز الجهاز</string>
+    <string name="pref_device_model_summary">الطراز الحقيقي. يسري على التطبيقات ضمن نطاق LSPosed، باستثناء تطبيقات البنوك والدفع</string>
+    <string name="device_model_real">الطراز الحقيقي</string>
+    <string name="msg_device_model_saved">تم الحفظ. أغلق التطبيقات ضمن نطاق LSPosed تمامًا ثم أعد فتحها</string>
+    <string name="msg_device_model_failed">تعذر حفظ طراز الجهاز</string>
 </resources>

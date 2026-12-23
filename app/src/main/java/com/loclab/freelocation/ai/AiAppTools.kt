@@ -13,7 +13,13 @@ import com.loclab.freelocation.data.model.EnvironmentSnapshot
 import com.loclab.freelocation.data.model.MockLocationItem
 import com.loclab.freelocation.data.model.RunMode
 import com.loclab.freelocation.data.model.TargetAppItem
+import com.loclab.freelocation.device.DeviceModelLookup
+import com.loclab.freelocation.device.DevicePolicy
+import com.loclab.freelocation.device.DevicePresets
+import com.loclab.freelocation.device.DeviceProfile
+import com.loclab.freelocation.device.DeviceProfileStore
 import com.loclab.freelocation.engine.EngineResult
+import com.loclab.freelocation.engine.LsposedScope
 import com.loclab.freelocation.engine.NoRootMockEngine
 import com.loclab.freelocation.engine.RootShell
 import com.loclab.freelocation.engine.RouteRecordingService
@@ -78,6 +84,7 @@ class AiAppTools(
         "campus_run" -> campusRun(args)
         "environment" -> environment(args)
         "target_apps" -> targetApps(args)
+        "device_model" -> deviceModel(args)
         "set_run_mode" -> setRunMode(args)
         "clear_data" -> clearData(args)
         "cleanup_environment" -> { app.controller.cleanupEnvironment(); ok { put("note", "已停止模拟并清掉残留的配置和日志") } }
@@ -445,6 +452,98 @@ class AiAppTools(
         list.forEach { put(JSONObject().put("name", it.appName).put("package", it.packageName)) }
     }
 
+    // ---------------- 机型伪装 ----------------
+
+    private fun profileJson(p: DeviceProfile) =
+        JSONObject().put("name", p.name).put("brand", p.brand).put("model", p.model)
+
+    /** 作用域里会看到假机型的 App；读不到作用域返回 null。 */
+    private suspend fun spoofedApps(): List<String>? = withContext(AppDispatchers.io) {
+        LsposedScope.readScope(context)?.filter { DevicePolicy.canSpoof(it) }?.sorted()
+    }
+
+    private suspend fun deviceModel(args: JSONObject): String {
+        val old = DeviceProfileStore.current(context)
+        fun save(next: DeviceProfile?): Boolean {
+            if (!DeviceProfileStore.save(context, next)) return false
+            undo = UndoStep("机型恢复为 ${old?.name ?: "真实机型"}") {
+                check(DeviceProfileStore.save(context, old)) { "写入失败" }
+            }
+            return true
+        }
+        return when (AgentPermission.action(args)) {
+            "list" -> {
+                val apps = spoofedApps()
+                ok {
+                    put("real", "${Build.MANUFACTURER} ${Build.MODEL}")
+                    put("current", old?.let(::profileJson) ?: "真实机型")
+                    put("module_active", LocLabXposedStatus.isModuleActive())
+                    put("apps", apps?.let { JSONArray(it) } ?: "读不到 LSPosed 作用域")
+                    put("presets", JSONArray((DevicePresets.all + DeviceProfileStore.learned(context)).map { it.name }))
+                    put("note", "不在这里的机型也能直接 set，会自动联网查型号")
+                }
+            }
+            "set" -> {
+                val name = args.optString("name").trim()
+                val model = args.optString("model").trim()
+                var source = "内置"
+                val next = if (model.isEmpty()) {
+                    DevicePresets.find(name) ?: DevicePresets.find(name, DeviceProfileStore.learned(context))
+                        ?: run {
+                            if (!AiConfig(context).webSearchEnabled) return err("内置机型里没有「$name」，用户又没开 AI 联网搜索，查不了")
+                            val found = withContext(AppDispatchers.io) { runCatching { DeviceModelLookup.search(name) } }
+                                .getOrElse { return err("机型库连不上（${it.message}）。$LOOKUP_FALLBACK") }
+                                ?: return err("「$name」看不出是哪个品牌。带上品牌再试一次，或者：$LOOKUP_FALLBACK")
+                            source = "公开机型库 MobileModels"
+                            found.exact ?: return err(
+                                if (found.similar.isEmpty()) "机型库里没有「$name」。$LOOKUP_FALLBACK"
+                                else "没有正好叫「$name」的，相近的有：${found.similar.joinToString("、")}。能确定是哪个就用它的名字再 set，不能就问用户"
+                            )
+                        }
+                } else {
+                    source = "你填的"
+                    runCatching {
+                        DeviceProfile.custom(name, args.optString("brand"), model, args.optString("manufacturer"), args.optString("device"))
+                    }.getOrElse { return err(it.message ?: "机型信息不合法") }
+                }
+                if (!save(next)) return err("机型没有存进去")
+                DeviceProfileStore.remember(context, next)
+                val apps = spoofedApps()
+                ok {
+                    put("now", profileJson(next))
+                    put("source", source)
+                    put("apps", apps?.let { JSONArray(it) } ?: "读不到 LSPosed 作用域")
+                    put("note", when {
+                        !LocLabXposedStatus.isModuleActive() -> "已保存，但 LSPosed 模块没启用，现在不会生效"
+                        apps?.isEmpty() == true -> "已保存，但作用域里还没有可以伪装的 App，用 add_apps 加（系统设置是 com.android.settings）"
+                        else -> "这些 App 完全关掉再打开后生效"
+                    })
+                }
+            }
+            "clear" -> if (save(null)) ok { put("note", "已恢复真实机型，重开 App 后生效") } else err("没有清掉")
+            "add_apps" -> {
+                val want = AgentPermission.strings(args, "packages").distinct()
+                if (want.isEmpty()) return err("需要 packages")
+                val blocked = want.filterNot { DevicePolicy.canSpoof(it) }
+                if (blocked.isNotEmpty()) return err("这些不支持改机型：$blocked。银行、支付和系统核心组件始终使用真实机型")
+                val missing = want - installed { _, pkg -> pkg in want }.map { it.packageName }.toSet()
+                if (missing.isNotEmpty()) return err("没安装：$missing。先用 target_apps 的 search 查包名")
+                val (added, res) = withContext(AppDispatchers.io) {
+                    val before = LsposedScope.readScope(context) ?: return@withContext null
+                    (want - before) to LsposedScope.addToScope(context, want)
+                } ?: return err("读不到 LSPosed 作用域，需要 Root 和 LSPosed / Vector")
+                if (!res.ok) return err("作用域没有加上：${res.message.take(200)}")
+                if (res.viaCli && added.isNotEmpty()) {
+                    undo = UndoStep("从作用域移除 ${added.joinToString("、")}") {
+                        check(withContext(AppDispatchers.io) { LsposedScope.removeFromScope(context, added) }) { "没有移除成功" }
+                    }
+                }
+                ok { put("added", JSONArray(added)); put("note", if (res.needsReboot) "重启手机后生效" else "重开这些 App 后生效") }
+            }
+            else -> err("action 只能是 list / set / clear / add_apps")
+        }
+    }
+
     // ---------------- 运行模式、清理、同步 ----------------
 
     private fun setRunMode(args: JSONObject): String {
@@ -733,6 +832,14 @@ class AiAppTools(
             "clear" -> "🎯 清空目标 App" to app.repo.targetApps().joinToString("、") { it.appName }
             else -> null
         }
+        "device_model" -> when (AgentPermission.action(args)) {
+            "list" -> "📱 查看机型伪装" to ""
+            "set" -> "📱 机型改成 ${args.optString("name").ifBlank { args.optString("model") }}" to "只影响作用域里的 App；银行和支付 App 保持真实机型"
+            "clear" -> "📱 恢复真实机型" to ""
+            "add_apps" -> "📱 让这些 App 看到假机型" to
+                AgentPermission.strings(args, "packages").joinToString("、") + "\n会加进 LSPosed 作用域，定位模拟也会对它们生效"
+            else -> null
+        }
         "environment" -> when (AgentPermission.action(args)) {
             "list" -> "📡 查看环境快照" to ""
             "capture" -> "📡 采集当前环境" to "读取真实位置和附近的 WiFi、基站、蓝牙，只存在本机"
@@ -847,6 +954,7 @@ class AiAppTools(
 
     companion object {
         private const val START_TIMEOUT_MS = 10_000L
+        private const val LOOKUP_FALLBACK = "用 web_search 查「机型名 型号代码」，查到真实型号后带 brand 和 model 再 set；查不到就问用户，不要编"
 
         /** 修 LocLab 自己的 bug 的步骤，随问题报告一起给模型。 */
         private val FIX_STEPS = """
@@ -902,6 +1010,10 @@ class AiAppTools(
             tool("target_apps", "独立模拟只对哪些 App 生效：查看、按名字找已安装的 App、添加、移除、清空。", listOf("action"),
                 "action" to e("list", "search", "add", "remove", "clear"), "query" to s("search 用，App 名字"),
                 "packages" to arr("string", "包名")),
+            tool("device_model", "机型伪装：让作用域里的 App 把这台手机认成别的机型。list 看内置机型、当前机型和生效的 App；set 切换，内置没有的机型会自动联网查真实型号并记住；clear 恢复真实机型；add_apps 让更多 App 生效（系统设置 com.android.settings 的「关于手机」也可以加）。银行和支付 App 不支持。", listOf("action"),
+                "action" to e("list", "set", "clear", "add_apps"), "name" to s("机型名，如 Xiaomi 17、小米17 Pro；自定义时是显示的名字"),
+                "brand" to s("自定义机型用，如 Xiaomi"), "model" to s("自定义机型用，真实型号代码，如 25113PN0EC；平时不要传，只给 name 就会自动查"),
+                "manufacturer" to s("可选"), "device" to s("设备代号，可选"), "packages" to arr("string", "add_apps 用的包名")),
             tool("set_run_mode", "切换运行模式。", listOf("mode"), "mode" to e("root", "noroot")),
             tool("clear_data", "清理数据。saved_items 会删掉所有保存的内容，usage_traces 会清使用痕迹，都用户可以撤销。", listOf("categories"),
                 "categories" to arr("string", "map_tiles / logs / saved_items / usage_traces")),
